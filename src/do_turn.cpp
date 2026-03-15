@@ -4,7 +4,10 @@
 #include <emscripten.h>
 #endif
 
+#include "mcp_hook.h"
+
 #include <algorithm>
+#include <cstdlib>
 #include <chrono>
 #include <map>
 #include <memory>
@@ -463,6 +466,15 @@ void overmap_npc_move()
 // Returns true if game is over (death, saved, quit, etc)
 bool do_turn()
 {
+    // MCP agent mode: init on first call if MCP_AGENT_MODE env var is set
+    static bool mcp_initialized = false;
+    if( !mcp_initialized ) {
+        mcp_initialized = true;
+        if( std::getenv( "MCP_AGENT_MODE" ) ) {
+            mcp_hook::init();
+        }
+    }
+
     if( g->is_game_over() ) {
         return turn_handler::cleanup_at_end();
     }
@@ -589,6 +601,14 @@ bool do_turn()
                 if( g->queue_screenshot ) {
                     g->take_screenshot();
                     g->queue_screenshot = false;
+                }
+
+                // MCP agent mode: process agent requests (state queries) and
+                // receive keystroke command. The injected key is picked up by
+                // handle_action() → get_player_input() → handle_input() via
+                // the mcp_input queue check in input_context.cpp.
+                if( mcp_hook::is_active() ) {
+                    mcp_hook::process_turn();
                 }
 
                 if( g->handle_action() ) {

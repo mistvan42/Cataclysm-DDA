@@ -1,5 +1,7 @@
 #include "input_context.h"
 
+#include "mcp_input.h"
+
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -479,7 +481,14 @@ const std::string &input_context::handle_input( const int timeout )
     const std::string *result = &CATA_ERROR;
     while( true ) {
 
-        next_action = inp_mngr.get_input_event( preferred_keyboard_mode );
+        // MCP agent mode: if there is a queued keystroke from the agent,
+        // use it instead of polling the real input device.
+        if( mcp_input::has_queued_input() ) {
+            int key = mcp_input::pop_queued_key();
+            next_action = input_event( key, input_event_t::keyboard_char );
+        } else {
+            next_action = inp_mngr.get_input_event( preferred_keyboard_mode );
+        }
         if( next_action.type == input_event_t::timeout ) {
             result = &TIMEOUT;
             break;
