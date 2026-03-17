@@ -1,4 +1,4 @@
-#include "mcp_export.h"
+#include "mcatap_export.h"
 
 #include <sstream>
 #include <string>
@@ -55,8 +55,6 @@ static std::string json_escape( const std::string &s )
 // Color name from nc_color (simplified mapping)
 static std::string color_name( const nc_color &col )
 {
-    // Use CDDA's color_manager to get name if available,
-    // otherwise fall back to basic colors
     if( col == c_black ) {
         return "black";
     }
@@ -338,8 +336,6 @@ static std::string build_messages_json( int count )
 // Build screen context JSON
 static std::string build_screen_json()
 {
-    // The current input context category tells us what screen/mode the game is in
-    // For now, report a basic context
     std::ostringstream os;
     os << "{\"context\":\"DEFAULTMODE\",\"activity\":\"\"}";
     return os.str();
@@ -358,12 +354,11 @@ static std::string build_item_json( const item &it )
     return os.str();
 }
 
-namespace mcp_export
+namespace mcatap_export
 {
 
 std::string get_state()
 {
-    const avatar &u = get_avatar();
     std::ostringstream os;
     os << "{";
     os << "\"turn\":" << to_turns<int>( calendar::turn - calendar::turn_zero );
@@ -399,12 +394,14 @@ std::string get_inventory()
     // Worn items
     os << ",\"worn\":[";
     bool first = true;
-    for( const item &it : u.worn.worn ) {
+    std::vector<const item *> worn_items;
+    u.worn.inv_dump( worn_items );
+    for( const item *it : worn_items ) {
         if( !first ) {
             os << ",";
         }
         first = false;
-        os << build_item_json( it );
+        os << build_item_json( *it );
     }
     os << "]";
 
@@ -528,4 +525,4 @@ std::string get_ground_items()
     return os.str();
 }
 
-} // namespace mcp_export
+} // namespace mcatap_export

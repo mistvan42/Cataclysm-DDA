@@ -1,9 +1,9 @@
-#include "mcp_input.h"
+#include "mcatap_input.h"
 
 #include <queue>
 #include <string>
 
-namespace mcp_input
+namespace mcatap_input
 {
 
 static std::queue<int> key_queue;
@@ -60,4 +60,4 @@ int pop_queued_key()
     return k;
 }
 
-} // namespace mcp_input
+} // namespace mcatap_input

@@ -194,6 +194,14 @@ class input_context
         }
 #endif
 
+        // MCATAP agent mode: public accessors for screen context export
+        const std::string &mcatap_get_category() const {
+            return category;
+        }
+        const std::vector<std::string> &mcatap_get_registered_actions() const {
+            return registered_actions;
+        }
+
         /**
          * Register an action with this input context.
          *

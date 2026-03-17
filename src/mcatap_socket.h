@@ -1,21 +1,21 @@
 #pragma once
-#ifndef CATA_SRC_MCP_SOCKET_H
-#define CATA_SRC_MCP_SOCKET_H
+#ifndef CATA_SRC_MCATAP_SOCKET_H
+#define CATA_SRC_MCATAP_SOCKET_H
 
 #include <string>
 
 /**
- * MCP Socket — Unix domain socket for agent communication.
+ * MCATAP Socket — Unix domain socket for agent communication.
  *
  * Provides newline-delimited JSON messaging between CDDA and the
  * Python middleware. The game acts as server: it creates the socket,
  * accepts one client connection, then exchanges messages per turn.
  */
-namespace mcp_socket
+namespace mcatap_socket
 {
 
 /// Initialize the socket server. Returns true on success.
-bool init( const std::string &path = "/tmp/mcp_cdda.sock" );
+bool init( const std::string &path = "/tmp/mcatap_cdda.sock" );
 
 /// Accept a client connection (blocking). Returns true if connected.
 bool accept_client();
@@ -35,6 +35,6 @@ void close_client();
 /// Shut down socket server entirely.
 void shutdown();
 
-} // namespace mcp_socket
+} // namespace mcatap_socket
 
-#endif // CATA_SRC_MCP_SOCKET_H
+#endif // CATA_SRC_MCATAP_SOCKET_H
