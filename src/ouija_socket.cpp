@@ -1,4 +1,4 @@
-#include "mcatap_socket.h"
+#include "ouija_socket.h"
 
 #include <cerrno>
 #include <cstring>
@@ -7,7 +7,7 @@
 #include <sys/un.h>
 #include <unistd.h>
 
-namespace mcatap_socket
+namespace ouija_socket
 {
 
 static int server_fd = -1;
@@ -125,4 +125,4 @@ void shutdown()
     }
 }
 
-} // namespace mcatap_socket
+} // namespace ouija_socket

@@ -1,9 +1,9 @@
-#include "mcatap_input.h"
+#include "ouija_input.h"
 
 #include <queue>
 #include <string>
 
-namespace mcatap_input
+namespace ouija_input
 {
 
 static std::queue<int> key_queue;
@@ -60,4 +60,4 @@ int pop_queued_key()
     return k;
 }
 
-} // namespace mcatap_input
+} // namespace ouija_input
