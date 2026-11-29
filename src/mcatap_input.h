@@ -1,17 +1,17 @@
 #pragma once
-#ifndef CATA_SRC_OUIJA_INPUT_H
-#define CATA_SRC_OUIJA_INPUT_H
+#ifndef CATA_SRC_MCATAP_INPUT_H
+#define CATA_SRC_MCATAP_INPUT_H
 
 #include <string>
 
 /**
- * Ouija Input — keystroke injection from agent to game.
+ * mcatap Input — keystroke injection from agent to game.
  *
  * Converts agent key commands into input_events and queues them
  * for the game's input pipeline. The game processes these exactly
  * as if a human typed them.
  */
-namespace ouija_input
+namespace mcatap_input
 {
 
 /// Queue a keystroke for injection. The key is a single character or key name.
@@ -24,6 +24,6 @@ bool has_queued_input();
 /// Get and remove the next queued key code. Returns -1 if none.
 int pop_queued_key();
 
-} // namespace ouija_input
+} // namespace mcatap_input
 
-#endif // CATA_SRC_OUIJA_INPUT_H
+#endif // CATA_SRC_MCATAP_INPUT_H

@@ -1,4 +1,4 @@
-#include "ouija_export.h"
+#include "mcatap_export.h"
 
 #include <sstream>
 #include <string>
@@ -354,7 +354,7 @@ static std::string build_item_json( const item &it )
     return os.str();
 }
 
-namespace ouija_export
+namespace mcatap_export
 {
 
 std::string get_state()
@@ -525,4 +525,4 @@ std::string get_ground_items()
     return os.str();
 }
 
-} // namespace ouija_export
+} // namespace mcatap_export

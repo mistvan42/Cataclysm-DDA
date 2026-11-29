@@ -50,7 +50,7 @@
 #include "help.h"
 #include "input.h"
 #include "main_menu.h"
-#include "ouija_hook.h"
+#include "mcatap_hook.h"
 #include "mapsharing.h"
 #include "memory_fast.h"
 #include "options.h"
@@ -860,10 +860,10 @@ int main( int argc, const char *argv[] )
 #endif
     replay_buffered_debugmsg_prompts();
 
-    // OUIJA agent mode: init socket before menu loop so agent can
+    // MCATAP agent mode: init socket before menu loop so agent can
     // participate in main menu and character creation screens.
-    if( std::getenv( "OUIJA_AGENT_MODE" ) ) {
-        ouija_hook::init();
+    if( std::getenv( "MCATAP_AGENT_MODE" ) ) {
+        mcatap_hook::init();
     }
 
     main_menu::queued_world_to_load = std::move( cli.world );

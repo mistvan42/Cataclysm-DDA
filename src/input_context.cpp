@@ -1,7 +1,7 @@
 #include "input_context.h"
 
-#include "ouija_hook.h"
-#include "ouija_input.h"
+#include "mcatap_hook.h"
+#include "mcatap_input.h"
 
 #include <algorithm>
 #include <array>
@@ -482,14 +482,14 @@ const std::string &input_context::handle_input( const int timeout )
     const std::string *result = &CATA_ERROR;
     while( true ) {
 
-        // OUIJA agent mode: if active and no key queued, ask the agent
+        // MCATAP agent mode: if active and no key queued, ask the agent
         // for input. This fires at every input prompt (main game, menus, etc).
-        if( ouija_hook::is_active() && !ouija_input::has_queued_input() ) {
-            ouija_hook::process_input_request( *this );
+        if( mcatap_hook::is_active() && !mcatap_input::has_queued_input() ) {
+            mcatap_hook::process_input_request( *this );
         }
 
-        if( ouija_input::has_queued_input() ) {
-            int key = ouija_input::pop_queued_key();
+        if( mcatap_input::has_queued_input() ) {
+            int key = mcatap_input::pop_queued_key();
             next_action = input_event( key, input_event_t::keyboard_char );
             // Populate text field so hotkey checks (e.g. main menu) work.
             // Normal ncurses input does this in ncurses_def.cpp.

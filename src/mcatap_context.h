@@ -1,16 +1,16 @@
 #pragma once
-#ifndef CATA_SRC_OUIJA_CONTEXT_H
-#define CATA_SRC_OUIJA_CONTEXT_H
+#ifndef CATA_SRC_MCATAP_CONTEXT_H
+#define CATA_SRC_MCATAP_CONTEXT_H
 
 #include <string>
 
 /**
- * Ouija Context — reports what screen/mode the game is currently in.
+ * mcatap Context — reports what screen/mode the game is currently in.
  *
  * The middleware uses this to know whether keystrokes will go to the
  * main game, an inventory menu, a crafting screen, or a yes/no prompt.
  */
-namespace ouija_context
+namespace mcatap_context
 {
 
 /// Get the current input context category string.
@@ -26,6 +26,6 @@ std::string get_activity();
 /// Build JSON representation of current context.
 std::string to_json();
 
-} // namespace ouija_context
+} // namespace mcatap_context
 
-#endif // CATA_SRC_OUIJA_CONTEXT_H
+#endif // CATA_SRC_MCATAP_CONTEXT_H

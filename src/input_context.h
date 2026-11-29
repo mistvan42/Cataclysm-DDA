@@ -194,11 +194,11 @@ class input_context
         }
 #endif
 
-        // OUIJA agent mode: public accessors for screen context export
-        const std::string &ouija_get_category() const {
+        // MCATAP agent mode: public accessors for screen context export
+        const std::string &mcatap_get_category() const {
             return category;
         }
-        const std::vector<std::string> &ouija_get_registered_actions() const {
+        const std::vector<std::string> &mcatap_get_registered_actions() const {
             return registered_actions;
         }
 

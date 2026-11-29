@@ -1,4 +1,4 @@
-#include "ouija_context.h"
+#include "mcatap_context.h"
 
 #include <string>
 
@@ -6,7 +6,7 @@
 #include "game.h"
 #include "player_activity.h"
 
-namespace ouija_context
+namespace mcatap_context
 {
 
 static std::string current_context = "DEFAULTMODE";
@@ -36,4 +36,4 @@ std::string to_json()
     return "{\"context\":\"" + current_context + "\",\"activity\":\"" + activity + "\"}";
 }
 
-} // namespace ouija_context
+} // namespace mcatap_context
