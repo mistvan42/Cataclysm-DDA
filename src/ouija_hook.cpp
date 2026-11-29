@@ -93,63 +93,76 @@ void process_input_request( input_context &ctxt )
         return;
     }
 
-    // Accept a client if we don't have one yet (blocks until connection)
-    if( !ouija_socket::has_client() ) {
-        if( !ouija_socket::accept_client() ) {
-            return;
-        }
-    }
-
-    // Send current screen state so the agent knows what screen it's on
-    std::string screen_state = build_screen_state( ctxt );
-    ouija_socket::send_json( screen_state );
-
-    // Enter request loop: agent can query state before sending a key
+    // Outer loop: re-accept clients that disconnect without sending a key.
+    // Without this, a disconnect would fall through to terminal input and
+    // block the game forever in headless/agent mode.
     while( true ) {
-        std::string request = ouija_socket::recv_json();
-        if( request.empty() ) {
-            // Client disconnected
+        if( !ouija_socket::has_client() ) {
+            if( !ouija_socket::accept_client() ) {
+                return;
+            }
+        }
+
+        // Auto-send current screen state so the agent knows where it is
+        std::string screen_state = build_screen_state( ctxt );
+        if( !ouija_socket::send_json( screen_state ) ) {
             ouija_socket::close_client();
+            continue;
+        }
+
+        bool got_key = false;
+
+        // Request loop: agent can query state before sending a key
+        while( true ) {
+            std::string request = ouija_socket::recv_json();
+            if( request.empty() ) {
+                ouija_socket::close_client();
+                break;
+            }
+
+            std::string type = json_get_string( request, "type" );
+
+            std::string response;
+            if( type == "send_key" ) {
+                std::string key = json_get_string( request, "key" );
+                bool ok = ouija_input::inject_key( key );
+                response = ok ? "{\"ok\":true}" : "{\"ok\":false,\"error\":\"unknown key\"}";
+                ouija_socket::send_json( response );
+                got_key = true;
+                break;
+            } else if( type == "get_state" ) {
+                response = ouija_export::get_state();
+            } else if( type == "get_creatures" ) {
+                response = ouija_export::get_creatures();
+            } else if( type == "get_inventory" ) {
+                response = ouija_export::get_inventory();
+            } else if( type == "get_messages" ) {
+                int count = json_get_int( request, "count" );
+                if( count <= 0 ) {
+                    count = 10;
+                }
+                response = ouija_export::get_messages( count );
+            } else if( type == "get_tile" ) {
+                int x = json_get_int( request, "x" );
+                int y = json_get_int( request, "y" );
+                response = ouija_export::get_tile( x, y );
+            } else if( type == "get_ground_items" ) {
+                response = ouija_export::get_ground_items();
+            } else if( type == "get_context" ) {
+                response = ouija_context::to_json();
+            } else if( type == "get_screen" ) {
+                response = build_screen_state( ctxt );
+            } else {
+                response = "{\"error\":\"unknown request type: " + type + "\"}";
+            }
+
+            ouija_socket::send_json( response );
+        }
+
+        if( got_key ) {
             return;
         }
-
-        std::string type = json_get_string( request, "type" );
-
-        std::string response;
-        if( type == "send_key" ) {
-            std::string key = json_get_string( request, "key" );
-            bool ok = ouija_input::inject_key( key );
-            response = ok ? "{\"ok\":true}" : "{\"ok\":false,\"error\":\"unknown key\"}";
-            ouija_socket::send_json( response );
-            return;  // key queued, handle_input() will consume it
-        } else if( type == "get_state" ) {
-            response = ouija_export::get_state();
-        } else if( type == "get_creatures" ) {
-            response = ouija_export::get_creatures();
-        } else if( type == "get_inventory" ) {
-            response = ouija_export::get_inventory();
-        } else if( type == "get_messages" ) {
-            int count = json_get_int( request, "count" );
-            if( count <= 0 ) {
-                count = 10;
-            }
-            response = ouija_export::get_messages( count );
-        } else if( type == "get_tile" ) {
-            int x = json_get_int( request, "x" );
-            int y = json_get_int( request, "y" );
-            response = ouija_export::get_tile( x, y );
-        } else if( type == "get_ground_items" ) {
-            response = ouija_export::get_ground_items();
-        } else if( type == "get_context" ) {
-            response = ouija_context::to_json();
-        } else if( type == "get_screen" ) {
-            response = build_screen_state( ctxt );
-        } else {
-            response = "{\"error\":\"unknown request type: " + type + "\"}";
-        }
-
-        ouija_socket::send_json( response );
-        // Loop back for more observation requests
+        // Client disconnected without sending a key — loop back and re-accept
     }
 }
 
