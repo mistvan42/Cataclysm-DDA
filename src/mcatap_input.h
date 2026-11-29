@@ -5,7 +5,7 @@
 #include <string>
 
 /**
- * mcatap Input — keystroke injection from agent to game.
+ * MCATAP Input — keystroke injection from agent to game.
  *
  * Converts agent key commands into input_events and queues them
  * for the game's input pipeline. The game processes these exactly

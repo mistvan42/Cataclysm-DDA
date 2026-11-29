@@ -5,7 +5,7 @@
 #include <string>
 
 /**
- * mcatap Context — reports what screen/mode the game is currently in.
+ * MCATAP Context — reports what screen/mode the game is currently in.
  *
  * The middleware uses this to know whether keystrokes will go to the
  * main game, an inventory menu, a crafting screen, or a yes/no prompt.

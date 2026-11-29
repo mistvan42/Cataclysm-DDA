@@ -5,7 +5,7 @@
 class input_context;
 
 /**
- * mcatap Hook — main integration point for agent mode.
+ * MCATAP Hook — main integration point for agent mode.
  *
  * When agent mode is enabled (via MCATAP_AGENT_MODE env var),
  * the agent communicates with the game at every input prompt via

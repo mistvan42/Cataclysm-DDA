@@ -5,7 +5,7 @@
 #include <string>
 
 /**
- * mcatap Export — builds JSON representations of game state.
+ * MCATAP Export — builds JSON representations of game state.
  *
  * Each function queries live game data (map, avatar, creatures, messages)
  * and returns a JSON string ready to send over the socket.

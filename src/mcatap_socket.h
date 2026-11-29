@@ -5,7 +5,7 @@
 #include <string>
 
 /**
- * mcatap Socket — Unix domain socket for agent communication.
+ * MCATAP Socket — Unix domain socket for agent communication.
  *
  * Provides newline-delimited JSON messaging between CDDA and the
  * Python middleware. The game acts as server: it creates the socket,
