@@ -11,6 +11,7 @@
 #include "json.h"
 #include "json_loader.h"
 #include "mcatap_context.h"
+#include "mcatap_events.h"
 #include "mcatap_export.h"
 #include "mcatap_input.h"
 #include "mcatap_socket.h"
@@ -39,6 +40,12 @@ static bool active = false;
 
 bool init()
 {
+    // Before the socket: an agent must not play a game that cannot keep the record it was asked for
+    const char *event_log_path = std::getenv( "MCATAP_EVENT_LOG" );
+    if( event_log_path && !mcatap_events::init( event_log_path ) ) {
+        return false;
+    }
+
     const char *env_path = std::getenv( "MCATAP_SOCKET_PATH" );
     std::string socket_path = env_path ? env_path : "/tmp/mcatap_cdda.sock";
 
@@ -55,8 +62,16 @@ bool is_active()
     return active;
 }
 
+static void disconnect_agent()
+{
+    mcatap_socket::close_client();
+    mcatap_events::record_agent( false );
+}
+
 static void process_input_request( input_context &ctxt )
 {
+    mcatap_events::record_prompt( ctxt.mcatap_get_category() );
+
     // Outer loop: re-accept clients that disconnect without sending a key.
     // Without this, a disconnect would fall through to terminal input and
     // block the game forever in headless/agent mode.
@@ -65,12 +80,13 @@ static void process_input_request( input_context &ctxt )
             if( !mcatap_socket::accept_client() ) {
                 return;
             }
+            mcatap_events::record_agent( true );
         }
 
         // Auto-send current screen state so the agent knows where it is
         std::string screen_state = build_screen_state( ctxt );
         if( !mcatap_socket::send_json( screen_state ) ) {
-            mcatap_socket::close_client();
+            disconnect_agent();
             continue;
         }
 
@@ -80,7 +96,7 @@ static void process_input_request( input_context &ctxt )
         while( true ) {
             std::string request = mcatap_socket::recv_json();
             if( request.empty() ) {
-                mcatap_socket::close_client();
+                disconnect_agent();
                 break;
             }
 
@@ -91,6 +107,7 @@ static void process_input_request( input_context &ctxt )
             std::string response;
             if( type == "send_key" ) {
                 const std::string key = message.get_string( "key" );
+                mcatap_events::record_key( key, ctxt.mcatap_get_category() );
                 bool ok = mcatap_input::inject_key( key );
                 response = ok ? "{\"ok\":true}" : "{\"ok\":false,\"error\":\"unknown key\"}";
                 mcatap_socket::send_json( response );
@@ -158,6 +175,7 @@ void shutdown()
 {
     active = false;
     mcatap_socket::shutdown();
+    mcatap_events::shutdown();
 }
 
 } // namespace mcatap_hook

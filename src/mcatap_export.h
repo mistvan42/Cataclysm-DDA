@@ -15,6 +15,9 @@
 namespace mcatap_export
 {
 
+/// The player's position, hit points, stats and needs.
+std::string build_player_json();
+
 /// Full game state: grid + player + creatures + messages + screen context.
 std::string get_state();
 
