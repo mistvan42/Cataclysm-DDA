@@ -8,46 +8,12 @@
 #include "input.h"
 #include "input_context.h"
 #include "input_enums.h"
+#include "json.h"
+#include "json_loader.h"
 #include "mcatap_context.h"
 #include "mcatap_export.h"
 #include "mcatap_input.h"
 #include "mcatap_socket.h"
-
-// Minimal JSON field extraction (avoids pulling in a JSON library dependency).
-static std::string json_get_string( const std::string &json, const std::string &key )
-{
-    // Try both "key":"val" and "key": "val" (with optional space after colon)
-    std::string search = "\"" + key + "\":\"";
-    size_t pos = json.find( search );
-    if( pos == std::string::npos ) {
-        search = "\"" + key + "\": \"";
-        pos = json.find( search );
-        if( pos == std::string::npos ) {
-            return "";
-        }
-    }
-    pos += search.size();
-    size_t end = json.find( '"', pos );
-    if( end == std::string::npos ) {
-        return "";
-    }
-    return json.substr( pos, end - pos );
-}
-
-static int json_get_int( const std::string &json, const std::string &key )
-{
-    std::string search = "\"" + key + "\":";
-    size_t pos = json.find( search );
-    if( pos == std::string::npos ) {
-        return 0;
-    }
-    pos += search.size();
-    // Skip optional whitespace after colon
-    while( pos < json.size() && json[pos] == ' ' ) {
-        pos++;
-    }
-    return std::atoi( json.c_str() + pos );
-}
 
 // Build JSON for current screen context and available actions
 static std::string build_screen_state( input_context &ctxt )
@@ -118,11 +84,13 @@ static void process_input_request( input_context &ctxt )
                 break;
             }
 
-            std::string type = json_get_string( request, "type" );
+            JsonObject message = json_loader::from_string( request ).get_object();
+            message.allow_omitted_members();
+            const std::string type = message.get_string( "type" );
 
             std::string response;
             if( type == "send_key" ) {
-                std::string key = json_get_string( request, "key" );
+                const std::string key = message.get_string( "key" );
                 bool ok = mcatap_input::inject_key( key );
                 response = ok ? "{\"ok\":true}" : "{\"ok\":false,\"error\":\"unknown key\"}";
                 mcatap_socket::send_json( response );
@@ -135,14 +103,11 @@ static void process_input_request( input_context &ctxt )
             } else if( type == "get_inventory" ) {
                 response = mcatap_export::get_inventory();
             } else if( type == "get_messages" ) {
-                int count = json_get_int( request, "count" );
-                if( count <= 0 ) {
-                    count = 10;
-                }
+                const int count = message.get_int( "count", 10 );
                 response = mcatap_export::get_messages( count );
             } else if( type == "get_tile" ) {
-                int x = json_get_int( request, "x" );
-                int y = json_get_int( request, "y" );
+                const int x = message.get_int( "x" );
+                const int y = message.get_int( "y" );
                 response = mcatap_export::get_tile( x, y );
             } else if( type == "get_ground_items" ) {
                 response = mcatap_export::get_ground_items();
