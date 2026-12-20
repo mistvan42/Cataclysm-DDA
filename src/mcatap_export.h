@@ -24,6 +24,9 @@ std::string get_creatures();
 /// Player inventory summary.
 std::string get_inventory();
 
+/// Text shown on the terminal, with the parts drawn on a background color.
+std::string get_screen_text();
+
 /// Recent game messages.
 std::string get_messages( int count = 10 );
 
