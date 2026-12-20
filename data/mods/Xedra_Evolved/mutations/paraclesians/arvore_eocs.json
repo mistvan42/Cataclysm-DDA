@@ -173,86 +173,97 @@
   {
     "type": "effect_on_condition",
     "id": "EOC_COMMUNE_WITH_NATURE",
-    "condition": {
-      "and": [
-        "u_is_outside",
-        { "test_eoc": "EOC_CONDITION_CHECK_ARVORE_ON_NATURAL_TERRAIN" },
-        { "test_eoc": "EOC_CONDITION_CHECK_ARVORE_IN_THE_WILD" }
-      ]
-    },
     "effect": [
       {
-        "u_add_effect": "natures_commune",
-        "duration": {
-          "math": [
-            "( 600 + (u_spell_level('arvore_commune_with_nature') * 240)) * scaling_factor(u_val('perception') ) * paraclesian_post_threshold_doubler(1) "
-          ]
-        }
+        "math": [
+          "_duration_lower_bound = ( 228.45 + (u_spell_count('school': 'ARVORE') * 25.48) + (u_skill('gramarye') * 81.65) ) * scaling_factor(u_val('perception') ) * paraclesian_post_threshold_doubler(1)"
+        ]
       },
+      {
+        "math": [
+          "_duration_upper_bound =( 492.85 + (u_spell_count('school': 'ARVORE') * 59.42) + (u_skill('gramarye') * 149.53) ) * scaling_factor(u_val('perception') ) * paraclesian_post_threshold_doubler(1)"
+        ]
+      },
+      { "math": [ "_duration = rng(_duration_lower_bound, _duration_upper_bound)" ] },
+      { "u_add_effect": "natures_commune", "duration": { "math": [ "_duration" ] } },
       { "u_lose_morale": "morale_forest_unity" },
       {
         "u_add_morale": "morale_forest_unity",
         "bonus": {
           "math": [
-            "(5 + u_spell_level('arvore_commune_with_nature') ) * scaling_factor(u_val('perception') ) * paraclesian_post_threshold_doubler(1)"
+            "(5 + (u_spell_count('school': 'ARVORE') / 3) ) * scaling_factor(u_val('perception') ) * paraclesian_post_threshold_doubler(1)"
           ]
         },
         "max_bonus": 40,
-        "duration": {
-          "math": [
-            "( 600 + (u_spell_level('arvore_commune_with_nature') * 240) ) * scaling_factor(u_val('perception') ) * paraclesian_post_threshold_doubler(1)"
-          ]
-        },
-        "decay_start": {
-          "math": [
-            "(( 600 + (u_spell_level('arvore_commune_with_nature') * 240) ) * scaling_factor(u_val('perception') ) *  paraclesian_post_threshold_doubler(1)) / 2"
-          ]
-        }
+        "duration": { "math": [ "_duration" ] },
+        "decay_start": { "math": [ "_duration / 2" ] }
       }
-    ],
-    "false_effect": [ { "u_message": "You must be surrounded by nature to commune with nature.", "type": "bad" } ]
+    ]
+  },
+  {
+    "type": "effect_on_condition",
+    "id": "EOC_ARVORE_THORN_SPRAY_CHECK",
+    "effect": [
+      {
+        "u_query_tile": "line_of_sight",
+        "target_var": { "context_val": "arvore_thorn_spray_location" },
+        "range": { "math": [ "min( (3 + (u_spell_count('school': 'ARVORE') * 0.45) + (u_skill('gramarye') * 0.7) ), 20)" ] },
+        "z_level": false,
+        "message": "Select tree to step to."
+      },
+      {
+        "if": { "math": [ "has_var(_arvore_thorn_spray_location)" ] },
+        "then": {
+          "if": {
+            "or": [
+              { "map_terrain_with_flag": "TREE", "loc": { "context_val": "arvore_thorn_spray_location" } },
+              { "map_terrain_with_flag": "YOUNG", "loc": { "context_val": "arvore_thorn_spray_location" } },
+              { "map_terrain_with_flag": "SHRUB", "loc": { "context_val": "arvore_thorn_spray_location" } }
+            ]
+          },
+          "then": [
+            { "u_cast_spell": { "id": "arvore_thorn_spray_spell_real" }, "loc": { "context_val": "arvore_thorn_spray_location" } },
+            { "u_message": "Sharp thorns suddenly grow from the foliage and burst outward!", "type": "neutral" }
+          ],
+          "else": { "u_message": "You must select a tree to enact nature's vengeance." }
+        },
+        "else": { "u_message": "Canceled" }
+      }
+    ]
   },
   {
     "type": "effect_on_condition",
     "id": "EOC_APPLY_PARACLESIAN_DODGE_BONUS",
-    "effect": {
-      "switch": { "math": [ "u_spell_level('paraclesian_spell_dodge_bonus')" ] },
-      "cases": [
-        {
-          "case": 0,
-          "effect": [
-            {
-              "u_add_effect": "effect_paraclesian_dodge_bonus_1",
-              "duration": {
-                "math": [ "( (u_spell_level('paraclesian_spell_dodge_bonus') * 30) + 300) * (scaling_factor(u_val('perception') ) )" ]
-              }
-            }
-          ]
-        },
-        {
-          "case": 15,
-          "effect": [
-            {
-              "u_add_effect": "effect_paraclesian_dodge_bonus_2",
-              "duration": {
-                "math": [ "( (u_spell_level('paraclesian_spell_dodge_bonus') * 30) + 300) * (scaling_factor(u_val('perception') ) )" ]
-              }
-            }
-          ]
-        },
-        {
-          "case": 25,
-          "effect": [
-            {
-              "u_add_effect": "effect_paraclesian_dodge_bonus_3",
-              "duration": {
-                "math": [ "( (u_spell_level('paraclesian_spell_dodge_bonus') * 30) + 300) * (scaling_factor(u_val('perception') ) )" ]
-              }
-            }
-          ]
-        }
-      ]
-    }
+    "effect": [
+      {
+        "math": [
+          "_duration_lower_bound = ( 204.85 + (u_spell_count('school': 'ARVORE') * 67.12) + (u_skill('gramarye') * 97.85) ) * scaling_factor(u_val('perception') )"
+        ]
+      },
+      {
+        "math": [
+          "_duration_upper_bound = ( 398.55 + (u_spell_count('school': 'ARVORE') * 102.35) + (u_skill('gramarye') * 218.53) ) * scaling_factor(u_val('perception') )"
+        ]
+      },
+      { "math": [ "_duration = rng(_duration_lower_bound, _duration_upper_bound)" ] },
+      {
+        "switch": { "math": [ "u_spell_count('school': 'ARVORE') " ] },
+        "cases": [
+          {
+            "case": 0,
+            "effect": [ { "u_add_effect": "effect_paraclesian_dodge_bonus_1", "duration": { "math": [ "_duration" ] } } ]
+          },
+          {
+            "case": 15,
+            "effect": [ { "u_add_effect": "effect_paraclesian_dodge_bonus_2", "duration": { "math": [ "_duration" ] } } ]
+          },
+          {
+            "case": 25,
+            "effect": [ { "u_add_effect": "effect_paraclesian_dodge_bonus_3", "duration": { "math": [ "_duration" ] } } ]
+          }
+        ]
+      }
+    ]
   },
   {
     "type": "effect_on_condition",
@@ -306,9 +317,7 @@
               {
                 "u_query_tile": "line_of_sight",
                 "target_var": { "context_val": "arvore_walk_wilds_location" },
-                "range": {
-                  "math": [ "( ( (u_spell_level('arvore_traverse_the_wilds') * 1.5) + 5) * (scaling_factor(u_val('perception') ) ) )" ]
-                },
+                "range": { "math": [ "min( (5 + (u_spell_count('school': 'ARVORE') * 0.65) + (u_skill('gramarye') * 0.85) ), 30)" ] },
                 "z_level": false,
                 "message": "Select tree to step to."
               },
@@ -424,60 +433,338 @@
   },
   {
     "type": "effect_on_condition",
-    "id": "EOC_ARVORE_GOBLIN_FRUIT",
-    "condition": {
-      "and": [
-        "u_is_outside",
-        { "test_eoc": "EOC_CONDITION_CHECK_ARVORE_ON_NATURAL_TERRAIN" },
-        { "test_eoc": "EOC_CONDITION_CHECK_ARVORE_IN_THE_WILD" }
-      ]
-    },
-    "effect": { "u_spawn_item": "spell_spawned_goblin_fruit_arvore", "use_item_group": true, "suppress_message": true },
-    "false_effect": [ { "u_message": "You must be surrounded by the wild to call forth a goblin fruit.", "type": "bad" } ]
-  },
-  {
-    "type": "effect_on_condition",
-    "id": "EOC_GROWING_WOOD_WALLS_SELECTOR",
+    "id": "EOC_ARVORE_RESTORE_ROT_FRUITS",
     "effect": [
       {
-        "run_eoc_selector": [
-          "EOC_GROWING_WOOD_WALLS",
-          "EOC_GROWING_WOOD_FLOORS",
-          "EOC_GROWING_WOOD_DOORS",
-          "EOC_GROWING_WOOD_BRANCHES",
-          "EOC_NONE"
-        ],
-        "names": [ "Grow Wooden Wall", "Grow Wooden Floor", "Grow Wooden Door", "Grow Leafy Branch", "Do nothing" ],
-        "keys": [ "1", "2", "3", "4", "5" ],
-        "descriptions": [
-          "Grow a wall of solid wood from the earth, grow or remove bark from a wall, or turn one of your wooden floors into a bark wall.",
-          "Grow a floor of bark from the earth, roof over a bark floor, or turn one of your wooden walls into a bark floor.",
-          "Grow a bramble door from a wooden wall or return the wall to solid wood.",
-          "Grow a leafy branch.  It won't provide shelter but it helps it feel like home.",
-          "Do nothing."
+        "u_run_inv_eocs": "manual",
+        "search_data": [ { "material": "fruit" }, { "material": "veggy" } ],
+        "true_eocs": [
+          {
+            "id": "EOC_ARVORE_RESTORE_ROT_FRUITS_true",
+            "effect": [
+              { "math": [ "_rot_val = n_rot_timer()" ] },
+              { "u_message": "Rot timer is <context_val:rot_val> seconds.", "type": "debug" },
+              { "math": [ "n_rot_timer() = 0" ] },
+              { "math": [ "_rot_val = n_rot_timer()" ] },
+              { "u_message": "Rot timer is now <context_val:rot_val> seconds.", "type": "debug" },
+              {
+                "u_message": "A greenish glow surrounds the <npc_name> as all signs of rot are wiped away.",
+                "type": "info"
+              }
+            ]
+          }
         ]
       }
     ]
   },
   {
     "type": "effect_on_condition",
-    "id": "EOC_GROWING_WOOD_WALLS",
-    "effect": [ { "u_cast_spell": { "id": "arvore_growing_wood_walls_wall" }, "targeted": true } ]
+    "id": "EOC_GROWING_WOOD_WALLS_SELECTOR",
+    "effect": [
+      {
+        "u_query_tile": "line_of_sight",
+        "range": { "math": [ "min( (1 + (u_spell_count('school': 'ARVORE') / 10) + ( u_skill('gramarye') / 5) ), 5)" ] },
+        "target_var": { "context_val": "loc" },
+        "message": "Select location"
+      },
+      { "math": [ "u_xe_arvore_nearby_walls = 0" ] },
+      { "math": [ "u_xe_arvore_nearby_floors = 0" ] },
+      { "copy_var": { "context_val": "loc" }, "target_var": { "context_val": "loc_plus_one" } },
+      { "location_variable_adjust": { "context_val": "loc_plus_one" }, "z_adjust": 1 },
+      {
+        "u_map_run_eocs": [
+          { "id": "EOC_GROWING_WOOD_WALLS_SELECTOR_CHECK_WALLS", "effect": [ { "math": [ "u_xe_arvore_nearby_walls += 1" ] } ] }
+        ],
+        "range": 3,
+        "store_coordinates_in": { "context_val": "nearby_walls_temp" },
+        "stop_at_first": false,
+        "target_var": { "context_val": "loc" },
+        "condition": {
+          "or": [
+            { "map_terrain_id": "t_triffid_wood_wall", "loc": { "context_val": "nearby_walls_temp" } },
+            { "map_terrain_id": "t_triffid_bark_wall", "loc": { "context_val": "nearby_walls_temp" } },
+            { "map_terrain_id": "t_bramble_door_c", "loc": { "context_val": "nearby_walls_temp" } },
+            { "map_terrain_id": "t_bramble_door_o", "loc": { "context_val": "nearby_walls_temp" } }
+          ]
+        }
+      },
+      { "u_message": "There are <context_val:nearby_walls> walls within 3 squares.", "type": "debug" },
+      {
+        "u_map_run_eocs": [
+          {
+            "id": "EOC_GROWING_WOOD_WALLS_SELECTOR_CHECK_ABOVE_FLOORS",
+            "effect": [ { "math": [ "u_xe_arvore_nearby_floors += 1" ] } ]
+          }
+        ],
+        "range": 1,
+        "store_coordinates_in": { "context_val": "nearby_floors_temp" },
+        "stop_at_first": false,
+        "target_var": { "context_val": "loc_plus_one" },
+        "condition": { "map_terrain_with_flag": "FLAT", "loc": { "context_val": "nearby_floors_temp" } }
+      },
+      {
+        "u_message": "There are <context_val:nearby_floors> floors within 1 square on the z level above.",
+        "type": "debug"
+      },
+      {
+        "if": {
+          "or": [
+            { "map_terrain_id": "t_triffid_wood_wall", "loc": { "context_val": "loc" } },
+            { "map_terrain_id": "t_triffid_bark_wall", "loc": { "context_val": "loc" } }
+          ]
+        },
+        "then": [
+          {
+            "run_eoc_selector": [
+              "EOC_GROWING_WOOD_WALL_REMOVE_BARK_FROM_WALL",
+              "EOC_GROWING_WOOD_WALL_ADD_BARK_TO_WALL",
+              "EOC_GROWING_WOOD_WALL_TURN_WALL_INTO_DOOR",
+              "EOC_GROWING_WOOD_WALL_TURN_WALL_INTO_FLOOR"
+            ],
+            "names": [ "Remove Bark from the Wall", "Regrow Bark on the Wall", "Turn the Wall into a Door", "Return the Wall to a Floor" ],
+            "keys": [ "1", "2", "3", "4" ],
+            "descriptions": [
+              "Remove the bark from the wooden wall.",
+              "Add bark to the bare wooden wall.",
+              "Turn the wall into a tangled root door.",
+              "Return the wall to a bark-covered floor."
+            ],
+            "allow_cancel": true,
+            "hide_failing": true,
+            "variables": [ { "loc": { "context_val": "loc" }, "loc_plus_one": { "context_val": "loc_plus_one" } } ]
+          }
+        ],
+        "else": {
+          "if": { "map_terrain_id": "t_barkfloor_noroof", "loc": { "context_val": "loc" } },
+          "then": [
+            {
+              "run_eoc_selector": [
+                "EOC_GROWING_WOOD_WALL_GROW_WALL",
+                "EOC_GROWING_WOOD_WALL_GROW_ROOF",
+                "EOC_GROWING_WOOD_WALL_GROW_BRANCHES",
+                "EOC_GROWING_WOOD_WALL_GROW_GLOWBULB"
+              ],
+              "names": [ "Grow Bark Wall", "Grow Roof Above", "Grow Leafy Branches", "Grow Glowbulb" ],
+              "keys": [ "1", "2", "3", "4" ],
+              "descriptions": [
+                "Grow a bark-covered wall of solid wood from the bark floor.",
+                "Grow a roof above the bark floor.",
+                "Grow branches and leaves from the bark floor.",
+                "Grow a a softly-glowing plant from the bark floor."
+              ],
+              "allow_cancel": true,
+              "hide_failing": true,
+              "variables": [
+                {
+                  "loc": { "context_val": "loc" },
+                  "loc_plus_one": { "context_val": "loc_plus_one" },
+                  "nearby_floors": { "context_val": "nearby_floors" },
+                  "nearby_walls": { "context_val": "nearby_walls" }
+                }
+              ]
+            }
+          ],
+          "else": {
+            "if": { "map_terrain_id": "t_triffid_leaves", "loc": { "context_val": "loc" } },
+            "then": [
+              {
+                "run_eoc_selector": [ "EOC_GROWING_WOOD_WALL_REMOVE_BRANCHES", "EOC_GROWING_WOOD_WALL_GROW_EXTRA_BRANCHES" ],
+                "names": [ "Remove Branches and Leaves", "Extend Branches and Leaves" ],
+                "keys": [ "1", "2" ],
+                "descriptions": [ "Remove the growth of branches and leaves.", "Extend the growth of the branches and leaves." ],
+                "allow_cancel": true,
+                "hide_failing": true,
+                "variables": [ { "loc": { "context_val": "loc" }, "loc_plus_one": { "context_val": "loc_plus_one" } } ]
+              }
+            ],
+            "else": [
+              {
+                "if": {
+                  "or": [
+                    { "map_terrain_id": "t_bramble_door_c", "loc": { "context_val": "loc" } },
+                    { "map_terrain_id": "t_bramble_door_o", "loc": { "context_val": "loc" } }
+                  ]
+                },
+                "then": [
+                  { "set_terrain": "t_triffid_bark_wall", "location": { "context_val": "loc" }, "radius": 0 },
+                  { "set_terrain": "t_barkfloor_noroof", "location": { "context_val": "loc_plus_one" }, "radius": 0 },
+                  {
+                    "u_message": "The roots of the door surge into motion, growing together thicker and more tangled until a bark-covered wall of solid wood is all that remains.",
+                    "type": "good"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "if": {
+          "and": [
+            { "not": { "map_terrain_id": "t_barkfloor_noroof", "loc": { "context_val": "loc" } } },
+            { "map_terrain_with_flag": "DIGGABLE", "loc": { "context_val": "loc" } }
+          ]
+        },
+        "then": [
+          { "set_terrain": "t_barkfloor_noroof", "location": { "context_val": "loc" }, "radius": 0 },
+          {
+            "u_message": "The ground churns as bark-covered roots erupt from it and form into a solid bark-covered floor.",
+            "type": "good"
+          }
+        ]
+      },
+      {
+        "if": {
+          "or": [
+            { "map_terrain_with_flag": "TREE", "loc": { "context_val": "loc" } },
+            { "map_terrain_with_flag": "YOUNG", "loc": { "context_val": "loc" } }
+          ]
+        },
+        "then": [
+          { "set_terrain": "t_triffid_bark_wall", "location": { "context_val": "loc" }, "radius": 0 },
+          {
+            "u_message": "The tree twists like a snake, broadening and flattening into a solid wall of wood.",
+            "type": "good"
+          }
+        ]
+      }
+    ]
   },
   {
     "type": "effect_on_condition",
-    "id": "EOC_GROWING_WOOD_FLOORS",
-    "effect": [ { "u_cast_spell": { "id": "arvore_growing_wood_walls_floor" }, "targeted": true } ]
+    "id": "EOC_GROWING_WOOD_WALL_REMOVE_BRANCHES",
+    "effect": [
+      { "set_terrain": "t_barkfloor_noroof", "location": { "context_val": "loc" }, "radius": 0 },
+      {
+        "u_message": "The branches wither and shrink as the leaves fall, leaving a bark-covered floor behind.",
+        "type": "good"
+      }
+    ]
   },
   {
     "type": "effect_on_condition",
-    "id": "EOC_GROWING_WOOD_BRANCHES",
-    "effect": [ { "u_cast_spell": { "id": "arvore_growing_wood_walls_branch" }, "targeted": true } ]
+    "id": "EOC_GROWING_WOOD_WALL_GROW_EXTRA_BRANCHES",
+    "effect": [
+      {
+        "u_choose_adjacent_highlight": { "context_val": "adjacent_loc" },
+        "target_var": { "context_val": "loc" },
+        "condition": {
+          "or": [
+            { "map_terrain_id": "t_barkfloor_noroof", "loc": { "context_val": "loc" } },
+            { "map_terrain_id": "t_open_air", "loc": { "context_val": "loc" } },
+            { "map_terrain_with_flag": "GRAZABLE", "loc": { "context_val": "loc" } }
+          ]
+        },
+        "allow_vertical": true,
+        "message": "Select tile for new growth."
+      },
+      {
+        "if": { "math": [ "has_var(_adjacent_loc)" ] },
+        "then": [
+          { "set_terrain": "t_triffid_leaves", "location": { "context_val": "adjacent_loc" }, "radius": 0 },
+          {
+            "u_message": "The branches writhe like snakes as they grow, putting forth even more leaves",
+            "type": "good"
+          }
+        ]
+      }
+    ]
   },
   {
     "type": "effect_on_condition",
-    "id": "EOC_GROWING_WOOD_DOORS",
-    "effect": [ { "u_cast_spell": { "id": "arvore_growing_wood_walls_door" }, "targeted": true } ]
+    "id": "EOC_GROWING_WOOD_WALL_GROW_WALL",
+    "effect": [
+      { "set_terrain": "t_triffid_bark_wall", "location": { "context_val": "loc" }, "radius": 0 },
+      {
+        "u_message": "The bark grows upward and forms a wall, twisting and curving like the trunk of a tree.",
+        "type": "good"
+      },
+      { "set_terrain": "t_barkfloor_noroof", "location": { "context_val": "loc_plus_one" }, "radius": 0 }
+    ]
+  },
+  {
+    "type": "effect_on_condition",
+    "id": "EOC_GROWING_WOOD_WALL_GROW_ROOF",
+    "condition": { "and": [ { "math": [ "u_xe_arvore_nearby_walls >= 3" ] }, { "math": [ "u_xe_arvore_nearby_floors > 1" ] } ] },
+    "effect": [
+      { "set_terrain": "t_barkfloor_noroof", "location": { "context_val": "loc_plus_one" }, "radius": 0 },
+      { "u_message": "Branches twine together and form a roof overhead.", "type": "good" }
+    ]
+  },
+  {
+    "type": "effect_on_condition",
+    "id": "EOC_GROWING_WOOD_WALL_GROW_BRANCHES",
+    "effect": [
+      { "set_terrain": "t_triffid_leaves", "location": { "context_val": "loc" }, "radius": 0 },
+      {
+        "u_message": "The ground shudders as thin branches sprout from it, leaves already growing and unfurling, and soon a thicket of dense leaves covers the area.",
+        "type": "good"
+      }
+    ]
+  },
+  {
+    "type": "effect_on_condition",
+    "id": "EOC_GROWING_WOOD_WALL_GROW_GLOWBULB",
+    "condition": { "map_furniture_id": "f_null", "loc": { "context_val": "loc" } },
+    "effect": [
+      { "set_furniture": "f_glowingbulb", "location": { "context_val": "loc" }, "radius": 0, "avoid_creatures": true },
+      {
+        "u_message": "A sprout with a faintly luminous bulb on the end grows from the bark and rises until it stands a meter high, glowing with a soft greenish light.",
+        "type": "good"
+      }
+    ]
+  },
+  {
+    "type": "effect_on_condition",
+    "id": "EOC_GROWING_WOOD_WALL_REMOVE_BARK_FROM_WALL",
+    "condition": { "map_terrain_id": "t_triffid_bark_wall", "loc": { "context_val": "loc" } },
+    "effect": [
+      { "set_terrain": "t_triffid_wood_wall", "location": { "context_val": "loc" }, "radius": 0 },
+      { "u_message": "The bark on the wall flakes off in sheets, leaving gnarled wood behind.", "type": "good" }
+    ]
+  },
+  {
+    "type": "effect_on_condition",
+    "id": "EOC_GROWING_WOOD_WALL_ADD_BARK_TO_WALL",
+    "condition": { "map_terrain_id": "t_triffid_wood_wall", "loc": { "context_val": "loc" } },
+    "effect": [
+      { "set_terrain": "t_triffid_bark_wall", "location": { "context_val": "loc" }, "radius": 0 },
+      { "u_message": "The wood of the wall grows a thick coating of bark.", "type": "good" }
+    ]
+  },
+  {
+    "type": "effect_on_condition",
+    "id": "EOC_GROWING_WOOD_WALL_TURN_WALL_INTO_DOOR",
+    "condition": {
+      "or": [
+        { "map_terrain_id": "t_triffid_wood_wall", "loc": { "context_val": "loc" } },
+        { "map_terrain_id": "t_triffid_bark_wall", "loc": { "context_val": "loc" } }
+      ]
+    },
+    "effect": [
+      { "set_terrain": "t_bramble_door_c", "location": { "context_val": "loc" }, "radius": 0 },
+      {
+        "u_message": "The wall trembles and splits apart into a tangle of gnarled roots, waving in the air like monstrous tentacles.  They weave together into a sturdy door before ceasing their motion.",
+        "type": "good"
+      }
+    ]
+  },
+  {
+    "type": "effect_on_condition",
+    "id": "EOC_GROWING_WOOD_WALL_TURN_WALL_INTO_FLOOR",
+    "condition": {
+      "or": [
+        { "map_terrain_id": "t_triffid_wood_wall", "loc": { "context_val": "loc" } },
+        { "map_terrain_id": "t_triffid_bark_wall", "loc": { "context_val": "loc" } }
+      ]
+    },
+    "effect": [
+      { "set_terrain": "t_barkfloor_noroof", "location": { "context_val": "loc" }, "radius": 0 },
+      {
+        "u_message": "The wall trembles and writhes as it slowly sinks back down into a floor of bark.",
+        "type": "good"
+      }
+    ]
   },
   {
     "type": "effect_on_condition",
@@ -503,19 +790,6 @@
         }
       }
     ]
-  },
-  {
-    "type": "effect_on_condition",
-    "id": "EOC_ARVORE_SUMMON_PRESERVATION_CONTAINER_CHECK",
-    "condition": {
-      "and": [
-        "u_is_outside",
-        { "test_eoc": "EOC_CONDITION_CHECK_ARVORE_ON_NATURAL_TERRAIN" },
-        { "test_eoc": "EOC_CONDITION_CHECK_ARVORE_IN_THE_WILD" }
-      ]
-    },
-    "effect": [ { "u_cast_spell": { "id": "arvore_summon_preservation_container_real" } } ],
-    "false_effect": [ { "u_message": "You must be surrounded by nature to cast To Oppose Decay.", "type": "bad" } ]
   },
   {
     "type": "effect_on_condition",
@@ -678,7 +952,7 @@
             {
               "u_transform_radius": {
                 "math": [
-                  "( ( (u_spell_level('arvore_overgrowth_spell') * rng(0.8,1.2)) + rng(1.5,4)) * (scaling_factor(u_val('intelligence') ) ) )"
+                  "( ( ( (u_spell_count('school': 'ARVORE') / 2) + ( u_skill('gramarye') ) ) * rng(0.8,1.2)) + rng(1.5,4) ) * scaling_factor(u_val('intelligence') )"
                 ]
               },
               "ter_furn_transform": "ter_arvore_overgrowth"
@@ -693,9 +967,17 @@
   {
     "type": "effect_on_condition",
     "id": "EOC_ARVORE_DAMAGE_ZOMBIES_HEAL_LIVING",
-    "condition": "npc_is_outside",
+    "condition": "has_alpha",
     "effect": [
       { "npc_message": "Nature's power roars forth in an explosion of vital energy!", "type": "good" },
+      { "run_eocs": "EOC_ARVORE_DAMAGE_ZOMBIES_HEAL_LIVING_2" }
+    ]
+  },
+  {
+    "type": "effect_on_condition",
+    "id": "EOC_ARVORE_DAMAGE_ZOMBIES_HEAL_LIVING_2",
+    "condition": "npc_is_outside",
+    "effect": [
       {
         "if": "u_is_npc",
         "then": [
@@ -703,42 +985,42 @@
             "math": [
               "u_hp('arm_l')",
               "+=",
-              "rng((n_spell_level('arvore_damage_zombies_heal_living') * 0.75), (n_spell_level('arvore_damage_zombies_heal_living') * 2.5)) * scaling_factor(n_val('intelligence') )"
+              "rng( (n_spell_count('school': 'ARVORE') * 0.75), (n_spell_count('school': 'ARVORE') * 2.5) ) * scaling_factor(n_val('intelligence') )"
             ]
           },
           {
             "math": [
               "u_hp('arm_r')",
               "+=",
-              "rng((n_spell_level('arvore_damage_zombies_heal_living') * 0.75), (n_spell_level('arvore_damage_zombies_heal_living') * 2.5)) * scaling_factor(n_val('intelligence') )"
+              "rng( (n_spell_count('school': 'ARVORE') * 0.75), (n_spell_count('school': 'ARVORE') * 2.5) ) * scaling_factor(n_val('intelligence') )"
             ]
           },
           {
             "math": [
               "u_hp('leg_l')",
               "+=",
-              "rng((n_spell_level('arvore_damage_zombies_heal_living') * 0.75), (n_spell_level('arvore_damage_zombies_heal_living') * 2.5)) * scaling_factor(n_val('intelligence') )"
+              "rng( (n_spell_count('school': 'ARVORE') * 0.75), (n_spell_count('school': 'ARVORE') * 2.5) ) * scaling_factor(n_val('intelligence') )"
             ]
           },
           {
             "math": [
               "u_hp('leg_r')",
               "+=",
-              "rng((n_spell_level('arvore_damage_zombies_heal_living') * 0.75), (n_spell_level('arvore_damage_zombies_heal_living') * 2.5)) * scaling_factor(n_val('intelligence') )"
+              "rng( (n_spell_count('school': 'ARVORE') * 0.75), (n_spell_count('school': 'ARVORE') * 2.5) ) * scaling_factor(n_val('intelligence') )"
             ]
           },
           {
             "math": [
               "u_hp('torso')",
               "+=",
-              "rng((n_spell_level('arvore_damage_zombies_heal_living') * 0.75), (n_spell_level('arvore_damage_zombies_heal_living') * 2.5)) * scaling_factor(n_val('intelligence') )"
+              "rng( (n_spell_count('school': 'ARVORE') * 0.75), (n_spell_count('school': 'ARVORE') * 2.5) ) * scaling_factor(n_val('intelligence') )"
             ]
           },
           {
             "math": [
               "u_hp('head')",
               "+=",
-              "rng((n_spell_level('arvore_damage_zombies_heal_living') * 0.75), (n_spell_level('arvore_damage_zombies_heal_living') * 2.5)) * scaling_factor(n_val('intelligence') )"
+              "rng( (n_spell_count('school': 'ARVORE') * 0.75), (n_spell_count('school': 'ARVORE') * 2.5) ) * scaling_factor(n_val('intelligence') )"
             ]
           }
         ],
@@ -767,15 +1049,13 @@
               "math": [
                 "u_hp('ALL')",
                 "=",
-                "( (n_spell_level('arvore_damage_zombies_heal_living') * rng(12,22)) + rng(50,120)) * scaling_factor(n_val('intelligence') )"
+                "( (n_spell_count('school': 'ARVORE') * rng(12,22)) + rng(50,120)) * scaling_factor(n_val('intelligence') )"
               ]
             },
             "else": {
               "u_deal_damage": "biological",
               "amount": {
-                "math": [
-                  "( (n_spell_level('arvore_damage_zombies_heal_living') * rng(12,22)) + rng(50,120)) * scaling_factor(n_val('intelligence') )"
-                ]
+                "math": [ "( (n_spell_count('school': 'ARVORE') * rng(12,22)) + rng(50,120)) * scaling_factor(n_val('intelligence') )" ]
               }
             }
           }
@@ -937,17 +1217,11 @@
   {
     "type": "effect_on_condition",
     "id": "EOC_ARVORE_VERDANT_IMPRISONMENT",
-    "condition": "u_is_outside",
-    "effect": [ { "run_eocs": "EOC_ARVORE_VERDANT_IMPRISONMENT_2" } ],
-    "false_effect": [ { "npc_message": "Your target must be outdoors to transform them into a tree." } ]
-  },
-  {
-    "type": "effect_on_condition",
-    "id": "EOC_ARVORE_VERDANT_IMPRISONMENT_2",
     "condition": { "not": "u_is_npc" },
     "effect": [
       { "math": [ "u_arvore_turn_into_tree_intelligence = ( ( n_val('intelligence') + 10) / 20 )" ] },
-      { "math": [ "u_arvore_turn_into_tree_spell_level = n_spell_level('arvore_turn_into_tree')" ] },
+      { "math": [ "u_arvore_turn_into_tree_spell_count = n_spell_count('school': 'ARVORE')" ] },
+      { "math": [ "u_arvore_turn_into_tree_gramarye_level = n_skill('gramarye')" ] },
       {
         "u_location_variable": { "global_val": "arvore_tree_transform_target" },
         "x_adjust": 0,
@@ -964,11 +1238,15 @@
     "false_effect": [
       {
         "math": [
-          "u_arvore_turn_into_tree_damage",
-          "=",
-          "rng(((25 + (n_spell_level('arvore_turn_into_tree') * 5)) * ( ( n_val('intelligence') + 10) / 20 )),((100 + (n_spell_level('arvore_turn_into_tree') * 15)) * ( ( n_val('intelligence') + 10) / 20 )))"
+          "_damage_lower_bound = ( 25 + (n_spell_count('school': 'ARVORE') * 2.6) + (n_skill('gramarye') * 3.4) ) * scaling_factor(n_val('intelligence') )"
         ]
       },
+      {
+        "math": [
+          "_damage_upper_bound = ( 25 + (n_spell_count('school': 'ARVORE') * 5.6) + (n_skill('gramarye') * 7.1) ) * scaling_factor(n_val('intelligence') )"
+        ]
+      },
+      { "math": [ "u_arvore_turn_into_tree_damage", "=", "rng(_damage_lower_bound, _damage_upper_bound)" ] },
       {
         "math": [
           "u_health_comparison",
@@ -1011,31 +1289,5 @@
         "target_var": { "global_val": "arvore_tree_transform_target" }
       }
     ]
-  },
-  {
-    "type": "effect_on_condition",
-    "id": "EOC_ARVORE_ROOT_TO_ROOT_TRANSLOCATE_CHECK",
-    "condition": {
-      "and": [
-        "u_is_outside",
-        { "test_eoc": "EOC_CONDITION_CHECK_ARVORE_IN_THE_FOREST" },
-        { "not": { "u_at_om_location": "field" } }
-      ]
-    },
-    "effect": [ { "u_cast_spell": { "id": "paraclesian_translocate" } } ],
-    "false_effect": [ { "u_message": "You must be outdoors and within the depths of the forest to cast this spell.", "type": "mixed" } ]
-  },
-  {
-    "type": "effect_on_condition",
-    "id": "EOC_ARVORE_ROOT_TO_ROOT_ATTUNEMENT_CHECK",
-    "condition": {
-      "and": [
-        "u_is_outside",
-        { "test_eoc": "EOC_CONDITION_CHECK_ARVORE_IN_THE_FOREST" },
-        { "not": { "u_at_om_location": "field" } }
-      ]
-    },
-    "effect": [ { "u_cast_spell": { "id": "arvore_forest_translocate_attune_real" }, "targeted": true } ],
-    "false_effect": [ { "u_message": "You must be outdoors and within the depths of the forest to cast this spell.", "type": "mixed" } ]
   }
 ]

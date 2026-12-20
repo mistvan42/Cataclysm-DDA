@@ -214,6 +214,8 @@ std::string enum_to_string<widget_var>( widget_var data )
             return "time_text";
         case widget_var::veh_azimuth_text:
             return "veh_azimuth_text";
+        case widget_var::veh_battery_text:
+            return "veh_battery_text";
         case widget_var::veh_cruise_text:
             return "veh_cruise_text";
         case widget_var::veh_fuel_text:
@@ -224,6 +226,8 @@ std::string enum_to_string<widget_var>( widget_var data )
             return "weary_transition_level";
         case widget_var::weary_malus_text:
             return "weary_malus_text";
+        case widget_var::snow_depth_text:
+            return "snow_depth_text";
         case widget_var::weather_text:
             return "weather_text";
         case widget_var::wielding_text:
@@ -1171,10 +1175,12 @@ bool widget::uses_text_function() const
         case widget_var::sundial_time_text:
         case widget_var::time_text:
         case widget_var::veh_azimuth_text:
+        case widget_var::veh_battery_text:
         case widget_var::veh_cruise_text:
         case widget_var::veh_fuel_text:
         case widget_var::weariness_text:
         case widget_var::weary_malus_text:
+        case widget_var::snow_depth_text:
         case widget_var::weather_text:
         case widget_var::wielding_text:
         case widget_var::wielding_simple_text:
@@ -1316,6 +1322,9 @@ std::string widget::color_text_function_string( const avatar &ava, unsigned int 
         case widget_var::veh_azimuth_text:
             desc.first = display::vehicle_azimuth_text( ava );
             break;
+        case widget_var::veh_battery_text:
+            desc = display::vehicle_battery_percent_text_color( ava );
+            break;
         case widget_var::veh_cruise_text:
             desc = display::vehicle_cruise_text_color( ava );
             break;
@@ -1328,14 +1337,17 @@ std::string widget::color_text_function_string( const avatar &ava, unsigned int 
         case widget_var::weary_malus_text:
             desc = display::weary_malus_text_color( ava );
             break;
+        case widget_var::snow_depth_text:
+            desc = display::snow_depth_text_color( ava );
+            break;
         case widget_var::weather_text:
             desc = display::weather_text_color( ava );
             break;
         case widget_var::wielding_text:
-            desc.first = ava.weapname();
+            desc.first = ava.weapname( true );
             break;
         case widget_var::wielding_simple_text:
-            desc.first = ava.weapname_simple();
+            desc.first = ava.weapname_simple( true );
             break;
         case widget_var::wielding_mode_text:
             desc.first = ava.weapname_mode();
@@ -1864,7 +1876,7 @@ std::string widget::layout( const avatar &ava, unsigned int max_width, int label
             // Total widget width w/o padding
             const int total_widget_width = std::accumulate( wgts.begin(), wgts.end(), 0,
             [child_width]( int sum, const widget_id & wid ) {
-                widget cur_child = wid.obj();
+                const widget &cur_child = wid.obj();
                 return sum + ( cur_child._style == "layout" &&
                                cur_child._width > 0 ? cur_child._width : child_width );
             } );
@@ -1908,8 +1920,8 @@ std::string widget::layout( const avatar &ava, unsigned int max_width, int label
                     total_width += cur_width;
                 }
                 if( total_width > max_width ) {
-                    debugmsg( string_format( "widget layout is wider (%d) than sidebar allows (%d) for %s.",
-                                             total_width, max_width, debug_widths ) );
+                    debugmsg( "widget layout is wider (%d) than sidebar allows (%d) for %s.",
+                              total_width, max_width, debug_widths );
                 }
                 const bool skip_pad_this = skip_pad || wid->has_flag( json_flag_W_NO_PADDING );
                 // Layout child in this column

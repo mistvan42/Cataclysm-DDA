@@ -21,11 +21,11 @@
 #include "character_attire.h"
 #include "coordinates.h"
 #include "craft_command.h"
+#include "crafting.h"
 #include "enums.h"
 #include "game.h"
 #include "game_constants.h"
 #include "game_inventory.h"
-#include "inventory.h"
 #include "item.h"
 #include "item_components.h"
 #include "item_contents.h"
@@ -33,14 +33,17 @@
 #include "itype.h"
 #include "map.h"
 #include "map_helpers.h"
+#include "map_helpers_tests.h"
 #include "map_iterator.h"
 #include "map_selector.h"
 #include "mapdata.h"
+#include "messages.h"
 #include "npc.h"
+#include "npc_turn_helpers.h"
+#include "npctalk.h"
 #include "options_helpers.h"
 #include "output.h"
 #include "overmap_ui.h"
-#include "pimpl.h"
 #include "player_activity.h"
 #include "player_helpers.h"
 #include "pocket_type.h"
@@ -59,6 +62,8 @@
 #include "veh_appliance.h"
 #include "veh_type.h"
 #include "vehicle.h"
+#include "viewer.h"
+#include "visitable.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
 #include "weather_type.h"
@@ -72,6 +77,7 @@ static const flag_id json_flag_USE_UPS( "USE_UPS" );
 
 static const furn_str_id furn_f_smoking_rack( "f_smoking_rack" );
 static const furn_str_id furn_f_solar_cooker( "f_solar_cooker" );
+static const furn_str_id furn_f_workbench( "f_workbench" );
 
 static const itype_id itype_2x4( "2x4" );
 static const itype_id itype_UPS_ON( "UPS_ON" );
@@ -79,6 +85,7 @@ static const itype_id itype_UPS_off( "UPS_off" );
 static const itype_id itype_amplifier( "amplifier" );
 static const itype_id itype_awl_bone( "awl_bone" );
 static const itype_id itype_backpack( "backpack" );
+static const itype_id itype_bandages( "bandages" );
 static const itype_id itype_battery_ups( "battery_ups" );
 static const itype_id itype_blade( "blade" );
 static const itype_id itype_bottle_glass( "bottle_glass" );
@@ -86,7 +93,7 @@ static const itype_id itype_bottle_plastic( "bottle_plastic" );
 static const itype_id itype_brewing_cookbook( "brewing_cookbook" );
 static const itype_id itype_cable( "cable" );
 static const itype_id itype_candle( "candle" );
-static const itype_id itype_cash_card( "cash_card" );
+static const itype_id itype_cash_card_test( "cash_card_test" );
 static const itype_id itype_charcoal( "charcoal" );
 static const itype_id itype_cheese( "cheese" );
 static const itype_id itype_chisel( "chisel" );
@@ -137,6 +144,7 @@ static const itype_id itype_vac_mold( "vac_mold" );
 static const itype_id itype_water( "water" );
 static const itype_id itype_water_clean( "water_clean" );
 static const itype_id itype_water_faucet( "water_faucet" );
+static const itype_id itype_welder( "welder" );
 static const itype_id itype_wrench( "wrench" );
 
 static const morale_type morale_food_good( "morale_food_good" );
@@ -167,6 +175,13 @@ static const recipe_id recipe_brew_rum( "brew_rum" );
 static const recipe_id recipe_carver_off_test( "carver_off_test" );
 static const recipe_id recipe_cudgel_simple( "cudgel_simple" );
 static const recipe_id recipe_cudgel_slow( "cudgel_slow" );
+static const recipe_id recipe_cudgel_test_charged_fast( "cudgel_test_charged_fast" );
+static const recipe_id
+recipe_cudgel_test_charged_fast_stepless( "cudgel_test_charged_fast_stepless" );
+static const recipe_id recipe_cudgel_test_steps_basic( "cudgel_test_steps_basic" );
+static const recipe_id recipe_cudgel_test_steps_charged( "cudgel_test_steps_charged" );
+static const recipe_id recipe_cudgel_test_steps_dual_charged( "cudgel_test_steps_dual_charged" );
+static const recipe_id recipe_cudgel_test_steps_two_tools( "cudgel_test_steps_two_tools" );
 static const recipe_id recipe_dry_meat( "dry_meat" );
 static const recipe_id recipe_fishing_hook_basic( "fishing_hook_basic" );
 static const recipe_id recipe_helmet_kabuto( "helmet_kabuto" );
@@ -176,6 +191,7 @@ static const recipe_id recipe_longbow( "longbow" );
 static const recipe_id recipe_macaroni_cooked( "macaroni_cooked" );
 static const recipe_id recipe_magazine_battery_light_mod( "magazine_battery_light_mod" );
 static const recipe_id recipe_makeshift_funnel( "makeshift_funnel" );
+static const recipe_id recipe_prac_health_care_beg( "prac_health_care_beg" );
 static const recipe_id recipe_sushi_rice( "sushi_rice" );
 static const recipe_id recipe_test_tallow( "test_tallow" );
 static const recipe_id recipe_test_tallow2( "test_tallow2" );
@@ -188,6 +204,7 @@ static const recipe_id recipe_vambrace_larmor( "vambrace_larmor" );
 static const recipe_id recipe_water_clean( "water_clean" );
 
 static const skill_id skill_fabrication( "fabrication" );
+static const skill_id skill_firstaid( "firstaid" );
 static const skill_id skill_survival( "survival" );
 
 static const trait_id trait_DEBUG_CNF( "DEBUG_CNF" );
@@ -456,7 +473,6 @@ static void give_tools( const std::vector<item> &tools, const bool plug_in )
     Character &player_character = get_player_character();
     player_character.clear_worn();
     player_character.calc_encumbrance();
-    player_character.inv->clear();
     player_character.remove_weapon();
     const item backpack( itype_debug_backpack );
     player_character.worn.wear_item( player_character, backpack, false, false );
@@ -502,7 +518,7 @@ static void grant_skills_to_character( Character &you, const recipe &r, int offs
 
 static void grant_profs_to_character( Character &you, const recipe &r )
 {
-    for( const recipe_proficiency &rprof : r.proficiencies ) {
+    for( const recipe_proficiency &rprof : r.get_proficiencies() ) {
         you.add_proficiency( rprof.id, true );
     }
 }
@@ -529,10 +545,10 @@ static void prep_craft( const recipe_id &rid, const std::vector<item> &tools,
     place_appliance( here, battery_pos, vpart_ap_test_storage_battery, player_character, battery_item );
 
     give_tools( tools, plug_in_tools );
-    const inventory &crafting_inv = player_character.crafting_inventory();
+    const temp_crafting_inventory &crafting_inv = player_character.crafting_inventory();
 
     bool can_craft_with_crafting_inv = r.deduped_requirements()
-                                       .can_make_with_inventory( crafting_inv, r.get_component_filter() );
+                                       .can_make_with_inventory( &player_character, crafting_inv, r.get_component_filter() );
     const std::string missing_alt_reqs = enumerate_as_string( r.deduped_requirements().alternatives(),
     []( const requirement_data & rd ) {
         return string_format( "req id: '%s' missing: %s", rd.id().str(), rd.list_missing() );
@@ -540,7 +556,8 @@ static void prep_craft( const recipe_id &rid, const std::vector<item> &tools,
     CAPTURE( missing_alt_reqs );
     REQUIRE( can_craft_with_crafting_inv == expect_craftable );
     bool can_craft_with_temp_inv = r.deduped_requirements()
-                                   .can_make_with_inventory( temp_crafting_inventory( crafting_inv ), r.get_component_filter() );
+                                   .can_make_with_inventory( &player_character, temp_crafting_inventory( crafting_inv ),
+                                           r.get_component_filter() );
     REQUIRE( can_craft_with_temp_inv == expect_craftable );
 }
 
@@ -594,6 +611,27 @@ static int actually_test_craft( const recipe_id &rid, int interrupt_after_turns,
     return turns;
 }
 
+// Drive an active craft turn-by-turn until its current step reaches target_step
+// (or the activity ends).  Returns the current step when it stops (-1 if gone).
+static int craft_until_step( const recipe_id &rid, int target_step )
+{
+    setup_test_craft( rid );
+    avatar &player_character = get_avatar();
+
+    int guard = 0;
+    while( player_character.activity.id() == ACT_CRAFT ) {
+        item_location craft = player_character.get_wielded_item();
+        if( craft && craft->is_craft() && craft->get_current_step() >= target_step ) {
+            break;
+        }
+        REQUIRE( ++guard < 100000 );
+        player_character.set_moves( 100 );
+        player_character.activity.do_turn( player_character );
+    }
+    item_location craft = player_character.get_wielded_item();
+    return ( craft && craft->is_craft() ) ? craft->get_current_step() : -1;
+}
+
 static int test_craft_for_prof( const recipe_id &rid, const proficiency_id &prof,
                                 float target_progress )
 {
@@ -632,7 +670,7 @@ TEST_CASE( "proficiency_gain_short_crafts", "[crafting][proficiency]" )
     int turns_taken = 0;
     const int max_turns = 100000;
 
-    float time_malus = rec->proficiency_time_maluses( ch );
+    float time_malus = rec->proficiency_time_maluses( ch, ch.book_bonuses_nearby() );
 
     // Proficiency progress is checked every 5% of craft progress, so up to 5% of one craft worth can be wasted depending on timing
     // Rounding effects account for another tiny bit
@@ -748,7 +786,7 @@ static void test_fail_scenario( const std::string &scen, const recipe_id &rid, i
     REQUIRE_FALSE( player_character.has_trait( trait_DEBUG_CNF ) );
     // Ensure that they either have the profs we gave them, or no profs.
     if( has_profs ) {
-        for( const recipe_proficiency &prof : rec.proficiencies ) {
+        for( const recipe_proficiency &prof : rec.get_proficiencies() ) {
             REQUIRE( player_character.has_proficiency( prof.id ) );
         }
     } else {
@@ -834,6 +872,148 @@ TEST_CASE( "crafting_failure_rates_match_calculated", "[crafting][random]" )
     test_chances_for( armor_qt_lightplate, 98.f, 92.5, 89.f, 50.f, 81.f, 21.f, 2.25 );
 }
 
+static std::vector<item> stepless_cudgel_tools()
+{
+    std::vector<item> tools;
+    tools.emplace_back( itype_2x4 );
+    tools.push_back( tool_with_ammo( itype_soldering_iron_portable, 50 ) );
+    return tools;
+}
+
+static npc &spawn_crafting_helper( const recipe &making, bool qualified )
+{
+    avatar &u = get_avatar();
+    npc &helper = spawn_npc( u.pos_bub().xy() + point::east, "test_talker" );
+    talk_function::follow( helper );
+    if( qualified ) {
+        grant_skills_to_character( helper, making, 0 );
+        grant_profs_to_character( helper, making );
+    } else {
+        helper.set_skill_level( making.skill_used, 0 );
+        helper.set_knowledge_level( making.skill_used, 0 );
+    }
+    return helper;
+}
+
+static int helper_messages()
+{
+    int count = 0;
+    for( const std::pair<std::string, std::string> &msg : Messages::recent_messages( 0 ) ) {
+        if( msg.second.find( "helps with crafting" ) != std::string::npos ) {
+            ++count;
+        }
+    }
+    return count;
+}
+
+TEST_CASE( "crafting_helper_message_once_per_craft", "[crafting]" )
+{
+    prep_craft( recipe_cudgel_test_charged_fast_stepless, stepless_cudgel_tools(), true );
+    avatar &u = get_avatar();
+    const recipe &making = recipe_cudgel_test_charged_fast_stepless.obj();
+    const bool qualified = GENERATE( true, false );
+    CAPTURE( qualified );
+    npc &helper = spawn_crafting_helper( making, qualified );
+    const std::vector<Character *> helpers = u.get_crafting_helpers();
+    REQUIRE( std::find( helpers.begin(), helpers.end(), &helper ) != helpers.end() );
+
+    // log cleared on each leaf section start: act and count in the same section
+    SECTION( "crafting menu recalculates chances repeatedly" ) {
+        for( int redraw = 0; redraw < 5; ++redraw ) {
+            u.recipe_success_chance( making );
+            u.item_destruction_chance( making );
+        }
+        CHECK( helper_messages() == 0 );
+    }
+    SECTION( "craft starts" ) {
+        setup_test_craft( recipe_cudgel_test_charged_fast_stepless );
+        CHECK( helper_messages() == ( qualified ? 1 : 0 ) );
+    }
+}
+
+TEST_CASE( "crafting_helper_changes_chance_only_when_qualified", "[crafting]" )
+{
+    // one level under the recipe, no crafting debug trait, so chance isn't already certain
+    prep_craft( recipe_cudgel_test_charged_fast_stepless, stepless_cudgel_tools(), true, -1 );
+    avatar &u = get_avatar();
+    u.toggle_trait( trait_DEBUG_CNF );
+    REQUIRE_FALSE( u.has_trait( trait_DEBUG_CNF ) );
+    const recipe &making = recipe_cudgel_test_charged_fast_stepless.obj();
+    const float alone = u.recipe_success_chance( making );
+    const float ruin_alone = u.item_destruction_chance( making );
+    CAPTURE( alone, ruin_alone );
+    REQUIRE( alone < 1.0f );
+
+    SECTION( "qualified helper raises the chance" ) {
+        spawn_crafting_helper( making, true );
+        CHECK( u.recipe_success_chance( making ) > alone );
+        CHECK( u.item_destruction_chance( making ) <= ruin_alone );
+    }
+    SECTION( "unqualified helper changes nothing" ) {
+        spawn_crafting_helper( making, false );
+        CHECK( u.recipe_success_chance( making ) == alone );
+        CHECK( u.item_destruction_chance( making ) == ruin_alone );
+    }
+}
+
+static int practice_stop_messages()
+{
+    int count = 0;
+    for( const std::pair<std::string, std::string> &msg : Messages::recent_messages( 0 ) ) {
+        if( msg.second.find( "stops practicing" ) != std::string::npos ) {
+            ++count;
+        }
+    }
+    return count;
+}
+
+TEST_CASE( "npc_practice_level_up_says_it_stops", "[crafting][npc]" )
+{
+    clear_map_without_vision();
+    clear_avatar();
+    map &here = get_map();
+    avatar &u = get_avatar();
+    npc &guy = spawn_npc( u.pos_bub().xy() + point::east, "test_talker" );
+    set_time( midday );
+    clear_character( guy );
+    talk_function::follow( guy );
+    const recipe &practice = recipe_prac_health_care_beg.obj();
+    guy.learn_recipe( &practice );
+    guy.set_skill_level( skill_firstaid, 0 );
+    guy.set_knowledge_level( skill_firstaid, 0 );
+    guy.get_skill_level_object( skill_firstaid ).set_exercise( 99 );
+    guy.i_add( item( itype_bandages ) );
+
+    const bool on_workbench = GENERATE( true, false );
+    CAPTURE( on_workbench );
+    if( on_workbench ) {
+        here.furn_set( guy.pos_bub() + point::east, furn_f_workbench );
+    }
+    REQUIRE( get_player_view().sees( here, guy ) );
+    Messages::clear_messages();
+
+    guy.make_craft( recipe_prac_health_care_beg, 1 );
+    item_location craft = guy.get_item_to_craft();
+    REQUIRE( craft );
+    REQUIRE( craft->is_craft() );
+    REQUIRE( craft.where() == ( on_workbench ? item_location::type::map :
+                                item_location::type::character ) );
+
+    run_npc_turns( guy, 300, []( const npc & n ) {
+        return n.get_skill_level( skill_firstaid ) >= 1;
+    } );
+    REQUIRE( static_cast<int>( guy.get_skill_level( skill_firstaid ) ) == 1 );
+
+    CHECK( practice_stop_messages() == 1 );
+    // empty practice craft removed, as for the player
+    CHECK_FALSE( craft );
+
+    run_npc_turns( guy, 5 );
+    CHECK( guy.activity.id() != ACT_CRAFT );
+    CHECK( guy.get_attitude() == NPCATT_FOLLOW );
+    CHECK( practice_stop_messages() == 1 );
+}
+
 TEST_CASE( "UPS_shows_as_a_crafting_component", "[crafting][ups]" )
 {
     avatar dummy;
@@ -894,9 +1074,58 @@ TEST_CASE( "UPS_modded_tools", "[crafting][ups]" )
     temp_crafting_inventory tinv;
     tinv.add_all_ref( dummy );
     if( ups_on_ground ) {
-        tinv.add_item_ref( *ups_loc );
+        tinv.add_item_loc( ups_loc );
     }
     REQUIRE( tinv.charges_of( soldering_iron->typeId() ) == ammo_count );
+}
+
+TEST_CASE( "UPS_modded_tools_dedup_one_pool_across_two_tools", "[crafting][ups]" )
+{
+    // Legacy USE_UPS dedup: two UPS-modded tools sharing one UPS must not
+    // double-count the UPS pool. inventory::charges_of is a feasibility query,
+    // not a reservation API, so the shared external pool counts once.
+    avatar dummy;
+    clear_character( dummy );
+    dummy.worn.wear_item( dummy, item( itype_backpack ), false, false );
+
+    // One UPS with N charges, carried.
+    constexpr int ups_charges = 259;
+    item_location ups_loc = dummy.i_add( item( itype_UPS_ON ) );
+    item ups_mag( ups_loc->magazine_default() );
+    ups_mag.ammo_set( ups_mag.ammo_default(), ups_charges );
+    REQUIRE( ups_loc->put_in( ups_mag, pocket_type::MAGAZINE_WELL ).success() );
+    REQUIRE( units::to_kilojoule( dummy.available_ups() ) == ups_charges );
+
+    GIVEN( "two UPS-modded soldering irons (charges_per_use 1) sharing one UPS" ) {
+        for( int i = 0; i < 2; ++i ) {
+            item_location s = dummy.i_add( item( itype_soldering_iron ) );
+            REQUIRE( s->put_in( item( itype_battery_ups ), pocket_type::MOD ).success() );
+            REQUIRE( s->has_flag( json_flag_USE_UPS ) );
+        }
+        WHEN( "querying charges_of via crafting_inventory" ) {
+            const int reported = dummy.crafting_inventory().charges_of( itype_soldering_iron );
+            THEN( "result is the shared UPS pool, not double" ) {
+                CHECK( reported == ups_charges );
+                CHECK( reported != ups_charges * 2 );
+            }
+        }
+    }
+
+    GIVEN( "two UPS-modded arc welders (charges_per_use 20) sharing one UPS" ) {
+        for( int i = 0; i < 2; ++i ) {
+            item_location w = dummy.i_add( item( itype_welder ) );
+            REQUIRE( w->put_in( item( itype_battery_ups ), pocket_type::MOD ).success() );
+            REQUIRE( w->has_flag( json_flag_USE_UPS ) );
+        }
+        WHEN( "querying charges_of via crafting_inventory" ) {
+            const int reported = dummy.crafting_inventory().charges_of( itype_welder );
+            THEN( "legacy returns raw charge count once, not per-tool sum" ) {
+                // Legacy must NOT divide by charges_per_use, must NOT add UPS per tool.
+                CHECK( reported == ups_charges );
+                CHECK( reported != ups_charges * 2 );
+            }
+        }
+    }
 }
 
 TEST_CASE( "tools_use_charge_to_craft", "[crafting][charge]" )
@@ -1011,6 +1240,479 @@ TEST_CASE( "tools_use_charge_to_craft", "[crafting][charge]" )
     }
 }
 
+TEST_CASE( "craft_per_step_tool_consumption", "[crafting][charge][steps]" )
+{
+    GIVEN( "a 3-step recipe with a charged tool (40 charges) only on the middle step" ) {
+        std::vector<item> tools;
+        tools.emplace_back( itype_2x4 );
+        tools.push_back( tool_with_ammo( itype_soldering_iron_portable, 50 ) );
+        prep_craft( recipe_cudgel_test_steps_charged, tools, true );
+
+        WHEN( "the craft is created but no work has been done yet" ) {
+            setup_test_craft( recipe_cudgel_test_steps_charged );
+
+            THEN( "the middle step's charged tool is untouched" ) {
+                CHECK( get_remaining_charges( itype_soldering_iron_portable ) == 50 );
+            }
+        }
+
+        WHEN( "the craft has only just entered the Solder step" ) {
+            const int step = craft_until_step( recipe_cudgel_test_steps_charged, 1 );
+
+            // Entering a step debits its first 5% bucket (40 / 20 = 2 charges);
+            // the rest drains across the step.
+            THEN( "only the step's entry bucket has been debited" ) {
+                CHECK( step == 1 );
+                CHECK( get_remaining_charges( itype_soldering_iron_portable ) == 48 );
+            }
+        }
+
+        WHEN( "the craft has finished the Solder step" ) {
+            craft_until_step( recipe_cudgel_test_steps_charged, 2 );
+
+            THEN( "the step's full 40 charges have been consumed" ) {
+                CHECK( get_remaining_charges( itype_soldering_iron_portable ) == 10 );
+            }
+        }
+
+        WHEN( "the craft runs to completion" ) {
+            THEN( "total charge consumption matches the single step's 40" ) {
+                actually_test_craft( recipe_cudgel_test_steps_charged, INT_MAX );
+                CHECK( get_remaining_charges( itype_soldering_iron_portable ) == 10 );
+            }
+        }
+    }
+}
+
+TEST_CASE( "craft_charged_step_caps_fast_turn_consumption", "[crafting][charge][steps]" )
+{
+    // A remainder-heavy charge count (30) crafted in one fast turn consumes
+    // exactly its total, with no per-bucket rounding overdraw.  This holds for
+    // both a per-step recipe and a stepless recipe metered as one implicit step.
+    std::vector<item> tools;
+    tools.emplace_back( itype_2x4 );
+    tools.push_back( tool_with_ammo( itype_soldering_iron_portable, 50 ) );
+
+    SECTION( "step recipe" ) {
+        prep_craft( recipe_cudgel_test_charged_fast, tools, true );
+        actually_test_craft( recipe_cudgel_test_charged_fast, INT_MAX );
+        CHECK( get_remaining_charges( itype_soldering_iron_portable ) == 20 );
+    }
+
+    SECTION( "stepless recipe" ) {
+        prep_craft( recipe_cudgel_test_charged_fast_stepless, tools, true );
+        actually_test_craft( recipe_cudgel_test_charged_fast_stepless, INT_MAX );
+        CHECK( get_remaining_charges( itype_soldering_iron_portable ) == 20 );
+    }
+}
+
+TEST_CASE( "craft_continue_preserves_per_step_tool_buckets", "[crafting][charge][steps]" )
+{
+    std::vector<item> tools;
+    tools.emplace_back( itype_2x4 );
+    tools.push_back( tool_with_ammo( itype_soldering_iron_portable, 50 ) );
+    avatar &u = get_avatar();
+
+    SECTION( "step recipe" ) {
+        prep_craft( recipe_cudgel_test_steps_charged, tools, true );
+        setup_test_craft( recipe_cudgel_test_steps_charged );
+
+        item_location craft_loc = u.get_wielded_item();
+        REQUIRE( craft_loc );
+        item &craft = *craft_loc;
+        REQUIRE( craft.is_craft() );
+
+        // Mark the Solder step partly debited, then force a continuation rebuild.
+        craft.set_current_step( 1 );
+        std::vector<std::vector<step_tool_alloc>> allocs = craft.get_step_tool_allocs();
+        REQUIRE( allocs.size() == 3 );
+        REQUIRE_FALSE( allocs[1].empty() );
+        allocs[1][0].consumed_buckets = 7;
+        craft.set_step_tool_allocs( allocs );
+        craft.set_tools_to_continue( false );
+
+        REQUIRE( u.can_continue_craft( craft ) );
+
+        const std::vector<std::vector<step_tool_alloc>> &rebuilt = craft.get_step_tool_allocs();
+        CHECK( rebuilt.size() == 3 );
+        REQUIRE_FALSE( rebuilt[1].empty() );
+        CHECK( rebuilt[1][0].consumed_buckets == 7 );
+        CHECK( craft.has_tools_to_continue() );
+    }
+
+    SECTION( "cleared prior allocations rebuild every step" ) {
+        prep_craft( recipe_cudgel_test_steps_charged, tools, true );
+        setup_test_craft( recipe_cudgel_test_steps_charged );
+
+        item_location craft_loc = u.get_wielded_item();
+        REQUIRE( craft_loc );
+        item &craft = *craft_loc;
+        REQUIRE( craft.is_craft() );
+
+        // Simulate a save whose allocations were scrubbed by load validation:
+        // resume must rebuild all steps, not just the current one.
+        craft.set_current_step( 0 );
+        craft.set_step_tool_allocs( {} );
+        craft.set_tools_to_continue( false );
+
+        REQUIRE( u.can_continue_craft( craft ) );
+
+        const std::vector<std::vector<step_tool_alloc>> &rebuilt = craft.get_step_tool_allocs();
+        REQUIRE( rebuilt.size() == 3 );
+        // The charged Solder step (1) is reallocated even though step 0 is current.
+        CHECK_FALSE( rebuilt[1].empty() );
+        CHECK( craft.has_tools_to_continue() );
+    }
+
+    SECTION( "stepless recipe keeps its implicit-step buckets" ) {
+        prep_craft( recipe_cudgel_test_charged_fast_stepless, tools, true );
+        setup_test_craft( recipe_cudgel_test_charged_fast_stepless );
+
+        item_location craft_loc = u.get_wielded_item();
+        REQUIRE( craft_loc );
+        item &craft = *craft_loc;
+        REQUIRE( craft.is_craft() );
+
+        std::vector<std::vector<step_tool_alloc>> allocs = craft.get_step_tool_allocs();
+        REQUIRE( allocs.size() == 1 );
+        REQUIRE_FALSE( allocs[0].empty() );
+        allocs[0][0].consumed_buckets = 7;
+        craft.set_step_tool_allocs( allocs );
+        craft.set_tools_to_continue( false );
+
+        REQUIRE( u.can_continue_craft( craft ) );
+
+        const std::vector<std::vector<step_tool_alloc>> &rebuilt = craft.get_step_tool_allocs();
+        REQUIRE( rebuilt.size() == 1 );
+        REQUIRE_FALSE( rebuilt[0].empty() );
+        // Without carrying buckets, a stepless resume would re-debit from zero.
+        CHECK( rebuilt[0][0].consumed_buckets == 7 );
+        CHECK( craft.has_tools_to_continue() );
+    }
+}
+
+TEST_CASE( "craft_continue_matches_duplicate_step_tool_allocs_positionally",
+           "[crafting][charge][steps]" )
+{
+    std::vector<item> tools;
+    tools.emplace_back( itype_2x4 );
+    tools.push_back( tool_with_ammo( itype_soldering_iron_portable, 50 ) );
+    prep_craft( recipe_cudgel_test_steps_dual_charged, tools, true );
+    setup_test_craft( recipe_cudgel_test_steps_dual_charged );
+
+    avatar &u = get_avatar();
+    item_location craft_loc = u.get_wielded_item();
+    REQUIRE( craft_loc );
+    item &craft = *craft_loc;
+    REQUIRE( craft.is_craft() );
+
+    std::vector<std::vector<step_tool_alloc>> allocs = craft.get_step_tool_allocs();
+    REQUIRE( allocs.size() == 1 );
+    REQUIRE( allocs[0].size() == 2 );
+
+    SECTION( "same-type allocations keep their own depth" ) {
+        // Two same-type allocations debited to different depths.
+        allocs[0][0].consumed_buckets = 5;
+        allocs[0][1].consumed_buckets = 12;
+        craft.set_step_tool_allocs( allocs );
+        craft.set_tools_to_continue( false );
+
+        REQUIRE( u.can_continue_craft( craft ) );
+
+        const std::vector<std::vector<step_tool_alloc>> &rebuilt = craft.get_step_tool_allocs();
+        REQUIRE( rebuilt.size() == 1 );
+        REQUIRE( rebuilt[0].size() == 2 );
+        // Each allocation keeps its own depth instead of both inheriting the first's.
+        CHECK( rebuilt[0][0].consumed_buckets == 5 );
+        CHECK( rebuilt[0][1].consumed_buckets == 12 );
+    }
+
+    SECTION( "a drifted option carries its prior depth as a fail-safe" ) {
+        // Prior allocation at this position references a tool the recipe no
+        // longer selects, so positional pairing finds a type mismatch.
+        allocs[0][0].sel.comp.type = itype_2x4;
+        allocs[0][0].consumed_buckets = 5;
+        allocs[0][1].consumed_buckets = 12;
+        craft.set_step_tool_allocs( allocs );
+        craft.set_tools_to_continue( false );
+
+        REQUIRE( u.can_continue_craft( craft ) );
+
+        const std::vector<std::vector<step_tool_alloc>> &rebuilt = craft.get_step_tool_allocs();
+        REQUIRE( rebuilt.size() == 1 );
+        REQUIRE( rebuilt[0].size() == 2 );
+        // The depth carries forward instead of resetting to zero, so the resume
+        // does not re-debit charges already paid at that position.
+        CHECK( rebuilt[0][0].consumed_buckets == 5 );
+        CHECK( rebuilt[0][1].consumed_buckets == 12 );
+    }
+}
+
+TEST_CASE( "select_step_tool_allocs_resume_reselects_only_current_step",
+           "[crafting][charge][steps]" )
+{
+    // recipe_cudgel_test_steps_charged has its charged tool on step 1 (Solder);
+    // steps 0 and 2 have no tools.
+    clear_avatar();
+    clear_map();
+    avatar &u = get_avatar();
+    u.set_skill_level( skill_fabrication, 10 );
+    const recipe &r = recipe_cudgel_test_steps_charged.obj();
+    REQUIRE( r.steps().size() == 3 );
+    temp_crafting_inventory map_inv;
+    bool cancelled = false;
+
+    SECTION( "a full build selects the charged step's tool" ) {
+        u.i_add( tool_with_ammo( itype_soldering_iron_portable, 50 ) );
+        u.invalidate_crafting_inventory();
+        const std::vector<std::vector<step_tool_alloc>> allocs =
+                    select_step_tool_allocs( u, r, 1, map_inv, cancelled, -1 );
+        CHECK_FALSE( cancelled );
+        REQUIRE( allocs.size() == 3 );
+        CHECK_FALSE( allocs[1].empty() );
+    }
+
+    SECTION( "resuming step 0 reselects only step 0, skipping the charged step" ) {
+        u.i_add( tool_with_ammo( itype_soldering_iron_portable, 50 ) );
+        u.invalidate_crafting_inventory();
+        const std::vector<std::vector<step_tool_alloc>> allocs =
+                    select_step_tool_allocs( u, r, 1, map_inv, cancelled, 0 );
+        CHECK_FALSE( cancelled );
+        REQUIRE( allocs.size() == 3 );
+        CHECK( allocs[1].empty() );
+    }
+
+    SECTION( "resuming step 0 ignores an absent future-step tool" ) {
+        // No soldering tool present; resuming step 0 must not cancel on step 1's
+        // missing tool.
+        u.invalidate_crafting_inventory();
+        const std::vector<std::vector<step_tool_alloc>> allocs =
+                    select_step_tool_allocs( u, r, 1, map_inv, cancelled, 0 );
+        CHECK_FALSE( cancelled );
+        REQUIRE( allocs.size() == 3 );
+        CHECK( allocs[1].empty() );
+    }
+}
+
+TEST_CASE( "craft_step_charge_shortfall_rewinds_turn_progress",
+           "[crafting][charge][steps]" )
+{
+    std::vector<item> tools;
+    tools.emplace_back( itype_2x4 );
+    tools.push_back( tool_with_ammo( itype_soldering_iron_portable, 50 ) );
+    prep_craft( recipe_cudgel_test_steps_charged, tools, true );
+    setup_test_craft( recipe_cudgel_test_steps_charged );
+
+    avatar &u = get_avatar();
+
+    // Drive into the charged Solder step.
+    int guard = 0;
+    while( u.activity.id() == ACT_CRAFT ) {
+        item_location craft = u.get_wielded_item();
+        if( craft && craft->is_craft() && craft->get_current_step() >= 1 ) {
+            break;
+        }
+        REQUIRE( ++guard < 100000 );
+        u.set_moves( 100 );
+        u.activity.do_turn( u );
+    }
+    REQUIRE( u.activity.id() == ACT_CRAFT );
+
+    // Empty the tool mid-step so the next turn cannot cover its charge debit.
+    for( item *it : u.items_with( []( const item & i ) {
+    return i.typeId() == itype_soldering_iron_portable;
+    } ) ) {
+        it->ammo_consume( it->ammo_remaining(), u.pos_bub(), &u );
+    }
+    u.invalidate_crafting_inventory();
+
+    // Drive on until a step bucket crossing tries to debit the now-empty tool.
+    int counter_before_fail = -1;
+    while( u.activity.id() == ACT_CRAFT ) {
+        item_location craft = u.get_wielded_item();
+        REQUIRE( craft );
+        REQUIRE( craft->is_craft() );
+        counter_before_fail = craft->item_counter;
+        REQUIRE( ++guard < 100000 );
+        u.set_moves( 100 );
+        u.activity.do_turn( u );
+    }
+
+    // The shortfall cancels the craft but leaves it resumable: progress is
+    // rewound to exactly where the failed turn began, not backed to a 5% mark.
+    item_location craft = u.get_wielded_item();
+    REQUIRE( craft );
+    REQUIRE( craft->is_craft() );
+    CHECK( craft->item_counter == counter_before_fail );
+    // The failed turn's moves are returned rather than spent, so the cancelled
+    // craft leaves the crafter free to act.
+    CHECK( u.get_moves() == 100 );
+}
+
+TEST_CASE( "craft_terminal_verifier_cancels_on_missing_noncharged_tool",
+           "[crafting][charge][steps]" )
+{
+    std::vector<item> tools;
+    tools.emplace_back( itype_2x4 );
+    tools.emplace_back( itype_soldering_iron_portable );
+    tools.emplace_back( itype_hammer );
+    prep_craft( recipe_cudgel_test_steps_two_tools, tools, true );
+    setup_test_craft( recipe_cudgel_test_steps_two_tools );
+
+    avatar &u = get_avatar();
+
+    // Drive into the final 5% drift window so every bucket has already been
+    // credited with both tools present.
+    int guard = 0;
+    while( u.activity.id() == ACT_CRAFT ) {
+        item_location craft = u.get_wielded_item();
+        REQUIRE( craft );
+        REQUIRE( craft->is_craft() );
+        if( craft->item_counter >= 9500000 ) {
+            break;
+        }
+        REQUIRE( ++guard < 100000 );
+        u.set_moves( 100 );
+        u.activity.do_turn( u );
+    }
+    REQUIRE( u.activity.id() == ACT_CRAFT );
+    {
+        item_location craft = u.get_wielded_item();
+        REQUIRE( craft );
+        REQUIRE( craft->is_craft() );
+        const std::vector<std::vector<step_tool_alloc>> &allocs = craft->get_step_tool_allocs();
+        REQUIRE( allocs.size() == 1 );
+        REQUIRE( allocs[0].size() == 2 );
+        for( const step_tool_alloc &a : allocs[0] ) {
+            REQUIRE( a.consumed_buckets == 20 );
+        }
+        craft->set_tools_to_continue( true );
+    }
+
+    // Remove the hammer in the drift window; the terminal sweep at completion
+    // must reject the craft even though every bucket has already been credited.
+    for( item *it : u.items_with( []( const item & i ) {
+    return i.typeId() == itype_hammer;
+    } ) ) {
+        u.i_rem( it );
+    }
+    u.invalidate_crafting_inventory();
+
+    while( u.activity.id() == ACT_CRAFT ) {
+        REQUIRE( ++guard < 100000 );
+        u.set_moves( 100 );
+        u.activity.do_turn( u );
+    }
+
+    item_location after = u.get_wielded_item();
+    REQUIRE( after );
+    REQUIRE( after->is_craft() );
+    CHECK( after->item_counter < 10000000 );
+    CHECK_FALSE( after->has_tools_to_continue() );
+}
+
+TEST_CASE( "craft_step_consume_requires_selected_noncharged_tool",
+           "[crafting][charge][steps]" )
+{
+    avatar &u = get_avatar();
+    clear_avatar();
+    clear_map();
+    u.setpos( get_map(), tripoint_bub_ms( 60, 60, 0 ) );
+
+    item ingredient( itype_2x4, calendar::turn );
+    item craft( &recipe_cudgel_test_steps_basic.obj(), 1, ingredient );
+    REQUIRE( craft.is_craft() );
+    // Treat the craft as complete so every step trues up to its full target.
+    craft.item_counter = 10000000;
+
+    // A pinned non-charged tool selection (count -1) on the first step.
+    step_tool_alloc alloc;
+    alloc.sel.use_from = usage_from::player;
+    alloc.sel.comp.type = itype_soldering_iron_portable;
+    alloc.sel.comp.count = -1;
+    alloc.step_count_units = 0;
+    std::vector<std::vector<step_tool_alloc>> allocs( craft.get_making().steps().size() );
+    REQUIRE_FALSE( allocs.empty() );
+    allocs[0].push_back( alloc );
+    craft.set_step_tool_allocs( allocs );
+
+    GIVEN( "the pinned non-charged tool is absent" ) {
+        u.invalidate_crafting_inventory();
+
+        THEN( "consuming the step's tools fails instead of running free" ) {
+            CHECK_FALSE( u.craft_consume_step_tools( craft ) );
+            CHECK( craft.get_step_tool_allocs()[0][0].consumed_buckets == 0 );
+        }
+    }
+
+    GIVEN( "the pinned non-charged tool is present" ) {
+        u.i_add( item( itype_soldering_iron_portable, calendar::turn ) );
+        u.invalidate_crafting_inventory();
+
+        THEN( "the step trues up with no charge drain" ) {
+            CHECK( u.craft_consume_step_tools( craft ) );
+            CHECK( craft.get_step_tool_allocs()[0][0].consumed_buckets == 20 );
+        }
+    }
+
+    GIVEN( "the tool's buckets are full but the craft is not done" ) {
+        // Buckets filled earlier with the tool present, then it was removed
+        // before completion; the step-completion verifier must catch the
+        // absence so the step does not finish on a missing tool.
+        allocs[0][0].consumed_buckets = 20;
+        craft.set_step_tool_allocs( allocs );
+        craft.item_counter = 0;
+        craft.set_tools_to_continue( true );
+        u.invalidate_crafting_inventory();
+
+        THEN( "the verifier fails and clears tools_to_continue" ) {
+            CHECK_FALSE( u.verify_step_tools( craft, 0, u.pos_bub(), PICKUP_RANGE,
+                                              /*pin_to_map=*/false ) );
+            CHECK_FALSE( craft.has_tools_to_continue() );
+        }
+    }
+
+    GIVEN( "the tool is removed within a bucket that has already been credited" ) {
+        // Presence is sampled on bucket boundaries (matching charge-debit
+        // semantics), so a tool removed mid-bucket is tolerated until the
+        // next bucket boundary aborts the step.
+        const recipe &rec = craft.get_making();
+        const double budget = rec.step_budget_moves( u, 0, 1, {} );
+        REQUIRE( budget > 0.0 );
+        allocs[0][0].consumed_buckets = 5;
+        craft.set_step_tool_allocs( allocs );
+        craft.set_current_step( 0 );
+        // Place progress comfortably inside bucket 5 (fraction ~0.22) so the
+        // step's target is also 5: no boundary to cross this turn.
+        craft.set_step_progress( budget * 0.22 );
+        craft.item_counter = 2200000;
+        u.invalidate_crafting_inventory();
+
+        THEN( "the mid-bucket call does not abort" ) {
+            CHECK( u.craft_consume_step_tools( craft ) );
+            CHECK( craft.get_step_tool_allocs()[0][0].consumed_buckets == 5 );
+        }
+    }
+
+    GIVEN( "the tool is gone when progress crosses into the next bucket" ) {
+        const recipe &rec = craft.get_making();
+        const double budget = rec.step_budget_moves( u, 0, 1, {} );
+        REQUIRE( budget > 0.0 );
+        allocs[0][0].consumed_buckets = 5;
+        craft.set_step_tool_allocs( allocs );
+        craft.set_current_step( 0 );
+        // Fraction ~0.30 puts the target at bucket 6, one past consumed_buckets.
+        craft.set_step_progress( budget * 0.30 );
+        craft.item_counter = 3000000;
+        u.invalidate_crafting_inventory();
+
+        THEN( "the boundary crossing re-checks presence and aborts" ) {
+            CHECK_FALSE( u.craft_consume_step_tools( craft ) );
+            CHECK( craft.get_step_tool_allocs()[0][0].consumed_buckets == 5 );
+        }
+    }
+}
+
 TEST_CASE( "tool_use", "[crafting][tool]" )
 {
     SECTION( "clean_water" ) {
@@ -1104,7 +1806,7 @@ static int resume_craft()
     REQUIRE( player_character.crafting_speed_multiplier( *craft,
              std::optional<tripoint_bub_ms>( std::nullopt ) ) == 1.0 );
     REQUIRE( !player_character.activity );
-    player_character.use( player_character.get_item_position( craft ) );
+    player_character.use( item_location( player_character, craft ) );
     REQUIRE( player_character.activity );
     REQUIRE( player_character.activity.id() == ACT_CRAFT );
     int turns = 0;
@@ -1150,7 +1852,7 @@ TEST_CASE( "total_crafting_time_with_or_without_interruption", "[crafting][time]
 {
     GIVEN( "a recipe and all the required tools and materials to craft it" ) {
         recipe_id test_recipe( "razor_shaving" );
-        int expected_time_taken = test_recipe->batch_time( get_player_character(), 1, 1, 0 );
+        int expected_time_taken = test_recipe->batch_time( get_player_character(), 1, 1, 0, {} );
         int expected_turns_taken = divide_round_up( expected_time_taken, 100 );
 
         std::vector<item> tools;
@@ -1437,20 +2139,24 @@ TEST_CASE( "book_proficiency_mitigation", "[crafting][proficiency]" )
         const recipe &test_recipe = *recipe_leather_belt;
 
         grant_skills_to_character( get_player_character(), test_recipe, 0 );
-        int unmitigated_time_taken = test_recipe.batch_time( get_player_character(), 1, 1, 0 );
+        const Character &ch = get_player_character();
+        crafting_cost_context ctx_no_book{ ch.book_bonuses_nearby(), {} };
+        int unmitigated_time_taken = test_recipe.batch_time( ch, 1, 1, 0, ctx_no_book );
 
         WHEN( "player has a book mitigating lack of proficiency" ) {
             std::vector<item> books;
             books.emplace_back( itype_manual_tailor );
             give_tools( books, true );
             get_player_character().invalidate_crafting_inventory();
-            int mitigated_time_taken = test_recipe.batch_time( get_player_character(), 1, 1, 0 );
+            crafting_cost_context ctx_with_book{ ch.book_bonuses_nearby(), {} };
+            int mitigated_time_taken = test_recipe.batch_time( ch, 1, 1, 0, ctx_with_book );
             THEN( "it takes less time to craft the recipe" ) {
                 CHECK( mitigated_time_taken < unmitigated_time_taken );
             }
             AND_WHEN( "player acquires missing proficiencies" ) {
                 grant_proficiencies_to_character( get_player_character(), test_recipe, true );
-                int proficient_time_taken = test_recipe.batch_time( get_player_character(), 1, 1, 0 );
+                crafting_cost_context ctx_proficient{ ch.book_bonuses_nearby(), {} };
+                int proficient_time_taken = test_recipe.batch_time( ch, 1, 1, 0, ctx_proficient );
                 THEN( "it takes even less time to craft the recipe" ) {
                     CHECK( proficient_time_taken < mitigated_time_taken );
                 }
@@ -1468,19 +2174,19 @@ TEST_CASE( "partial_proficiency_mitigation", "[crafting][proficiency]" )
         const recipe &test_recipe = *recipe_leather_belt;
 
         grant_skills_to_character( tester, test_recipe, 0 );
-        int unmitigated_time_taken = test_recipe.batch_time( tester, 1, 1, 0 );
+        int unmitigated_time_taken = test_recipe.batch_time( tester, 1, 1, 0, {} );
 
         WHEN( "player acquires partial proficiency" ) {
             for( const proficiency_id &prof : test_recipe.used_proficiencies() ) {
                 tester.set_proficiency_practice( prof, tester.proficiency_training_needed( prof ) / 2 );
             }
-            int mitigated_time_taken = test_recipe.batch_time( tester, 1, 1, 0 );
+            int mitigated_time_taken = test_recipe.batch_time( tester, 1, 1, 0, {} );
             THEN( "it takes less time to craft the recipe" ) {
                 CHECK( mitigated_time_taken < unmitigated_time_taken );
             }
             AND_WHEN( "player acquires missing proficiencies" ) {
                 grant_proficiencies_to_character( tester, test_recipe, true );
-                int proficient_time_taken = test_recipe.batch_time( tester, 1, 1, 0 );
+                int proficient_time_taken = test_recipe.batch_time( tester, 1, 1, 0, {} );
                 THEN( "it takes even less time to craft the recipe" ) {
                     CHECK( proficient_time_taken < mitigated_time_taken );
                 }
@@ -1943,7 +2649,7 @@ TEST_CASE( "prompt_for_liquid_containers_-_batch_crafting_3_makeshift_funnels", 
 TEST_CASE( "Unloading_non-empty_components", "[crafting]" )
 {
     item candle( itype_candle );
-    item cash_card( itype_cash_card );
+    item cash_card( itype_cash_card_test );
     item sewing_kit( itype_sewing_kit );
     candle.ammo_set( candle.ammo_default(), -1 );
     cash_card.ammo_set( cash_card.ammo_default(), -1 );
@@ -2304,6 +3010,15 @@ TEST_CASE( "recipes_inherit_rot_of_components_properly", "[crafting][rot]" )
             THEN( "it should have 1 percent of its shelf life left" ) {
                 item_location dehydrated_meat = player_character.get_wielded_item();
 
+                // Dehydrating runs unattended, so the active loop parks the craft
+                // on wall-clock; resolve it past its deadline to finish it.
+                if( dehydrated_meat && dehydrated_meat->is_craft() ) {
+                    const time_point ready = dehydrated_meat->get_ready_at();
+                    REQUIRE( ready != calendar::before_time_starts );
+                    craft_resolve_overdue_passive( *dehydrated_meat, ready, dehydrated_meat );
+                    dehydrated_meat = player_character.get_wielded_item();
+                }
+
                 REQUIRE( dehydrated_meat->type->get_id() == recipe_dry_meat->result() );
 
                 CHECK( dehydrated_meat->get_relative_rot() == 0.01 );
@@ -2378,6 +3093,22 @@ TEST_CASE( "variant_crafting_recipes", "[crafting][slow]" )
     }
 }
 
+static item *get_pseudo_item_by_type( const temp_crafting_inventory &crafting_inv,
+                                      const itype_id &id )
+{
+    item *ret = nullptr;
+    crafting_inv.visit_items(
+    [&id, &ret]( item_location node ) {
+        if( node->typeId() == id ) {
+            ret = node.get_item();
+            return VisitResponse::ABORT;
+        }
+        return VisitResponse::NEXT;
+    }
+    );
+    return ret;
+}
+
 TEST_CASE( "pseudo_tools_in_crafting_inventory", "[crafting][tools]" )
 {
     clear_map_without_vision();
@@ -2394,7 +3125,8 @@ TEST_CASE( "pseudo_tools_in_crafting_inventory", "[crafting][tools]" )
     const itype_id pseudo_tool = furn_f_smoking_rack.obj().crafting_pseudo_item;
 
     GIVEN( "a vehicle with a liquid tank" ) {
-        vehicle *veh = here.add_vehicle( vehicle_prototype_test_rv, veh_pos, 0_degrees, 0, 0 );
+        vehicle *veh = here.add_vehicle( vehicle_prototype_test_rv, veh_pos, 0_degrees, 0,
+                                         veh_spawn_status::UNDAMAGED );
         REQUIRE( veh != nullptr );
         for( const vpart_reference &door : veh->get_avail_parts( VPFLAG_OPENABLE ) ) {
             door.part().open = true;
@@ -2440,10 +3172,9 @@ TEST_CASE( "pseudo_tools_in_crafting_inventory", "[crafting][tools]" )
             THEN( "crafting inventory contains pseudo tool for the smoker, but without any ammo" ) {
                 player.invalidate_crafting_inventory();
                 CHECK( player.crafting_inventory().count_item( pseudo_tool ) == 1 );
-                const int pos = player.crafting_inventory().position_by_type( pseudo_tool );
-                REQUIRE( pos >= 0 );
-                const item &rack = player.crafting_inventory().find_item( pos );
-                CHECK( rack.ammo_remaining( ) == 0 );
+                const item *rack = get_pseudo_item_by_type( player.crafting_inventory(), pseudo_tool );
+                REQUIRE( rack != nullptr );
+                CHECK( rack->ammo_remaining( ) == 0 );
             }
         }
         WHEN( "the smoking rack contains charcoal" ) {
@@ -2451,10 +3182,9 @@ TEST_CASE( "pseudo_tools_in_crafting_inventory", "[crafting][tools]" )
             THEN( "crafting inventory contains pseudo tool for the smoker, with ammo" ) {
                 player.invalidate_crafting_inventory();
                 CHECK( player.crafting_inventory().count_item( pseudo_tool ) == 1 );
-                const int pos = player.crafting_inventory().position_by_type( pseudo_tool );
-                REQUIRE( pos >= 0 );
-                const item &rack = player.crafting_inventory().find_item( pos );
-                CHECK( rack.ammo_remaining( ) == 200 );
+                const item *rack = get_pseudo_item_by_type( player.crafting_inventory(), pseudo_tool );
+                REQUIRE( rack != nullptr );
+                CHECK( rack->ammo_remaining() == 200 );
             }
             GIVEN( "an additional smoking rack" ) {
                 REQUIRE( here.furn_set( furn2_pos, furn_f_smoking_rack ) );
@@ -2463,10 +3193,9 @@ TEST_CASE( "pseudo_tools_in_crafting_inventory", "[crafting][tools]" )
                     THEN( "crafting inventory contains pseudo tool for smoking rack, with ammo" ) {
                         player.invalidate_crafting_inventory();
                         CHECK( player.crafting_inventory().count_item( pseudo_tool ) == 1 );
-                        const int pos = player.crafting_inventory().position_by_type( pseudo_tool );
-                        REQUIRE( pos >= 0 );
-                        const item &rack = player.crafting_inventory().find_item( pos );
-                        CHECK( rack.ammo_remaining( ) == 200 );
+                        const item *rack = get_pseudo_item_by_type( player.crafting_inventory(), pseudo_tool );
+                        REQUIRE( rack != nullptr );
+                        CHECK( rack->ammo_remaining() == 200 );
                     }
                 }
                 WHEN( "the second smoking rack also contains charcoal" ) {
@@ -2474,10 +3203,9 @@ TEST_CASE( "pseudo_tools_in_crafting_inventory", "[crafting][tools]" )
                     THEN( "crafting inventory contains pseudo tool for smoking rack, with ammo" ) {
                         player.invalidate_crafting_inventory();
                         CHECK( player.crafting_inventory().count_item( pseudo_tool ) == 1 );
-                        const int pos = player.crafting_inventory().position_by_type( pseudo_tool );
-                        REQUIRE( pos >= 0 );
-                        const item &rack = player.crafting_inventory().find_item( pos );
-                        CHECK( rack.ammo_remaining( ) == 300 );
+                        const item *rack = get_pseudo_item_by_type( player.crafting_inventory(), pseudo_tool );
+                        REQUIRE( rack != nullptr );
+                        CHECK( rack->ammo_remaining() == 300 );
                     }
                 }
             }

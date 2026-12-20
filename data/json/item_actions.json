@@ -181,11 +181,6 @@
   },
   {
     "type": "item_action",
-    "id": "unpack",
-    "name": { "str": "Unpack" }
-  },
-  {
-    "type": "item_action",
     "id": "learn_spell",
     "name": { "str": "Learn spell" }
   },
@@ -366,6 +361,11 @@
   },
   {
     "type": "item_action",
+    "id": "EXISTING_DIMENSION_TRAVEL",
+    "name": { "str": "Travel to a dimension (from a list)" }
+  },
+  {
+    "type": "item_action",
     "id": "EXTINGUISHER",
     "name": { "str": "Spray" }
   },
@@ -511,21 +511,6 @@
   },
   {
     "type": "item_action",
-    "id": "MARLOSS",
-    "name": { "str": "Consume" }
-  },
-  {
-    "type": "item_action",
-    "id": "MARLOSS_GEL",
-    "name": { "str": "Consume" }
-  },
-  {
-    "type": "item_action",
-    "id": "MARLOSS_SEED",
-    "name": { "str": "Consume" }
-  },
-  {
-    "type": "item_action",
     "id": "MA_MANUAL",
     "name": { "str": "Read" }
   },
@@ -561,8 +546,18 @@
   },
   {
     "type": "item_action",
-    "id": "DIVE_TANK_ACTIVATE",
-    "name": { "str": "Use regulator" }
+    "id": "PAPR_MASK_ACTIVATE",
+    "name": { "str": "Attach to PAPR blower, pressurise, and suction test" }
+  },
+  {
+    "type": "item_action",
+    "id": "SCBA_MASK_ACTIVATE",
+    "name": { "str": "Engage the SCBA regulator" }
+  },
+  {
+    "type": "item_action",
+    "id": "SCBA_TANK_ACTIVATE",
+    "name": { "str": "Open the valve" }
   },
   {
     "type": "item_action",
@@ -578,11 +573,6 @@
     "type": "item_action",
     "id": "MULTICOOKER",
     "name": { "str": "Cook" }
-  },
-  {
-    "type": "item_action",
-    "id": "MYCUS",
-    "name": { "str": "Consume" }
   },
   {
     "type": "item_action",
@@ -756,11 +746,6 @@
   },
   {
     "type": "item_action",
-    "id": "UNPACK_ITEM",
-    "name": { "str": "Unpack" }
-  },
-  {
-    "type": "item_action",
     "id": "BLOOD_DRAW",
     "name": { "str": "Draw some blood" }
   },
@@ -797,11 +782,6 @@
   {
     "type": "item_action",
     "id": "WATER_PURIFIER",
-    "name": { "str": "Purify some water" }
-  },
-  {
-    "type": "item_action",
-    "id": "WATER_TABLETS",
     "name": { "str": "Purify some water" }
   },
   {
@@ -857,7 +837,7 @@
   {
     "type": "item_action",
     "id": "musical_instrument",
-    "name": { "ctxt": "musical_instrument", "str": "Play" }
+    "name": { "str": "Play instrument" }
   },
   {
     "type": "item_action",
@@ -932,7 +912,7 @@
   {
     "type": "item_action",
     "id": "effect_on_conditions",
-    "name": { "str": "Activate item" }
+    "name": { "str": "Activate" }
   },
   {
     "type": "item_action",

@@ -13,10 +13,13 @@
 #include <vector>
 
 #include "avatar.h"
+#include "bodypart.h"
 #include "calendar.h"
 #include "cata_utility.h"
+#include "city.h"
 #include "color.h"
 #include "coordinates.h"
+#include "craft_reservation.h"
 #include "debug.h"
 #include "enum_conversions.h"
 #include "enums.h"
@@ -27,9 +30,11 @@
 #include "item_category.h"
 #include "item_contents.h"
 #include "item_pocket.h"
+#include "item_uid.h"
 #include "itype.h"
 #include "mutation.h"
 #include "options.h"
+#include "overmapbuffer.h"
 #include "point.h"
 #include "recipe.h"
 #include "relic.h"
@@ -43,6 +48,7 @@
 #include "value_ptr.h"
 
 static const flag_id json_flag_HINT_THE_LOCATION( "HINT_THE_LOCATION" );
+static const flag_id json_flag_LOCATION_PRECISE_CLOSEST_CITY( "LOCATION_PRECISE_CLOSEST_CITY" );
 
 static const itype_id itype_barrel_small( "barrel_small" );
 static const itype_id itype_disassembly( "disassembly" );
@@ -222,8 +228,7 @@ std::string craft( item const &it, unsigned int /* quantity */,
         if( it.charges > 1 ) {
             maintext += string_format( " (%d)", it.charges );
         }
-        const int percent_progress = it.item_counter / 100000;
-        return string_format( "%s (%d%%)", maintext, percent_progress );
+        return string_format( "%s (%d%%)", maintext, it.get_display_progress_percent() );
     }
     return {};
 }
@@ -280,10 +285,11 @@ std::string contents( item const &it, unsigned int /* quantity */,
             if( total_count == aggi_count ) {
                 return string_format(
                            segments[tname::segments::CONTENTS_COUNT]
-                           //~ [container item name] " > [count] [type]"
-                           ? npgettext( "item name", " > %1$zd %2$s", " > %1$zd %2$s", total_count )
+                           //~ [container item name] " > [count or volume or weight or length (depending on type)] [type]"
+                           ? npgettext( "item name", " > %1$s %2$s", " > %1$s %2$s", total_count )
                            : " > %2$s",
-                           total_count, ctnc );
+                           contents_item.type->item_measure_prefix( total_count ),
+                           ctnc );
             }
             return string_format(
                        segments[tname::segments::CONTENTS_COUNT]
@@ -339,6 +345,24 @@ std::string location_hint( item const &it, unsigned int /* quantity */,
             return _( " (from this area)" );
         }
         return _( " (from far away)" );
+    }
+    return {};
+}
+
+std::string location_closest_city( item const &it, unsigned int /* quantity */,
+                                   segment_bitset const &/* segments */ )
+{
+    if( it.has_flag( json_flag_LOCATION_PRECISE_CLOSEST_CITY ) ) {
+        const tripoint_abs_ms map_pos_ms = it.get_var( "spawn_location", tripoint_abs_ms::invalid );
+        city_reference closest_city = city_reference::invalid;
+        if( !map_pos_ms.is_invalid() ) {
+            const tripoint_abs_omt map_pos_omt = project_to<coords::omt>( map_pos_ms );
+            const tripoint_abs_sm map_pos = project_to<coords::sm>( map_pos_omt );
+            closest_city = overmap_buffer.closest_city( map_pos );
+        }
+        if( closest_city.city != nullptr ) {
+            return string_format( ", %s", closest_city.city->name );
+        }
     }
     return {};
 }
@@ -499,6 +523,16 @@ std::string vars( item const &it, unsigned int /* quantity */,
     if( it.has_flag( flag_IS_UPS ) && it.get_var( "cable" ) == "plugged_in" ) {
         ret += _( " (plugged in)" );
     }
+
+    if( it.has_flag( flag_TOURNIQUET ) ) {
+
+        const std::optional<bodypart_str_id> pseudo_cover = it.get_pseudo_cover_location();
+
+        if( pseudo_cover.has_value() ) {
+            ret += string_format( " (%s)", body_part_name( *pseudo_cover ) );
+        }
+    }
+
     return ret;
 }
 
@@ -576,6 +610,10 @@ std::string activity_occupany( item const &it, unsigned int /* quantity */,
     if( it.has_var( "activity_var" ) ) {
         // Usually the items whose ids end in "_on" have the "active" or "on" string already contained
         // in their name, also food is active while it rots.
+        return _( " (in use)" );
+    }
+    // Direct mark only, so a container is not labelled for what it holds.
+    if( get_craft_reservations().is_reserved_uid( it.uid().get_value() ) ) {
         return _( " (in use)" );
     }
     return {};
@@ -692,6 +730,7 @@ constexpr std::array<decl_f_print_segment *, num_segments> get_segs_array()
     arr[static_cast<size_t>( tname::segments::FOOD_IRRADIATED ) ] = food_irradiated;
     arr[static_cast<size_t>( tname::segments::TEMPERATURE ) ] = temperature;
     arr[static_cast<size_t>( tname::segments::LOCATION_HINT ) ] = location_hint;
+    arr[static_cast<size_t>( tname::segments::LOCATION_PRECISE_CLOSEST_CITY ) ] = location_closest_city;
     arr[static_cast<size_t>( tname::segments::CLOTHING_SIZE ) ] = clothing_size;
     arr[static_cast<size_t>( tname::segments::ETHEREAL ) ] = ethereal;
     arr[static_cast<size_t>( tname::segments::FILTHY ) ] = filthy;
@@ -759,6 +798,7 @@ std::string enum_to_string<tname::segments>( tname::segments seg )
         case tname::segments::FOOD_IRRADIATED: return "FOOD_IRRADIATED";
         case tname::segments::TEMPERATURE: return "TEMPERATURE";
         case tname::segments::LOCATION_HINT: return "LOCATION_HINT";
+        case tname::segments::LOCATION_PRECISE_CLOSEST_CITY: return "LOCATION_PRECISE_CLOSEST_CITY";
         case tname::segments::CLOTHING_SIZE: return "CLOTHING_SIZE";
         case tname::segments::ETHEREAL: return "ETHEREAL";
         case tname::segments::FILTHY: return "FILTHY";

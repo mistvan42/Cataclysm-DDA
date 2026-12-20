@@ -47,7 +47,15 @@
     "empathize_with": [ "IERDE" ],
     "no_empathize_with": [ "HUMAN" ],
     "flags": [ "HERITAGE", "NO_CBM_INSTALLATION" ],
-    "chargen_allow_npc": false
+    "chargen_allow_npc": false,
+    "enchantments": [
+      "ench_paraclesian_modern_technology_computer_ignorance",
+      "ench_paraclesian_modern_technology_electronics_ignorance",
+      { "ench_effects": [ { "effect": "effect_lilin_vampire_immune", "intensity": 1 } ] },
+      {
+        "values": [ { "value": "MAX_MANA", "add": { "math": [ "u_sum_traits_of_category_char_has('IERDE') * 35" ] } } ]
+      }
+    ]
   },
   {
     "type": "mutation",
@@ -99,6 +107,9 @@
     "flags": [ "TREE_COMMUNION_PLUS", "ARVORE_POLLEN_IMMUNE", "HERITAGE", "NO_CBM_INSTALLATION" ],
     "chargen_allow_npc": false,
     "enchantments": [
+      "ench_paraclesian_modern_technology_computer_ignorance",
+      "ench_paraclesian_modern_technology_electronics_ignorance",
+      { "ench_effects": [ { "effect": "effect_lilin_vampire_immune", "intensity": 1 } ] },
       {
         "condition": {
           "and": [
@@ -118,6 +129,9 @@
       {
         "condition": { "and": [ "u_is_outside", "is_day", { "math": [ "global_what_is_the_season != 4" ] } ] },
         "ench_effects": [ { "effect": "effect_arvore_is_day_in_the_sun_not_winter", "intensity": 1 } ]
+      },
+      {
+        "values": [ { "value": "MAX_MANA", "add": { "math": [ "u_sum_traits_of_category_char_has('ARVORE') * 35" ] } } ]
       }
     ]
   },
@@ -169,7 +183,15 @@
     "empathize_with": [ "SALAMANDER" ],
     "no_empathize_with": [ "HUMAN" ],
     "flags": [ "HERITAGE", "NO_CBM_INSTALLATION" ],
-    "chargen_allow_npc": false
+    "chargen_allow_npc": false,
+    "enchantments": [
+      "ench_paraclesian_modern_technology_computer_ignorance",
+      "ench_paraclesian_modern_technology_electronics_ignorance",
+      { "ench_effects": [ { "effect": "effect_lilin_vampire_immune", "intensity": 1 } ] },
+      {
+        "values": [ { "value": "MAX_MANA", "add": { "math": [ "u_sum_traits_of_category_char_has('SALAMANDER') * 35" ] } } ]
+      }
+    ]
   },
   {
     "type": "mutation",
@@ -182,12 +204,18 @@
     "purifiable": false,
     "points": 2,
     "enchantments": [
+      "ench_paraclesian_modern_technology_computer_ignorance",
+      "ench_paraclesian_modern_technology_electronics_ignorance",
+      { "ench_effects": [ { "effect": "effect_lilin_vampire_immune", "intensity": 1 } ] },
       {
         "values": [
           { "value": "WEAKNESS_TO_WATER", "add": -0.000347 },
           { "value": "THIRST", "multiply": -1 },
           { "value": "SWEAT_MULTIPLIER", "multiply": -1 }
         ]
+      },
+      {
+        "values": [ { "value": "MAX_MANA", "add": { "math": [ "u_sum_traits_of_category_char_has('UNDINE') * 35" ] } } ]
       }
     ],
     "ignored_by": [ "UNDINE" ],
@@ -277,7 +305,15 @@
     "empathize_with": [ "HOMULLUS" ],
     "anger_relations": [ [ "HOMULLUS", -20 ], [ "ARVORE", 20 ] ],
     "flags": [ "HERITAGE" ],
-    "chargen_allow_npc": false
+    "chargen_allow_npc": false,
+    "enchantments": [
+      "ench_paraclesian_homullus_modern_technology_computer_ignorance",
+      "ench_paraclesian_homullus_modern_technology_electronics_ignorance",
+      { "ench_effects": [ { "effect": "effect_lilin_vampire_immune", "intensity": 1 } ] },
+      {
+        "values": [ { "value": "MAX_MANA", "add": { "math": [ "u_sum_traits_of_category_char_has('HOMULLUS') * 35" ] } } ]
+      }
+    ]
   },
   {
     "type": "mutation",
@@ -327,7 +363,15 @@
     "empathize_with": [ "SYLPH" ],
     "no_empathize_with": [ "HUMAN" ],
     "flags": [ "HERITAGE", "NO_CBM_INSTALLATION" ],
-    "chargen_allow_npc": false
+    "chargen_allow_npc": false,
+    "enchantments": [
+      "ench_paraclesian_modern_technology_computer_ignorance",
+      "ench_paraclesian_modern_technology_electronics_ignorance",
+      { "ench_effects": [ { "effect": "effect_lilin_vampire_immune", "intensity": 1 } ] },
+      {
+        "values": [ { "value": "MAX_MANA", "add": { "math": [ "u_sum_traits_of_category_char_has('SYLPH') * 35" ] } } ]
+      }
+    ]
   },
   {
     "type": "mutation",

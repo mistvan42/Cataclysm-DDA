@@ -40,12 +40,12 @@
 #include "imgui/imgui.h"
 #include "input.h"
 #include "input_context.h"
-#include "inventory.h"
 #include "inventory_ui.h"
 #include "item.h"
 #include "item_category.h"
 #include "item_contents.h"
 #include "item_location.h"
+#include "item_tname.h"
 #include "itype.h"
 #include "localized_comparator.h"
 #include "map.h"
@@ -53,7 +53,6 @@
 #include "options.h"
 #include "output.h"
 #include "panels.h"
-#include "pimpl.h"
 #include "player_activity.h"
 #include "point.h"
 #include "ret_val.h"
@@ -486,9 +485,9 @@ void advanced_inventory::print_items( side p, bool active )
             }
         } else {
             if( stolen ) {
-                item_name = string_format( "%s %s", stolen_string, it.display_name() );
+                item_name = string_format( "%s %s", stolen_string, it.display_name( 1, true ) );
             } else {
-                item_name = it.display_name();
+                item_name = it.display_name( 1, true );
             }
         }
         if( get_option<bool>( "ITEM_SYMBOLS" ) ) {
@@ -497,7 +496,7 @@ void advanced_inventory::print_items( side p, bool active )
 
         //print item name
         trim_and_print( window, point( compact ? 1 : 4, 6 + item_line ), max_name_length, thiscolor,
-                        item_name );
+                        selected ? remove_color_tags( item_name ) : item_name );
 
         //print src column
         // TODO: specify this is coming from a vehicle!
@@ -557,6 +556,8 @@ void advanced_inventory::print_items( side p, bool active )
     }
 }
 
+namespace
+{
 struct advanced_inv_sorter {
     advanced_inv_sortby sortby;
     explicit advanced_inv_sorter( advanced_inv_sortby sort ) {
@@ -614,11 +615,8 @@ struct advanced_inv_sorter {
             case SORTBY_AMMO: {
                 const std::string a1 = d1.items.front()->ammo_sort_name();
                 const std::string a2 = d2.items.front()->ammo_sort_name();
-                // There are many items with "false" ammo types (e.g.
-                // scrap metal has "components") that actually is not
-                // used as ammo, so we consider them as non-ammo.
-                const bool ammoish1 = !a1.empty() && a1 != "components" && a1 != "none" && a1 != "NULL";
-                const bool ammoish2 = !a2.empty() && a2 != "components" && a2 != "none" && a2 != "NULL";
+                const bool ammoish1 = !a1.empty() && a1 != "NULL";
+                const bool ammoish2 = !a2.empty() && a2 != "NULL";
                 if( ammoish1 != ammoish2 ) {
                     return ammoish1;
                 } else if( ammoish1 && ammoish2 ) {
@@ -692,6 +690,7 @@ struct advanced_inv_sorter {
         return localized_compare( sort_key( d1 ), sort_key( d2 ) );
     }
 };
+} // namespace
 
 int advanced_inventory::print_header( advanced_inventory_pane &pane, aim_location sel )
 {
@@ -1497,7 +1496,7 @@ void advanced_inventory::start_activity(
                 // Copy the pointers so they won't break if the list gets reordered as buckets are partly emptied.
                 std::vector<item_location> target_buckets = sitem->items;
                 if( target_buckets.front()->contains_no_solids() ) {
-                    target_buckets.front()->handle_liquid_or_spill( player_character, &*target_buckets.front() );
+                    target_buckets.front()->handle_liquid_or_spill( player_character, target_buckets.front() );
                     if( !target_buckets.front()->empty_container() ) {
                         return;
                     }
@@ -1566,7 +1565,7 @@ void advanced_inventory::start_activity(
                 // Copy the pointers so they won't break if the list gets reordered as buckets are partly emptied.
                 std::vector<item_location> target_buckets = sitem->items;
                 if( target_buckets.front()->contains_no_solids() ) {
-                    target_buckets.front()->handle_liquid_or_spill( player_character, &*target_buckets.front() );
+                    target_buckets.front()->handle_liquid_or_spill( player_character, target_buckets.front() );
                     if( !target_buckets.front()->empty_container() ) {
                         return;
                     }
@@ -1711,9 +1710,8 @@ bool advanced_inventory::action_move_item( advanced_inv_listitem *sitem,
         // make sure advanced inventory is reopened after activity completion
         do_return_entry();
         if( srcarea == AIM_WORN && destarea == AIM_INVENTORY ) {
-            // if worn, we need to fix with the worn index number (starts at -2, as -1 is weapon)
             // this is ok because worn items are never stacked (can't move more than 1)
-            player_character.takeoff( Character::worn_position_to_index( sitem->idx ) + 1 );
+            player_character.takeoff( item_location( player_character, sitem->items.front().get_item() ) );
         } else {
             // important if item is worn
             if( player_character.can_drop( it_copy ).success() ) {
@@ -1799,10 +1797,6 @@ void advanced_inventory::action_examine( advanced_inv_listitem *sitem,
         } else {
             uistate.transfer_save.exit_code = aim_exit::none;
         }
-        // Might have changed a stack (activated an item, repaired an item, etc.)
-        if( spane.get_area() == AIM_INVENTORY ) {
-            player_character.inv->restack( player_character );
-        }
         recalc = true;
     } else {
         item &it = *sitem->items.front();
@@ -1810,7 +1804,8 @@ void advanced_inventory::action_examine( advanced_inv_listitem *sitem,
         std::vector<iteminfo> vDummy;
         it.info( true, vThisItem );
 
-        item_info_data data( it.tname(), it.type_name(), vThisItem, vDummy );
+        item_info_data data( it.tname( 1, tname::unprefixed_tname, true ), it.type_name(), vThisItem,
+                             vDummy );
         data.handle_scrolling = true;
         data.arrow_scrolling = true;
 
@@ -2017,8 +2012,6 @@ void advanced_inventory::display()
     exit = false;
     if( !is_processing() ) {
 
-        player_character.inv->restack( player_character );
-
         recalc = true;
         g->wait_popup_reset();
     }
@@ -2111,6 +2104,8 @@ void advanced_inventory::display()
     }
 }
 
+namespace
+{
 class query_destination_callback : public uilist_callback
 {
     private:
@@ -2129,6 +2124,7 @@ class query_destination_callback : public uilist_callback
             return rv;
         }
 };
+} // namespace
 
 void query_destination_callback::draw_squares( const uilist *menu )
 {
@@ -2461,7 +2457,7 @@ void advanced_inventory::do_return_entry()
 
 void advanced_inventory::temp_hide()
 {
-    ui.reset();
+    ui = nullptr;
     do_return_entry();
     cancel_aim_processing();
 }

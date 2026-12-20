@@ -8,7 +8,7 @@
     "sym": "l",
     "min_max_zlevel": [ 0, 0 ],
     "color": "magenta_yellow",
-    "autonote": true
+    "autonote_visibility": "same_tile"
   },
   {
     "type": "mapgen",
@@ -60,7 +60,7 @@
   },
   {
     "type": "mapgen",
-    "om_terrain": [ "cabin_sevenoclock" ],
+    "om_terrain": "cabin_sevenoclock",
     "object": {
       "rotation": [ 0, 3 ],
       "fill_ter": "t_floor",
@@ -154,7 +154,7 @@
     "sym": "l",
     "min_max_zlevel": [ 0, 0 ],
     "color": "magenta_yellow",
-    "autonote": true
+    "autonote_visibility": "same_tile"
   },
   {
     "type": "mapgen",

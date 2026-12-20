@@ -62,8 +62,9 @@
 #include "translations.h"
 #include "uilist.h"
 #include "viewer.h"
+#include "visitable.h"
+#include "wound.h"
 
-static const efftype_id effect_allow_sleep( "allow_sleep" );
 static const efftype_id effect_asked_for_item( "asked_for_item" );
 static const efftype_id effect_asked_personal_info( "asked_personal_info" );
 static const efftype_id effect_asked_to_follow( "asked_to_follow" );
@@ -73,13 +74,13 @@ static const efftype_id effect_bite( "bite" );
 static const efftype_id effect_bleed( "bleed" );
 static const efftype_id effect_currently_busy( "currently_busy" );
 static const efftype_id effect_infected( "infected" );
-static const efftype_id effect_lying_down( "lying_down" );
-static const efftype_id effect_npc_suspend( "npc_suspend" );
 static const efftype_id effect_pet( "pet" );
-static const efftype_id effect_sleep( "sleep" );
 
 static const faction_id faction_no_faction( "no_faction" );
 static const faction_id faction_your_followers( "your_followers" );
+
+static const json_character_flag json_flag_BIONIC_LIMB( "BIONIC_LIMB" );
+static const json_character_flag json_flag_PARTIAL_BIONIC_LIMB( "PARTIAL_BIONIC_LIMB" );
 
 static const mission_type_id mission_MISSION_REACH_SAFETY( "MISSION_REACH_SAFETY" );
 
@@ -224,7 +225,7 @@ void spawn_animal( npc &p, const mtype_id &mon )
 
 void talk_function::start_trade( npc &p )
 {
-    npc_trading::trade( p, 0, _( "Trade" ) );
+    npc_trading::trade( p.get_trade_delegate(), 0, _( "Trade" ) );
 }
 
 void talk_function::sort_loot( npc &p )
@@ -295,6 +296,11 @@ void talk_function::do_butcher( npc &p )
     p.assign_activity( multi_butchery_activity_actor() );
 }
 
+void talk_function::do_dissect( npc &p )
+{
+    p.assign_activity( multi_dissection_activity_actor() );
+}
+
 void talk_function::do_chop_plank( npc &p )
 {
     p.assign_activity( multi_chop_planks_activity_actor() );
@@ -327,6 +333,8 @@ void talk_function::do_fishing( npc &p )
 
 void talk_function::revert_activity( npc &p )
 {
+    // told to stop, doesn't go back to task it put aside to rest
+    p.drop_suspended_task();
     p.revert_after_activity();
 }
 
@@ -404,7 +412,7 @@ void talk_function::goto_location( npc &p )
     time_duration ETA = time_between_npc_OM_moves * tiles_to_travel;
     ETA = ETA * rng_float( 0.8, 1.2 ); // Add +-20% variance in our estimate
     if( !query_yn(
-            _( "Estimated time to arrival: %1$s  \nTiles to travel: %2$s  \nIs this path and destination acceptable?" ),
+            _( "Estimated time to arrival: %1$s  \nTiles to travel: %2$d  \nIs this path and destination acceptable?" ),
             to_string_approx( ETA ), tiles_to_travel ) ) {
         p.goal = npc::no_goal_point;
         p.omt_path.clear();
@@ -429,7 +437,10 @@ void talk_function::assign_guard( npc &p )
     }
     p.set_attitude( NPCATT_NULL );
     p.set_mission( NPC_MISSION_GUARD_ALLY );
-    p.chatbin.first_topic = p.chatbin.talk_friend_guard;
+    p.chatbin.first_topic = p.assigned_camp
+                            ? "TALK_FRIEND_GUARD_CAMP"
+                            : p.chatbin.talk_friend_guard;
+    p.clear_committed_goal();
     p.set_omt_destination();
 }
 
@@ -447,18 +458,60 @@ void talk_function::assign_camp( npc &p )
     std::optional<basecamp *> bcp = overmap_buffer.find_camp( p.pos_abs_omt().xy() );
     if( bcp ) {
         basecamp *temp_camp = *bcp;
+        if( p.has_player_activity() ) {
+            p.revert_after_activity();
+        }
         p.set_attitude( NPCATT_NULL );
-        p.set_mission( NPC_MISSION_GUARD_ALLY );
+        p.set_mission( NPC_MISSION_CAMP_RESIDENT );
+        p.guard_pos = std::nullopt;
+        p.clear_ai_guard_pos();
         temp_camp->add_assignee( p.getID() );
         temp_camp->job_assignment_ui();
         temp_camp->validate_assignees();
         add_msg( _( "%1$s is assigned to %2$s" ), p.disp_name(), temp_camp->camp_name() );
-        if( p.has_player_activity() ) {
-            p.revert_after_activity();
-        }
-        p.chatbin.first_topic = p.chatbin.talk_friend_guard;
-        p.set_omt_destination();
+        p.chatbin.first_topic = "TALK_FRIEND_CAMP_RESIDENT";
+        p.goal = npc::no_goal_point;
+        p.omt_path.clear();
+        p.path.clear();
+        p.chair_pos = std::nullopt;
+        p.wander_pos = std::nullopt;
+        p.clear_destination();
+        p.clear_committed_goal();
     }
+}
+
+void talk_function::return_to_camp_duties( npc &p )
+{
+    p.set_attitude( NPCATT_NULL );
+    p.set_mission( NPC_MISSION_CAMP_RESIDENT );
+    p.guard_pos = std::nullopt;
+    p.clear_ai_guard_pos();
+    p.clear_committed_goal();
+    p.chatbin.first_topic = "TALK_FRIEND_CAMP_RESIDENT";
+    // Check whether the NPC is already within the camp footprint
+    // (including expansion tiles), not just the base OMT.
+    bool at_camp = false;
+    if( p.assigned_camp ) {
+        std::optional<basecamp *> bcp = overmap_buffer.find_camp( p.assigned_camp->xy() );
+        at_camp = ( bcp && *bcp )
+                  ? ( *bcp )->point_within_camp( p.pos_abs_omt() )
+                  : p.pos_abs_omt() == *p.assigned_camp;
+    }
+    if( p.assigned_camp && !at_camp ) {
+        p.goal = *p.assigned_camp;
+        tripoint_abs_omt surface = p.pos_abs_omt();
+        surface.z() = 0;
+        p.omt_path = overmap_buffer.get_travel_path( surface, *p.assigned_camp,
+                     overmap_path_params::for_npc() ).points;
+    } else {
+        p.goal = npc::no_goal_point;
+        p.omt_path.clear();
+    }
+    p.path.clear();
+    p.chair_pos = std::nullopt;
+    p.wander_pos = std::nullopt;
+    p.clear_destination();
+    add_msg( _( "%s returns to camp duties." ), p.get_name() );
 }
 
 void talk_function::stop_guard( npc &p )
@@ -477,23 +530,15 @@ void talk_function::stop_guard( npc &p )
     p.chatbin.first_topic = p.chatbin.talk_friend;
     p.goal = npc::no_goal_point;
     p.guard_pos = std::nullopt;
-    if( p.assigned_camp ) {
-        if( std::optional<basecamp *> bcp = overmap_buffer.find_camp( ( *p.assigned_camp ).xy() ) ) {
-            ( *bcp )->remove_assignee( p.getID() );
-            ( *bcp )->validate_assignees();
-        }
-        p.assigned_camp = std::nullopt;
-    }
+    p.clear_ai_guard_pos();
+    p.clear_committed_goal();
+    // assigned_camp is preserved: the NPC remembers their camp while following.
+    // Player can send them back via "Go back to your camp" in follower dialogue.
 }
 
 void talk_function::wake_up( npc &p )
 {
-    p.rules.clear_override( ally_rule::allow_sleep );
-    p.rules.enable_override( ally_rule::allow_sleep );
-    p.remove_effect( effect_allow_sleep );
-    p.remove_effect( effect_lying_down );
-    p.remove_effect( effect_npc_suspend );
-    p.remove_effect( effect_sleep );
+    p.wake_by_player();
     // TODO: Get mad at player for waking us up unless we're in danger
 }
 
@@ -738,6 +783,44 @@ void talk_function::give_all_aid( npc &p )
     p.add_effect( effect_currently_busy, 240_minutes );
 }
 
+void talk_function::repair_bionic_limbs( npc &p )
+{
+    Character &player_character = get_player_character();
+
+    signed int price = 0;
+
+    for( const bodypart_id &bp : player_character.get_all_body_parts() ) {
+        if( bp->has_flag( json_flag_BIONIC_LIMB ) || bp->has_flag( json_flag_PARTIAL_BIONIC_LIMB ) ) {
+            price += ( player_character.get_part_hp_max( bp ) - player_character.get_part_hp_cur( bp ) ) * 20;
+            price += player_character.get_part( bp )->get_wounds().size() * 100;
+        }
+    }
+    if( price == 0 ) {
+        add_msg( m_good, _( "You don't need any repairs…" ) );
+        return;
+    }
+    bool const ret = npc_trading::pay_npc( p, price );
+    if( !ret ) {
+        return;
+    }
+
+    for( const bodypart_id &bp : player_character.get_all_body_parts() ) {
+        if( bp->has_flag( json_flag_BIONIC_LIMB ) || bp->has_flag( json_flag_PARTIAL_BIONIC_LIMB ) ) {
+            player_character.heal( bp, player_character.get_part_hp_max( bp ) -
+                                   player_character.get_part_hp_cur( bp ) );
+            if( player_character.has_effect( effect_bite, bp.id() ) ) {
+                player_character.remove_effect( effect_bite, bp );
+            }
+            if( player_character.has_effect( effect_bleed, bp.id() ) ) {
+                player_character.remove_effect( effect_bleed, bp );
+            }
+            player_character.get_part( bp )->get_wounds().clear();
+        }
+    }
+    player_character.assign_activity( wait_npc_activity_actor( 30_minutes, p.get_name() ) );
+    p.add_effect( effect_currently_busy, 120_minutes );
+}
+
 static void generic_barber( const std::string &mut_type )
 {
     uilist hair_menu;
@@ -812,12 +895,15 @@ void talk_function::drop_items_in_place( npc &p )
     std::vector<drop_or_stash_item_info> to_drop;
 
     // add all non favorite carried items to the drop off list
-    for( const item_location &npcs_item : p.all_items_loc() ) {
-        if( !npcs_item->is_favorite && npcs_item.where() == item_location::type::container &&
-            npcs_item.parent_item().where() == item_location::type::character ) {
+    // this is all top-level items inside worn items (and wielded)
+    p.visit_items( [&to_drop]( const item_location & npcs_item ) {
+        if( !npcs_item->is_favorite && npcs_item.has_parent() &&
+            !npcs_item.parent_item().has_parent() ) {
             to_drop.emplace_back( npcs_item, npcs_item->count() );
+            return VisitResponse::SKIP;
         }
-    }
+        return VisitResponse::NEXT;
+    } );
     if( !to_drop.empty() ) {
         // spawn a activity for the npc to drop the specified items
         p.assign_activity( drop_activity_actor( to_drop, tripoint_rel_ms::zero, false ) );
@@ -832,6 +918,11 @@ void talk_function::follow( npc &p )
     g->add_npc_follower( p.getID() );
     p.set_attitude( NPCATT_FOLLOW );
     p.set_fac( faction_your_followers );
+    p.set_mission( NPC_MISSION_NULL );
+    p.goal = npc::no_goal_point;
+    p.guard_pos = std::nullopt;
+    p.clear_ai_guard_pos();
+    p.clear_committed_goal();
     get_player_character().cash += p.cash;
     p.cash = 0;
     if( !p.custom_profession.empty() ) {
@@ -842,6 +933,11 @@ void talk_function::follow( npc &p )
 void talk_function::follow_only( npc &p )
 {
     p.set_attitude( NPCATT_FOLLOW );
+    p.set_mission( NPC_MISSION_NULL );
+    p.goal = npc::no_goal_point;
+    p.guard_pos = std::nullopt;
+    p.clear_ai_guard_pos();
+    p.clear_committed_goal();
 }
 
 void talk_function::deny_follow( npc &p )

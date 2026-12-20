@@ -12,8 +12,10 @@
 #include <cmath>
 #include <functional>
 #include <list>
+#include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <type_traits>
 #include <unordered_map>
@@ -29,6 +31,7 @@
 #include "enums.h"
 #include "flag.h"
 #include "flat_set.h"
+#include "gun_mode.h"
 #include "item_category.h"
 #include "item_contents.h"
 #include "item_location.h"
@@ -39,8 +42,6 @@
 #include "iuse_actor.h"
 #include "pocket_type.h"
 #include "ret_val.h"
-#include "string_formatter.h"
-#include "translations.h"
 #include "type_id.h"
 #include "units.h"
 #include "value_ptr.h"
@@ -111,16 +112,36 @@ void item::clear_automatic_whitelist()
 
 void item::update_modified_pockets()
 {
-    std::optional<const pocket_data *> mag_or_mag_well;
+    std::vector<const pocket_data *> mag_or_mag_wells;
     std::vector<const pocket_data *> container_pockets;
+
+    // Mods that supply magazine pockets via pocket_mods replace the base
+    // item's mag wells (e.g. battery adapter mods). Without a mag-supplying
+    // mod, the base item's wells are preserved as-is.
+    bool mod_supplies_mag_pockets = false;
+    for( const item *mod : mods() ) {
+        if( mod->type->mod ) {
+            for( const pocket_data &pocket : mod->type->mod->add_pockets ) {
+                if( pocket.type == pocket_type::MAGAZINE ||
+                    pocket.type == pocket_type::MAGAZINE_WELL ) {
+                    mod_supplies_mag_pockets = true;
+                    break;
+                }
+            }
+        }
+        if( mod_supplies_mag_pockets ) {
+            break;
+        }
+    }
 
     // Prevent cleanup of pockets belonging to the item base type
     for( const pocket_data &pocket : type->pockets ) {
         if( pocket.type == pocket_type::CONTAINER ) {
             container_pockets.push_back( &pocket );
-        } else if( pocket.type == pocket_type::MAGAZINE ||
-                   pocket.type == pocket_type::MAGAZINE_WELL ) {
-            mag_or_mag_well = &pocket;
+        } else if( !mod_supplies_mag_pockets &&
+                   ( pocket.type == pocket_type::MAGAZINE ||
+                     pocket.type == pocket_type::MAGAZINE_WELL ) ) {
+            mag_or_mag_wells.push_back( &pocket );
         }
     }
 
@@ -140,13 +161,92 @@ void item::update_modified_pockets()
                     container_pockets.push_back( &pocket );
                 } else if( pocket.type == pocket_type::MAGAZINE ||
                            pocket.type == pocket_type::MAGAZINE_WELL ) {
-                    mag_or_mag_well = &pocket;
+                    mag_or_mag_wells.push_back( &pocket );
                 }
             }
         }
     }
 
-    contents.update_modified_pockets( mag_or_mag_well, container_pockets );
+    contents.update_modified_pockets( std::move( mag_or_mag_wells ), std::move( container_pockets ) );
+
+    // A gunmod's hide_modes can remove the gun's selected mode; reselect a
+    // survivor. All modes hidden leaves no selection, and shot resolution refuses.
+    if( is_gun() ) {
+        const std::map<gun_mode_id, gun_mode> modes = gun_all_modes();
+        if( !modes.empty() && modes.count( gun_get_mode_id() ) == 0 ) {
+            gun_cycle_mode();
+        }
+    }
+
+    // Restamp per-pocket capacity scaling from installed mods. Reset first so
+    // removing a mod restores base capacity; combine multiple mods by product.
+    for( item_pocket *p : get_pockets( []( const item_pocket & ) {
+    return true;
+} ) ) {
+        p->set_capacity_mult( 1.0f );
+    }
+    for( const item *mod : mods() ) {
+        if( mod->type == nullptr || !mod->type->mod ) {
+            continue;
+        }
+        for( const pocket_capacity_mod &cm : mod->type->mod->capacity_mods ) {
+            item_pocket *p = pocket_by_id( cm.pocket );
+            if( p != nullptr && p->is_type( pocket_type::MAGAZINE ) ) {
+                p->set_capacity_mult( p->get_capacity_mult() * cm.multiply );
+            }
+        }
+    }
+
+    validate_mod_pocket_refs();
+}
+
+void item::validate_mod_pocket_refs() const
+{
+    if( !is_gun() && !is_tool() ) {
+        return;
+    }
+    std::set<std::string> seen;
+    for( const item_pocket *p : get_pockets( []( const item_pocket & q ) {
+    return q.get_pocket_data() && !q.get_pocket_data()->pocket_id.empty();
+    } ) ) {
+        const std::string &id = p->get_pocket_data()->pocket_id;
+        if( !seen.insert( id ).second ) {
+            debugmsg( "%s has duplicate pocket id \"%s\" after mod merge", tname(), id );
+        }
+    }
+    const auto check = [this]( const std::string & id, const char *what ) {
+        if( pocket_by_id( id ) == nullptr ) {
+            debugmsg( "%s: mod %s references unknown pocket id \"%s\"", tname(), what, id );
+        }
+    };
+    for( const item *mod : mods() ) {
+        if( mod->type == nullptr ) {
+            continue;
+        }
+        if( mod->type->gunmod ) {
+            for( const std::pair<const gun_mode_id, std::vector<pocket_consumption_entry>> &mp :
+                 mod->type->gunmod->firing_requirements.per_mode ) {
+                for( const pocket_consumption_entry &e : mp.second ) {
+                    check( e.pocket, "mode_firing_requirements" );
+                }
+            }
+        }
+        if( mod->type->mod ) {
+            for( const pocket_consumption_mod &cm : mod->type->mod->consumption_mods ) {
+                check( cm.pocket, "consumption_mods" );
+            }
+            for( const pocket_capacity_mod &cm : mod->type->mod->capacity_mods ) {
+                const item_pocket *p = pocket_by_id( cm.pocket );
+                if( p == nullptr ) {
+                    debugmsg( "%s: mod capacity_mods references unknown pocket id \"%s\"",
+                              tname(), cm.pocket );
+                } else if( !p->is_type( pocket_type::MAGAZINE ) ) {
+                    debugmsg( "%s: capacity_mods pocket \"%s\" is not an integral MAGAZINE; "
+                              "well capacity is the loaded magazine's", tname(), cm.pocket );
+                }
+            }
+        }
+    }
 }
 
 bool item::same_contents( const item &rhs ) const
@@ -165,12 +265,14 @@ int item::insert_cost( const item &it ) const
 }
 
 ret_val<void> item::put_in( const item &payload, pocket_type pk_type,
-                            const bool unseal_pockets, Character *carrier )
+                            const bool unseal_pockets, Character *carrier, const bool quiet )
 {
     ret_val<item *> result = contents.insert_item( payload, pk_type, false, unseal_pockets );
     if( !result.success() ) {
-        debugmsg( "tried to put an item (%s) count (%d) in a container (%s) that cannot contain it: %s",
-                  payload.typeId().str(), payload.count(), typeId().str(), result.str() );
+        if( !quiet ) {
+            debugmsg( "tried to put an item (%s) count (%d) in a container (%s) that cannot contain it: %s",
+                      payload.typeId().str(), payload.count(), typeId().str(), result.str() );
+        }
         return ret_val<void>::make_failure( result.str() );
     }
     if( pk_type == pocket_type::MOD ) {
@@ -318,6 +420,16 @@ std::vector<const item_pocket *> item::get_container_and_mod_pockets() const
 std::vector<item_pocket *> item::get_container_and_mod_pockets()
 {
     return contents.get_container_and_mod_pockets();
+}
+
+void item::begin_bulk_fill()
+{
+    contents.begin_bulk_fill();
+}
+
+void item::end_bulk_fill()
+{
+    contents.end_bulk_fill();
 }
 
 item_pocket *item::contained_where( const item &contained )
@@ -522,7 +634,7 @@ std::pair<item_location, item_pocket *> item::best_pocket( const item &it, item_
                                  nested, ignore_rigidity, allow_nested );
 }
 
-bool item::spill_contents( Character &c )
+bool item::spill_contents( Character &c, const item_location &parent_container )
 {
     if( ( !is_container() && !is_magazine() && !uses_magazine() ) ||
         is_container_empty() ) {
@@ -533,7 +645,7 @@ bool item::spill_contents( Character &c )
         return spill_contents( c.pos_bub() );
     }
 
-    contents.handle_liquid_or_spill( c, /*avoid=*/this );
+    contents.handle_liquid_or_spill( c, parent_container );
     on_contents_changed();
 
     return is_container_empty();
@@ -557,9 +669,9 @@ bool item::spill_contents( map *here, const tripoint_bub_ms &pos )
     return contents.spill_contents( here, pos );
 }
 
-bool item::spill_open_pockets( Character &guy, const item *avoid )
+bool item::spill_open_pockets( Character &guy, const item_location &parent_container )
 {
-    return contents.spill_open_pockets( guy, avoid );
+    return contents.spill_open_pockets( guy, parent_container );
 }
 
 void item::overflow( map &here, const tripoint_bub_ms &pos, const item_location &loc )
@@ -567,9 +679,9 @@ void item::overflow( map &here, const tripoint_bub_ms &pos, const item_location 
     contents.overflow( here, pos, loc );
 }
 
-void item::handle_liquid_or_spill( Character &guy, const item *avoid )
+void item::handle_liquid_or_spill( Character &guy, const item_location &parent_container )
 {
-    contents.handle_liquid_or_spill( guy, avoid );
+    contents.handle_liquid_or_spill( guy, parent_container );
 }
 
 units::volume item::get_volume_capacity( const std::function<bool( const item_pocket & )>
@@ -633,11 +745,11 @@ units::volume item::get_biggest_pocket_capacity() const
 }
 
 int item::get_remaining_capacity_for_liquid( const item &liquid, bool allow_bucket,
-        std::string *err ) const
+        rem_cap_return *err ) const
 {
-    const auto error = [ &err ]( const std::string & message ) {
+    const auto error = [ &err ]( const rem_cap_return & type ) {
         if( err != nullptr ) {
-            *err = message;
+            *err = type;
         }
         return 0;
     };
@@ -646,25 +758,22 @@ int item::get_remaining_capacity_for_liquid( const item &liquid, bool allow_buck
 
     if( can_contain_partial( liquid ).success() ) {
         if( !contents.can_contain_liquid( allow_bucket ) ) {
-            return error( string_format( _( "That %s must be on the ground or held to hold contents!" ),
-                                         tname() ) );
+            return error( rem_cap_return::BUCKET_FAIL );
         }
         remaining_capacity = contents.remaining_capacity_for_liquid( liquid );
     } else {
-        return error( string_format( _( "That %1$s won't hold %2$s." ), tname(),
-                                     liquid.tname() ) );
+        return error( rem_cap_return::ANOTHER_LIQUID_INSIDE );
     }
 
     if( remaining_capacity <= 0 ) {
-        return error( string_format( _( "Your %1$s can't hold any more %2$s." ), tname(),
-                                     liquid.tname() ) );
+        return error( rem_cap_return::NO_SPACE );
     }
 
     return remaining_capacity;
 }
 
 int item::get_remaining_capacity_for_liquid( const item &liquid, const Character &p,
-        std::string *err ) const
+        rem_cap_return *err ) const
 {
     const bool allow_bucket = ( p.get_wielded_item() && this == &*p.get_wielded_item() ) ||
                               !p.has_item( *this );
@@ -674,7 +783,7 @@ int item::get_remaining_capacity_for_liquid( const item &liquid, const Character
         res = std::min( contents.remaining_capacity_for_liquid( liquid ), res );
 
         if( res == 0 && err != nullptr ) {
-            *err = string_format( _( "That %s doesn't have room to expand." ), tname() );
+            *err = rem_cap_return::NO_SPACE_IN_PARENT;
         }
     }
 
@@ -1076,9 +1185,9 @@ const item &item::legacy_front() const
     return contents.legacy_front();
 }
 
-void item::favorite_settings_menu()
+void item::favorite_settings_menu( item_location il )
 {
-    contents.favorite_settings_menu( this );
+    contents.favorite_settings_menu( std::move( il ) );
 }
 
 void item::combine( const item_contents &read_input, bool convert )

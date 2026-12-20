@@ -10,6 +10,8 @@
 // Fixed window sizes.
 constexpr int EVEN_MINIMUM_TERM_WIDTH = 80;
 constexpr int EVEN_MINIMUM_TERM_HEIGHT = 24;
+constexpr int MAXIMUM_TERM_WIDTH = 960;
+constexpr int MAXIMUM_TERM_HEIGHT = 270;
 constexpr int HP_HEIGHT = 14;
 constexpr int HP_WIDTH = 7;
 constexpr int MINIMAP_HEIGHT = 7;
@@ -55,6 +57,9 @@ constexpr int VEHICLE_HANDLING_PENALTY = 80;
 // Amount by which to charge an item for each unit of plutonium cell.
 constexpr int PLUTONIUM_CHARGES = 500;
 
+// "Natural" damage nullification for durable veh parts, even if no damage reduction is defined
+constexpr int VEH_PART_DMG_REDUCTION_FROM_DURABILITY_CAP = 20;
+
 // Temperature constants.
 namespace temperatures
 {
@@ -83,11 +88,10 @@ constexpr units::temperature boiling = units::from_celsius( 100 ); // 100 Celsiu
 // Slowest speed at which a gun can be aimed.
 constexpr int MAX_AIM_COST = 10;
 
+// Minimum (effective) level for a skill.
+constexpr int MIN_SKILL = 0;
 // Maximum (effective) level for a skill.
 constexpr int MAX_SKILL = 10;
-
-// Maximum (effective) level for a stat.
-constexpr int MAX_STAT = 14;
 
 // Accuracy levels which a shot's tangent must be below.
 constexpr double accuracy_headshot = 0.1;
@@ -145,6 +149,7 @@ constexpr float MODERATE_EXERCISE = 4.0f;
 constexpr float BRISK_EXERCISE = 6.0f;
 constexpr float ACTIVE_EXERCISE = 8.0f;
 constexpr float EXTRA_EXERCISE = 10.0f;
+constexpr float COMBAT_EXERCISE = 500.0f;
 
 const std::map<std::string, float> activity_levels_map = {
     { "SLEEP_EXERCISE", SLEEP_EXERCISE },
@@ -153,7 +158,8 @@ const std::map<std::string, float> activity_levels_map = {
     { "MODERATE_EXERCISE", MODERATE_EXERCISE },
     { "BRISK_EXERCISE", BRISK_EXERCISE },
     { "ACTIVE_EXERCISE", ACTIVE_EXERCISE },
-    { "EXTRA_EXERCISE", EXTRA_EXERCISE }
+    { "EXTRA_EXERCISE", EXTRA_EXERCISE },
+    { "COMBAT_EXERCISE", COMBAT_EXERCISE }
 };
 
 const std::map<float, std::string> activity_levels_str_map = {
@@ -163,7 +169,8 @@ const std::map<float, std::string> activity_levels_str_map = {
     { MODERATE_EXERCISE, "MODERATE_EXERCISE" },
     { BRISK_EXERCISE, "BRISK_EXERCISE" },
     { ACTIVE_EXERCISE, "ACTIVE_EXERCISE" },
-    { EXTRA_EXERCISE, "EXTRA_EXERCISE" }
+    { EXTRA_EXERCISE, "EXTRA_EXERCISE" },
+    { COMBAT_EXERCISE, "COMBAT_EXERCISE" }
 };
 
 // these are the lower bounds of each of the weight classes, determined by the amount of BMI coming from stored calories (fat)

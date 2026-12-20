@@ -1,7 +1,6 @@
-#include "item.h"
-
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
 #include <functional>
 #include <iomanip>
@@ -30,8 +29,10 @@
 #include "calendar.h"
 #include "cata_utility.h"
 #include "character.h"
+#include "character_id.h"
 #include "character_martial_arts.h"
 #include "color.h"
+#include "craft_reservation.h"
 #include "damage.h"
 #include "debug.h"
 #include "dialogue.h"
@@ -45,12 +46,15 @@
 #include "game_constants.h"
 #include "global_vars.h"
 #include "gun_mode.h"
-#include "inventory.h"
+#include "item.h"
 #include "item_category.h"
 #include "item_components.h"
 #include "item_contents.h"
 #include "item_factory.h"
+#include "item_location.h"
 #include "item_pocket.h"
+#include "item_transformation.h"
+#include "item_uid.h"
 #include "iteminfo_query.h"
 #include "itype.h"
 #include "iuse.h"
@@ -62,6 +66,7 @@
 #include "math_parser_diag_value.h"
 #include "mod_manager.h"
 #include "mtype.h"
+#include "npc.h"
 #include "options.h"
 #include "output.h"
 #include "pimpl.h"
@@ -78,6 +83,7 @@
 #include "string_id_utils.h"
 #include "subbodypart.h"
 #include "talker.h"
+#include "temp_crafting_inventory.h"
 #include "text_snippets.h"
 #include "translation.h"
 #include "translations.h"
@@ -124,6 +130,7 @@ static const skill_id skill_survival( "survival" );
 static const vitamin_id vitamin_human_flesh_vitamin( "human_flesh_vitamin" );
 
 static const std::string flag_NO_DISPLAY( "NO_DISPLAY" );
+
 
 // sorts with localized_compare, and enumerates entries, if more than \p max entries
 // the rest are abbreviated into " and %d more"
@@ -247,7 +254,7 @@ static void insert_separation_line( std::vector<iteminfo> &info )
 void item::basic_info( std::vector<iteminfo> &info, const iteminfo_query *parts, int batch,
                        bool /* debug */ ) const
 {
-    if( parts->test( iteminfo_parts::BASE_MOD_SRC ) ) {
+    if( debug_mode && parts->test( iteminfo_parts::BASE_MOD_SRC ) ) {
         info.emplace_back( "BASE", get_origin( type->src ) );
         insert_separation_line( info );
     }
@@ -669,6 +676,17 @@ void item::food_info( const item *food_item, std::vector<iteminfo> &info,
         info.emplace_back( "FOOD", _( "Other contents: " ), effect_vits );
     }
 
+    std::list<itype_id>all_seasonings = get_comestible()->get_seasonings();
+    if( !all_seasonings.empty() ) {
+        std::vector<std::string> seasoning_types;
+        seasoning_types.reserve( all_seasonings.size() );
+        for( const itype_id seasoning_type : all_seasonings ) {
+            seasoning_types.push_back( seasoning_type->nname( 1 ) );
+        }
+        info.emplace_back( "FOOD", _( "Could be seasoned with: " ),
+                           enumerate_lcsorted_with_limit( seasoning_types ) );
+    }
+
     insert_separation_line( info );
 
     if( parts->test( iteminfo_parts::FOOD_ALLERGEN )
@@ -995,16 +1013,18 @@ void item::ammo_info( std::vector<iteminfo> &info, const iteminfo_query *parts, 
                "clog up most guns, and cause rust if the gun is not cleaned." ) );
     }
     if( parts->test( iteminfo_parts::AMMO_FX_RECOVER ) ) {
-        if( ammo.recovery_chance <= 75 ) {
+        if( ammo.recovery_chance == 0 ) {
+            // do nothing
+        } else if( ammo.recovery_chance <= 25 ) {
             fx.emplace_back( _( "Stands a <bad>very low</bad> chance of remaining intact once fired." ) );
-        } else if( ammo.recovery_chance <= 80 ) {
+        } else if( ammo.recovery_chance <= 50 ) {
             fx.emplace_back( _( "Stands a <bad>low</bad> chance of remaining intact once fired." ) );
-        } else if( ammo.recovery_chance <= 90 ) {
+        } else if( ammo.recovery_chance <= 75 ) {
             fx.emplace_back( _( "Stands a <bad>somewhat low</bad> chance of remaining intact once fired." ) );
-        } else if( ammo.recovery_chance <= 95 ) {
+        } else if( ammo.recovery_chance <= 99 ) {
             fx.emplace_back( _( "Stands a <good>decent</good> chance of remaining intact once fired." ) );
-        } else {
-            fx.emplace_back( _( "Stands a <good>good</good> chance of remaining intact once fired." ) );
+        } else  if( ammo.recovery_chance == 100 ) {
+            fx.emplace_back( _( "Will remaining intact once fired." ) );
         }
     }
     if( ( ammo.ammo_effects.count( ammo_effect_INCENDIARY ) ||
@@ -1083,7 +1103,7 @@ void item::gun_info( const item *mod, std::vector<iteminfo> &info, const iteminf
     const item *loaded_mod = mod;
     item tmp;
     const itype *curammo = nullptr;
-    if( mod->ammo_required() && !mod->ammo_remaining( ) ) {
+    if( mod->ammo_required() && !mod->has_ammo_data() ) {
         tmp = *mod;
         if( tmp.ammo_types().size() == 1 && *tmp.ammo_types().begin() == ammotype::NULL_ID() ) {
             itype_id default_bore_type_id = itype_id::NULL_ID();
@@ -1104,12 +1124,12 @@ void item::gun_info( const item *mod, std::vector<iteminfo> &info, const iteminf
                 insert_separation_line( info );
                 if( default_bore_type_id != itype_id::NULL_ID() ) {
                     info.emplace_back( "GUN",
-                                       _( "Weapon is <bad>not attached a bore mod</bad>, so stats below assume the default bore mod: " ),
+                                       _( "Weapon is <bad>missing a bore mod</bad>, stats below assume the default bore mod: " ),
                                        string_format( "<stat>%s</stat>",
                                                       default_bore_type_id->nname( 1 ) ) );
                 } else {
                     info.emplace_back( "GUN",
-                                       _( "Weapon is <bad>not attached a bore mod</bad>. " ) );
+                                       _( "Weapon is <bad>missing a bore mod</bad>. " ) );
                     return;
                 }
 
@@ -1123,7 +1143,8 @@ void item::gun_info( const item *mod, std::vector<iteminfo> &info, const iteminf
             // clear out empty magazines so put_in below doesn't error
             for( item *i : tmp.contents.all_items_top() ) {
                 if( i->is_magazine() ) {
-                    tmp.remove_item( *i );
+                    // item_location hack warning!
+                    item_location( get_player_character(), &tmp ).remove_item( *i );
                     tmp.on_contents_changed();
                 }
             }
@@ -1159,6 +1180,10 @@ void item::gun_info( const item *mod, std::vector<iteminfo> &info, const iteminf
         }
     } else {
         curammo = loaded_mod->ammo_data();
+        if( curammo == nullptr ) {
+            // Defensive: has_ammo_data() above should have covered this branch.
+            return;
+        }
     }
 
     if( parts->test( iteminfo_parts::GUN_DAMAGE ) ) {
@@ -1300,7 +1325,7 @@ void item::gun_info( const item *mod, std::vector<iteminfo> &info, const iteminf
         const bool is_default_fire_mode = loaded_mod->gun_current_mode().tname() == "DEFAULT";
         //if empty, use the temporary gun loaded with default ammo
         const item::sound_data data = ( mod->ammo_required() &&
-                                        !mod->ammo_remaining( ) ) ? tmp.gun_noise( is_default_fire_mode ) : loaded_mod->gun_noise(
+                                        !mod->has_ammo_data() ) ? tmp.gun_noise( is_default_fire_mode ) : loaded_mod->gun_noise(
                                           is_default_fire_mode );
         const int loudness = data.volume;
         info.emplace_back( "GUN", _( "Loudness with current fire mode: " ), "", iteminfo::lower_is_better,
@@ -1312,18 +1337,41 @@ void item::gun_info( const item *mod, std::vector<iteminfo> &info, const iteminf
                            "<info>" + skill.name() + "</info>" );
     }
 
-    if( mod->magazine_integral() || mod->magazine_current() ) {
-        if( mod->magazine_current() && parts->test( iteminfo_parts::GUN_MAGAZINE ) ) {
-            info.emplace_back( "GUN", _( "Magazine: " ),
-                               string_format( "<stat>%s</stat>",
-                                              mod->magazine_current()->tname() ) );
+    if( mod->magazine_integral() || !mod->magazines_current().empty() ) {
+        const std::vector<const item *> loaded_mags = mod->magazines_current();
+        if( !loaded_mags.empty() && parts->test( iteminfo_parts::GUN_MAGAZINE ) ) {
+            std::string mag_names;
+            for( size_t i = 0; i < loaded_mags.size(); ++i ) {
+                if( i > 0 ) {
+                    mag_names += ", ";
+                }
+                mag_names += loaded_mags[i]->tname();
+            }
+            info.emplace_back( "GUN",
+                               n_gettext( "Magazine: ", "Magazines: ", loaded_mags.size() ),
+                               string_format( "<stat>%s</stat>", mag_names ) );
         }
         if( !mod->ammo_types().empty() && parts->test( iteminfo_parts::GUN_CAPACITY ) ) {
+            const bool annotate_wells = mod->uses_firing_requirements();
             for( const ammotype &at : mod->ammo_types() ) {
+                std::string label = _( "Capacity: " );
+                if( annotate_wells ) {
+                    if( const item_pocket *p = mod->pocket_for_ammo( at ) ) {
+                        const pocket_data *pd = p->get_pocket_data();
+                        if( pd != nullptr ) {
+                            const std::string display = pd->pocket_name.translated();
+                            if( !display.empty() ) {
+                                label = string_format( _( "Capacity (%s): " ), display );
+                            } else if( !pd->pocket_id.empty() ) {
+                                label = string_format( _( "Capacity (%s): " ), pd->pocket_id );
+                            }
+                        }
+                    }
+                }
                 const std::string fmt = string_format( n_gettext( "<num> round of %s",
                                                        "<num> rounds of %s",
                                                        mod->ammo_capacity( at ) ), at->name() );
-                info.emplace_back( "GUN", _( "Capacity: " ), fmt, iteminfo::no_flags,
+                info.emplace_back( "GUN", label, fmt, iteminfo::no_flags,
                                    mod->ammo_capacity( at ) );
                 std::string ammo_details = print_ammo( at );
                 if( !ammo_details.empty() && !magazine_integral() ) {
@@ -1341,9 +1389,64 @@ void item::gun_info( const item *mod, std::vector<iteminfo> &info, const iteminf
         }
     }
 
-    if( mod->has_ammo_data() && parts->test( iteminfo_parts::AMMO_REMAINING ) ) {
-        info.emplace_back( "AMMO", _( "Ammunition: " ), string_format( "<stat>%s</stat>",
-                           mod->ammo_data()->nname( mod->ammo_remaining( ) ) ) );
+    if( parts->test( iteminfo_parts::AMMO_REMAINING ) ) {
+        if( mod->uses_firing_requirements() ) {
+            // One Ammunition entry per loaded pocket so multimag siblings
+            // do not collapse into a single misleading line.
+            std::vector<std::string> loaded_lines;
+            for( const item_pocket *p : mod->get_pockets(
+            []( const item_pocket & q ) {
+            return q.is_type( pocket_type::MAGAZINE_WELL ) ||
+                       q.is_type( pocket_type::MAGAZINE );
+            } ) ) {
+                int amount = 0;
+                const itype *adata = nullptr;
+                if( p->is_type( pocket_type::MAGAZINE_WELL ) ) {
+                    if( const item *m = p->magazine_current() ) {
+                        amount = m->ammo_remaining();
+                        adata = m->ammo_data();
+                    }
+                } else {
+                    for( const item *e : p->all_items_top() ) {
+                        if( e->has_flag( flag_CASING ) ) {
+                            continue;
+                        }
+                        amount += e->charges > 0 ? e->charges : 1;
+                        if( adata == nullptr && e->is_ammo() ) {
+                            adata = e->type;
+                        }
+                    }
+                }
+                if( adata == nullptr || amount == 0 ) {
+                    continue;
+                }
+                std::string entry = adata->nname( amount );
+                const pocket_data *pd = p->get_pocket_data();
+                if( pd != nullptr ) {
+                    const std::string display = pd->pocket_name.translated();
+                    if( !display.empty() ) {
+                        entry = string_format( "%s: %s", display, entry );
+                    } else if( !pd->pocket_id.empty() ) {
+                        entry = string_format( "%s: %s", pd->pocket_id, entry );
+                    }
+                }
+                loaded_lines.emplace_back( entry );
+            }
+            if( !loaded_lines.empty() ) {
+                std::string joined;
+                for( size_t i = 0; i < loaded_lines.size(); ++i ) {
+                    if( i > 0 ) {
+                        joined += ", ";
+                    }
+                    joined += loaded_lines[i];
+                }
+                info.emplace_back( "AMMO", _( "Ammunition: " ),
+                                   string_format( "<stat>%s</stat>", joined ) );
+            }
+        } else if( mod->has_ammo_data() ) {
+            info.emplace_back( "AMMO", _( "Ammunition: " ), string_format( "<stat>%s</stat>",
+                               mod->ammo_data()->nname( mod->ammo_remaining( ) ) ) );
+        }
     }
 
     if( mod->ammo_required() > 1 && parts->test( iteminfo_parts::AMMO_TO_FIRE ) ) {
@@ -1354,6 +1457,26 @@ void item::gun_info( const item *mod, std::vector<iteminfo> &info, const iteminf
     if( mod->get_gun_energy_drain() > 0_kJ && parts->test( iteminfo_parts::AMMO_UPSCOST ) ) {
         info.emplace_back( "AMMO", _( "Energy per shot: " ), string_format( "<stat>%s</stat>",
                            units::display( mod->get_gun_energy_drain() ) ) );
+    }
+
+    if( mod->uses_firing_requirements() && parts->test( iteminfo_parts::AMMO_TO_FIRE ) ) {
+        // Per-mode draw shows the player which wells fire together.
+        const std::map<gun_mode_id, gun_mode> modes = mod->gun_all_modes();
+        std::set<gun_mode_id> printed;
+        for( const std::pair<const gun_mode_id, gun_mode> &m : modes ) {
+            if( !printed.insert( m.first ).second ) {
+                continue;
+            }
+            const std::string per_shot =
+                mod->format_consumption_requirements( std::string(), m.first, 1 );
+            if( per_shot.empty() ) {
+                continue;
+            }
+            info.emplace_back( "AMMO",
+                               string_format( _( "Per-shot consumption (%s): " ),
+                                              m.second.tname() ),
+                               string_format( "<stat>%s</stat>", per_shot ) );
+        }
     }
 
     if( parts->test( iteminfo_parts::GUN_AIMING_STATS ) ) {
@@ -1658,6 +1781,10 @@ bool item::armor_full_protection_info( std::vector<iteminfo> &info,
             return ret;
         }
 
+        const Character &viewer = get_player_character();
+        body_part_set viewer_parts;
+        viewer_parts.fill( viewer.get_all_body_parts() );
+
         for( const armor_portion_data &p : t->sub_data ) {
             if( divider_needed ) {
                 insert_separation_line( info );
@@ -1668,17 +1795,23 @@ bool item::armor_full_protection_info( std::vector<iteminfo> &info,
             covered.begin(), []( sub_bodypart_str_id a ) {
                 return a.id();
             } );
+            erase_if( covered, [&viewer_parts]( const sub_bodypart_id & sbp ) {
+                return !viewer_parts.test( sbp->parent );
+            } );
+            if( covered.empty() ) {
+                continue;
+            }
+            // pick representative before consolidate() which mutates the vector
+            sub_bodypart_id representative = covered.front();
             std::set<translation, localized_comparator> to_print = body_part_type::consolidate( covered );
             std::string coverage = _( "<bold>Protection for</bold>:" );
             for( const translation &entry : to_print ) {
                 coverage += string_format( _( " The <info>%s</info>." ), entry );
             }
             info.emplace_back( "DESCRIPTION", coverage );
-
-            // the following function need one representative sub limb from which to query data
-            armor_material_info( info, parts, 0, false, *p.sub_coverage.begin() );
-            armor_attribute_info( info, parts, 0, false, *p.sub_coverage.begin() );
-            armor_protection_info( info, parts, 0, false, *p.sub_coverage.begin() );
+            armor_material_info( info, parts, 0, false, representative );
+            armor_attribute_info( info, parts, 0, false, representative );
+            armor_protection_info( info, parts, 0, false, representative );
             ret = true;
             divider_needed = true;
         }
@@ -1872,7 +2005,7 @@ void item::armor_protection_info( std::vector<iteminfo> &info, const iteminfo_qu
         if( !printed_any ) {
             info.emplace_back( bp_cat, string_format( "%s%s", space, _( "Negligible Protection" ) ) );
         }
-        if( type->can_use( "GASMASK" ) || type->can_use( "DIVE_TANK" ) ) {
+        if( type->can_use( "GASMASK" ) || type->can_use( "PAPR_MASK_ACTIVATE" ) ) {
             info.emplace_back( "ARMOR", string_format( "<bold>%s</bold>:",
                                _( "Protection when active" ) ) );
             info.emplace_back( bp_cat, space + _( "Acid: " ), "",
@@ -1966,6 +2099,8 @@ void item::pet_armor_protection_info( std::vector<iteminfo> &info,
     }
 }
 
+namespace
+{
 // simple struct used for organizing encumbrance in an ordered set
 struct armor_encumb_data {
     int encumb;
@@ -1985,10 +2120,11 @@ struct armor_encumb_data {
     }
 };
 
-static bool operator<( const armor_encumb_data &lhs, const armor_encumb_data &rhs )
+bool operator<( const armor_encumb_data &lhs, const armor_encumb_data &rhs )
 {
     return lhs.encumb < rhs.encumb;
 }
+} // namespace
 
 void item::armor_info( std::vector<iteminfo> &info, const iteminfo_query *parts, int batch,
                        bool debug ) const
@@ -2003,12 +2139,31 @@ void item::armor_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
     const bool show_bodygraph = get_option<bool>( "ITEM_BODYGRAPH" ) &&
                                 parts->test( iteminfo_parts::ARMOR_BODYGRAPH );
 
+    // Filter displayed body parts to the viewing character's actual anatomy.
+    // A human sees "arms", a feathered-arm mutant sees "feathered arms", etc.
+    const Character &viewer = get_player_character();
+    body_part_set viewer_parts;
+    viewer_parts.fill( viewer.get_all_body_parts() );
+    body_part_set display_parts = covered_parts.make_intersection( viewer_parts );
+    bool has_display_parts = display_parts.any();
+
     if( parts->test( iteminfo_parts::ARMOR_BODYPARTS ) ) {
         insert_separation_line( info );
         std::vector<sub_bodypart_id> covered = get_covered_sub_body_parts();
+        erase_if( covered, [&viewer_parts]( const sub_bodypart_id & sbp ) {
+            return !viewer_parts.test( sbp->parent );
+        } );
         std::string coverage = _( "<bold>Covers</bold>:" );
 
-        if( !covered.empty() ) {
+        if( covered.empty() && covers_anything ) {
+            // Viewer has none of the covered parts -- show unfiltered with annotation
+            covered = get_covered_sub_body_parts();
+            std::set<translation, localized_comparator> to_print = body_part_type::consolidate( covered );
+            for( const translation &entry : to_print ) {
+                coverage += string_format( _( " The <info>%s</info>." ), entry );
+            }
+            coverage += _( " <color_c_light_gray>(not for your anatomy)</color>" );
+        } else if( !covered.empty() ) {
             std::set<translation, localized_comparator> to_print = body_part_type::consolidate( covered );
             for( const translation &entry : to_print ) {
                 coverage += string_format( _( " The <info>%s</info>." ), entry );
@@ -2027,7 +2182,7 @@ void item::armor_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
         const islot_armor *armor = find_armor_data();
         if( armor != nullptr ) {
             if( armor->rigid ) {
-                std::string coverage = _( "<bold>This armor is rigid</bold>" );
+                std::string coverage = _( "<bold>This armor is rigid</bold>." );
                 info.emplace_back( "ARMOR", coverage );
             } else {
                 // only some parts are rigid
@@ -2061,11 +2216,16 @@ void item::armor_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
 
                 if( !covered.empty() ) {
                     std::vector<sub_bodypart_id> covered_vec( covered.begin(), covered.end() );
-                    std::set<translation, localized_comparator> to_print = body_part_type::consolidate( covered_vec );
-                    for( const translation &entry : to_print ) {
-                        coverage += string_format( _( " The <info>%s</info>." ), entry );
+                    erase_if( covered_vec, [&viewer_parts]( const sub_bodypart_id & sbp ) {
+                        return !viewer_parts.test( sbp->parent );
+                    } );
+                    if( !covered_vec.empty() ) {
+                        std::set<translation, localized_comparator> to_print = body_part_type::consolidate( covered_vec );
+                        for( const translation &entry : to_print ) {
+                            coverage += string_format( _( " The <info>%s</info>." ), entry );
+                        }
+                        info.emplace_back( "ARMOR", coverage );
                     }
-                    info.emplace_back( "ARMOR", coverage );
                 }
             }
         }
@@ -2076,7 +2236,7 @@ void item::armor_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
         const islot_armor *armor = find_armor_data();
         if( armor != nullptr ) {
             if( armor->comfortable ) {
-                std::string coverage = _( "<bold>This armor is comfortable</bold>" );
+                std::string coverage = _( "<bold>This armor is comfortable</bold>." );
                 info.emplace_back( "ARMOR", coverage );
             } else {
                 // only some parts are comfortable
@@ -2089,6 +2249,9 @@ void item::armor_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
                         }
                     }
                 }
+                erase_if( covered, [&viewer_parts]( const sub_bodypart_id & sbp ) {
+                    return !viewer_parts.test( sbp->parent );
+                } );
                 if( !covered.empty() ) {
                     std::set<translation, localized_comparator> to_print = body_part_type::consolidate( covered );
                     for( const translation &entry : to_print ) {
@@ -2100,9 +2263,9 @@ void item::armor_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
         }
     }
 
-    if( parts->test( iteminfo_parts::ARMOR_COVERAGE ) && covers_anything ) {
+    if( parts->test( iteminfo_parts::ARMOR_COVERAGE ) && has_display_parts ) {
         std::map<int, std::vector<bodypart_id>> limb_groups;
-        for( const bodypart_str_id &bp : get_covered_body_parts() ) {
+        for( const bodypart_str_id &bp : display_parts ) {
             const armor_portion_data *portion = portion_for_bodypart( bp );
             if( portion ) {
                 limb_groups[portion->coverage].emplace_back( bp );
@@ -2121,19 +2284,19 @@ void item::armor_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
             for( const translation &entry : to_print ) {
                 coverage += string_format( _( " The <info>%s</info>." ), entry );
             }
-            info.emplace_back( "ARMOR", "", string_format( "  <num>%%:%s", coverage ), iteminfo::no_flags,
+            info.emplace_back( "ARMOR", "", string_format( _( "  <num>%%:%s" ), coverage ), iteminfo::no_flags,
                                entry.first );
         }
     }
 
-    if( parts->test( iteminfo_parts::ARMOR_ENCUMBRANCE ) && covers_anything ) {
+    if( parts->test( iteminfo_parts::ARMOR_ENCUMBRANCE ) && has_display_parts ) {
         std::map<armor_encumb_data, std::vector<bodypart_id>> limb_groups;
-        const Character &c = get_player_character();
 
         armor_encumb_header_info( *this, info );
-        for( const bodypart_str_id &bp : get_covered_body_parts() ) {
-            armor_encumb_data encumbrance( get_encumber( c, bp, item::encumber_flags::assume_empty ),
-                                           get_encumber( c, bp ), get_encumber( c, bp, item::encumber_flags::assume_full ) );
+        for( const bodypart_str_id &bp : display_parts ) {
+            armor_encumb_data encumbrance( get_encumber( viewer, bp, item::encumber_flags::assume_empty ),
+                                           get_encumber( viewer, bp ),
+                                           get_encumber( viewer, bp, item::encumber_flags::assume_full ) );
 
             limb_groups[encumbrance].emplace_back( bp );
         }
@@ -2170,14 +2333,13 @@ void item::armor_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
                 info.emplace_back( "ARMOR", when_empty_message, "",
                                    iteminfo::no_newline | iteminfo::lower_is_better, entry.first.encumb_min );
             }
-            info.emplace_back( "ARMOR", string_format( ":%s", coverage ) );
+            info.emplace_back( "ARMOR", string_format( _( ":%s" ), coverage ) );
         }
     }
 
-    if( parts->test( iteminfo_parts::ARMOR_WARMTH ) && covers_anything ) {
-        // TODO: Make this less inflexible on anatomy
+    if( parts->test( iteminfo_parts::ARMOR_WARMTH ) && has_display_parts ) {
         std::map<int, std::vector<bodypart_id>> limb_groups;
-        for( const bodypart_str_id &bp : get_covered_body_parts() ) {
+        for( const bodypart_str_id &bp : display_parts ) {
             limb_groups[get_warmth( bp )].emplace_back( bp );
         }
         // keep on one line if only 1 entry
@@ -2192,15 +2354,14 @@ void item::armor_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
             for( const translation &entry : to_print ) {
                 coverage += string_format( _( " The <info>%s</info>." ), entry );
             }
-            info.emplace_back( "ARMOR", "", string_format( "  <num>:%s", coverage ), iteminfo::no_flags,
+            info.emplace_back( "ARMOR", "", string_format( _( "  <num>:%s" ), coverage ), iteminfo::no_flags,
                                entry.first );
         }
     }
 
-    if( parts->test( iteminfo_parts::ARMOR_BREATHABILITY ) && covers_anything ) {
-
+    if( parts->test( iteminfo_parts::ARMOR_BREATHABILITY ) && has_display_parts ) {
         std::map<int, std::vector<bodypart_id>> limb_groups;
-        for( const bodypart_str_id &bp : get_covered_body_parts() ) {
+        for( const bodypart_str_id &bp : display_parts ) {
             const armor_portion_data *portion = portion_for_bodypart( bp );
             if( portion ) {
                 limb_groups[portion->breathability].emplace_back( bp );
@@ -2218,7 +2379,7 @@ void item::armor_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
             for( const translation &entry : to_print ) {
                 coverage += string_format( _( " The <info>%s</info>." ), entry );
             }
-            info.emplace_back( "ARMOR", "", string_format( "  <num>%%:%s", coverage ), iteminfo::no_flags,
+            info.emplace_back( "ARMOR", "", string_format( _( "  <num>%%:%s" ), coverage ), iteminfo::no_flags,
                                entry.first );
         }
     }
@@ -2274,7 +2435,7 @@ void item::armor_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
 
         auto bg_cb = [this]( const bodygraph_part * bgp, const std::string & sym ) {
             if( !bgp ) {
-                return colorize( sym, bodygraph_full_body_iteminfo->fill_color );
+                return sym;  // it's " "
             }
             std::set<sub_bodypart_id> grp{ bgp->sub_bodyparts.begin(), bgp->sub_bodyparts.end() };
             for( const bodypart_id &bid : bgp->bodyparts ) {
@@ -2304,7 +2465,7 @@ void item::armor_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
         std::vector<std::string> bg_lines = get_bodygraph_lines( get_player_character(), bg_cb,
                                             bodygraph_full_body_iteminfo );
         for( const std::string &line : bg_lines ) {
-            info.emplace_back( "ARMOR", line, iteminfo::is_art );
+            info.emplace_back( "ARMOR", rtrim( line ), iteminfo::is_art );
         }
         insert_separation_line( info );
     }
@@ -2693,9 +2854,18 @@ void item::tool_info( std::vector<iteminfo> &info, const iteminfo_query *parts, 
     }
 
     if( !magazine_integral() ) {
-        if( magazine_current() && parts->test( iteminfo_parts::TOOL_MAGAZINE_CURRENT ) ) {
-            info.emplace_back( "TOOL", _( "Magazine: " ),
-                               string_format( "<stat>%s</stat>", magazine_current()->tname() ) );
+        const std::vector<const item *> loaded_mags = magazines_current();
+        if( !loaded_mags.empty() && parts->test( iteminfo_parts::TOOL_MAGAZINE_CURRENT ) ) {
+            std::string mag_names;
+            for( size_t i = 0; i < loaded_mags.size(); ++i ) {
+                if( i > 0 ) {
+                    mag_names += ", ";
+                }
+                mag_names += loaded_mags[i]->tname();
+            }
+            info.emplace_back( "TOOL",
+                               n_gettext( "Magazine: ", "Magazines: ", loaded_mags.size() ),
+                               string_format( "<stat>%s</stat>", mag_names ) );
         }
 
         if( parts->test( iteminfo_parts::TOOL_MAGAZINE_COMPATIBLE ) ) {
@@ -3137,7 +3307,7 @@ void item::repair_info( std::vector<iteminfo> &info, const iteminfo_query *parts
 
         const std::string repairs_with = enumerate_as_string( type->repairs_with,
         []( const material_id & e ) {
-            return string_format( "<info>%s</info>", e->name() );
+            return string_format( "<info>%s</info>", e->repaired_with()->nname( 1 ) );
         } );
         if( !repairs_with.empty() ) {
             info.emplace_back( "DESCRIPTION", string_format( _( "<bold>With</bold> %s." ), repairs_with ) );
@@ -3167,7 +3337,7 @@ void item::disassembly_info( std::vector<iteminfo> &info, const iteminfo_query *
     const requirement_data &req = dis.disassembly_requirements();
     if( !req.is_empty() ) {
         const std::string approx_time = to_string_approx( dis.time_to_craft( get_player_character(),
-                                        recipe_time_flag::ignore_proficiencies ) );
+                                        {}, recipe_time_flag::ignore_proficiencies ) );
 
         const requirement_data::alter_item_comp_vector &comps_list = req.get_components();
         const std::string comps_str = enumerate_as_string( comps_list,
@@ -3234,24 +3404,38 @@ void item::qualities_info( std::vector<iteminfo> &info, const iteminfo_query *pa
     if( parts->test( iteminfo_parts::QUALITIES ) && has_any_qualities ) {
         insert_separation_line( info );
         // List all inherent (unconditional) qualities
+        // Helper to extract level-only pairs for display from item_quality maps
+        const auto to_level_pairs = []( const std::map<quality_id, itype::item_quality> &qmap ) {
+            std::map<quality_id, int> result;
+            for( const auto &e : qmap ) {
+                result[e.first] = e.second.level;
+            }
+            return result;
+        };
+
         if( !type->qualities.empty() ) {
             info.emplace_back( "QUALITIES", "", _( "<bold>Has qualities</bold>:" ) );
-            for( const std::pair<quality_id, int> &q : sorted_lex( type->qualities ) ) {
+            for( const std::pair<quality_id, int> &q : sorted_lex( to_level_pairs( type->qualities ) ) ) {
                 name_quality( q );
             }
         }
         // Tools with "charged_qualities" defined may have additional qualities when charged.
         // List them, and show whether there is enough charge to use those qualities.
-        if( !type->charged_qualities.empty() && type->charges_to_use() > 0 ) {
+        if( !type->charged_qualities.empty() && needs_charges_to_use() ) {
             // Use ammo_sufficient() with player character to include bionic/UPS power
             if( ammo_sufficient( &get_player_character() ) ) {
                 info.emplace_back( "QUALITIES", "", _( "<good>Has enough charges</good> for qualities:" ) );
+            } else if( uses_firing_requirements() ) {
+                info.emplace_back( "QUALITIES", "",
+                                   string_format( _( "<bad>Needs to be charged with: %s</bad> for qualities:" ),
+                                                  format_consumption_requirements() ) );
             } else {
                 info.emplace_back( "QUALITIES", "",
                                    string_format( _( "<bad>Needs %d or more charges</bad> for qualities:" ),
                                                   type->charges_to_use() ) );
             }
-            for( const std::pair<quality_id, int> &q : sorted_lex( type->charged_qualities ) ) {
+            for( const std::pair<quality_id, int> &q : sorted_lex(
+                     to_level_pairs( type->charged_qualities ) ) ) {
                 name_quality( q );
             }
         }
@@ -3266,17 +3450,81 @@ void item::qualities_info( std::vector<iteminfo> &info, const iteminfo_query *pa
         info.emplace_back( "QUALITIES", "", _( "Contains items with qualities:" ) );
         std::map<quality_id, int, quality_id::LexCmp> most_quality;
         for( const item *e : contents.all_items_top() ) {
-            for( const std::pair<const quality_id, int> &q : e->type->qualities ) {
-                auto emplace_result = most_quality.emplace( q );
+            for( const auto &q : e->type->qualities ) {
+                auto emplace_result = most_quality.emplace( q.first, q.second.level );
                 if( !emplace_result.second &&
-                    most_quality.at( emplace_result.first->first ) < q.second ) {
-                    most_quality[ q.first ] = q.second;
+                    most_quality.at( emplace_result.first->first ) < q.second.level ) {
+                    most_quality[ q.first ] = q.second.level;
                 }
             }
         }
         for( const std::pair<const quality_id, int> &q : most_quality ) {
             name_quality( q );
         }
+    }
+}
+
+// bomb -> activate -> bomb_act -> countdown_action -> explosion
+static void print_transformed_bomb_info( const item &it, std::vector<iteminfo> &info )
+{
+
+    if( !it.has_flag( flag_BOMB ) ) {
+        return;
+    }
+
+
+    const use_function *bomb_use = it.type->get_use( "transform" );
+    if( bomb_use == nullptr ) {
+        // no transformation
+        return;
+    }
+
+    const iuse_transform *bomb_actor =
+        dynamic_cast<const iuse_transform *>( bomb_use->get_actor_ptr() );
+    if( bomb_actor == nullptr ) {
+        return;
+    }
+
+    const itype_id bomb_act = bomb_actor->transform.target;
+
+    const use_function *bomb_act_use = &bomb_act->countdown_action;
+    if( bomb_act_use == nullptr ) {
+        return;
+    }
+
+    const explosion_iuse *bomb_act_actor =
+        dynamic_cast<const explosion_iuse *>( bomb_act_use->get_actor_ptr() );
+
+    if( bomb_act_actor == nullptr ) {
+        return;
+    }
+
+    // there are stuff like emp grenades, that are explosions, but do not print anything
+    std::vector<iteminfo> new_info;
+    bomb_act->countdown_action.dump_info( item( bomb_act ), new_info );
+
+    if( !new_info.empty() ) {
+        insert_separation_line( info );
+        info.emplace_back( "TOOL", _( "When activated:" ) );
+        info.insert( info.end(), new_info.begin(), new_info.end() );
+    }
+}
+
+void item::use_methods_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
+                             int /*batch*/, bool /*debug*/ ) const
+{
+
+    // Uses for item (bandaging quality, holster capacity, grenade activation)
+    if( parts->test( iteminfo_parts::DESCRIPTION_USE_METHODS ) ) {
+        for( const std::pair<const std::string, use_function> &method : type->use_methods ) {
+            insert_separation_line( info );
+            method.second.dump_info( *this, info );
+        }
+
+        // todo: some good general way to print countdown action info
+
+        // if transforms into bomb, print a bomb info as well
+        print_transformed_bomb_info( *this, info );
     }
 }
 
@@ -3289,12 +3537,10 @@ void item::bionic_info( std::vector<iteminfo> &info, const iteminfo_query *parts
 
     insert_separation_line( info );
 
-    // TODO: Unhide when enforcing limits
-    if( get_option < bool >( "CBM_SLOTS_ENABLED" )
-        && parts->test( iteminfo_parts::DESCRIPTION_CBM_SLOTS ) ) {
+    if( parts->test( iteminfo_parts::DESCRIPTION_CBM_SLOTS ) ) {
         info.emplace_back( "DESCRIPTION", list_occupied_bps( type->bionic->id,
                            _( "This bionic is installed in the following body "
-                              "part(s):" ) ) );
+                              "part(s), or their equivalent part(s):" ) ) );
     }
 
     if( is_bionic() && has_flag( flag_NO_STERILE ) ) {
@@ -3328,8 +3574,9 @@ void item::bionic_info( std::vector<iteminfo> &info, const iteminfo_query *parts
     insert_separation_line( info );
 
     if( bid->required_bionic ) {
-        info.emplace_back( "CBM", string_format( "* This CBM requires another CBM to also be installed: %s",
-                           bid->required_bionic->name ) );
+        info.emplace_back( "CBM", string_format(
+                               _( "* This CBM requires another CBM to also be installed: %s" ),
+                               bid->required_bionic->name ) );
     }
     insert_separation_line( info );
 
@@ -3539,7 +3786,7 @@ void item::melee_combat_info( std::vector<iteminfo> &info, const iteminfo_query 
                 if( non_crit.type_damage( dio.dmg_type ) > 0 || crit.type_damage( dio.dmg_type ) > 0 ) {
                     // NOTE: Using "BASE" instead of "DESCRIPTION", so numerical formatting will work
                     // (output.cpp:format_item_info does not interpolate <num> for DESCRIPTION info)
-                    info.emplace_back( "BASE", string_format( "%s: ",
+                    info.emplace_back( "BASE", string_format( _( "%s: " ),
                                        uppercase_first_letter( dio.dmg_type->name.translated() ) ),
                                        "<num>", iteminfo::no_newline, non_crit.type_damage( dio.dmg_type ) );
                     //~ Label used in the melee damage section in the item info screen (ex: "  Critical bash: ")
@@ -3775,23 +4022,53 @@ void item::properties_info( std::vector<iteminfo> &info, const iteminfo_query *p
                                activity_var_may->str() ) );
     }
 
+    if( get_craft_reservations().is_reserved_uid( uid().get_value() ) ) {
+        const craft_reservation_index::record *rec =
+            get_craft_reservations().record_for_item_uid( uid().get_value() );
+        const character_id claimant = rec != nullptr ? rec->crafter : character_id();
+        if( claimant.is_valid() && claimant == get_player_character().getID() ) {
+            info.emplace_back( "DESCRIPTION",
+                               _( "* This item is <info>reserved</info> by a craft of yours left running." ) );
+        } else if( npc *who = claimant.is_valid() ? g->find_npc( claimant ) : nullptr ) {
+            info.emplace_back( "DESCRIPTION",
+                               string_format(
+                                   _( "* This item is <info>reserved</info> by a craft %s left running." ),
+                                   who->get_name() ) );
+        } else {
+            info.emplace_back( "DESCRIPTION",
+                               _( "* This item is <info>reserved</info> by a craft left running." ) );
+        }
+        if( has_flag( flag_USE_UPS ) ) {
+            info.emplace_back( "DESCRIPTION",
+                               _( "* Its <bad>UPS charge is not protected</bad> and may be drained by anything." ) );
+        }
+    } else if( craft_reservation::contains_reserved( *this ) ) {
+        info.emplace_back( "DESCRIPTION",
+                           _( "* This holds an item <info>reserved</info> by a craft, so it cannot be used for crafting." ) );
+    }
 }
 
 // Cache for can_craft in final_info.
 static std::unordered_map<const recipe *, bool> can_craft_recipe_cache;
 static time_point cache_valid_turn;
+// Craftability changes within a turn, which the turn stamp alone cannot see.
+static uint64_t cache_valid_reservation_generation = 0;
 
-static bool can_craft_recipe( const recipe *r, const inventory &crafting_inv )
+static bool can_craft_recipe( const recipe *r, const temp_crafting_inventory &crafting_inv )
 {
-    if( cache_valid_turn != calendar::turn ) {
+    const uint64_t reservation_generation = get_craft_reservations().generation();
+    if( cache_valid_turn != calendar::turn ||
+        cache_valid_reservation_generation != reservation_generation ) {
         cache_valid_turn = calendar::turn;
+        cache_valid_reservation_generation = reservation_generation;
         can_craft_recipe_cache.clear();
     }
     if( can_craft_recipe_cache.count( r ) > 0 ) {
         return can_craft_recipe_cache.at( r );
     }
-    can_craft_recipe_cache[r] = r->deduped_requirements().can_make_with_inventory( crafting_inv,
-                                r->get_component_filter() );
+    can_craft_recipe_cache[r] = r->deduped_requirements().can_make_with_inventory(
+                                    &get_player_character(), crafting_inv,
+                                    r->get_component_filter() );
     return can_craft_recipe_cache.at( r );
 }
 
@@ -3825,7 +4102,7 @@ void item::final_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
             const recipe rec = *mdata.recipe_;
 
             if( rec.is_null() ) {
-                debugmsg( _( "Failed to find milling recipe for %s." ),
+                debugmsg( "Failed to find milling recipe for %s.",
                           this->tname( 1, false ) );
             } else {
                 const int product_size = rec.makes_amount();
@@ -3849,7 +4126,7 @@ void item::final_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
                 }
 
                 if( lot_size == 0 ) {
-                    debugmsg( _( "Failed to find milling recipe for %s. It can't be milled." ),
+                    debugmsg( "Failed to find milling recipe for %s. It can't be milled.",
                               this->display_name().c_str() );
                 } else {
                     std::string rate_info = string_format(
@@ -3931,8 +4208,8 @@ void item::final_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
     if( parts->test( iteminfo_parts::DESCRIPTION_FAULTS ) ) {
         for( const fault_id &e : faults ) {
             //~ %1$s is the name of a fault and %2$s is the description of the fault
-            info.emplace_back( "DESCRIPTION", string_format( _( "* <bad>%1$s</bad>.  %2$s" ),
-                               e.obj().name(), get_fault_description( e ) ) );
+            info.emplace_back( "DESCRIPTION", string_format( _( "* <%3$s>%1$s</%3$s>.  %2$s" ),
+                               e.obj().name(), get_fault_description( e ), e.obj().color() ) );
         }
     }
 
@@ -4038,7 +4315,7 @@ void item::final_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
     if( parts->test( iteminfo_parts::DESCRIPTION_APPLICABLE_RECIPES ) ) {
         // with the inventory display allowing you to select items, showing the things you could make with contained items could be confusing.
         const itype_id &tid = typeId();
-        const inventory &crafting_inv = player_character.crafting_inventory();
+        const temp_crafting_inventory &crafting_inv = player_character.crafting_inventory();
         const recipe_subset &available_recipe_subset = player_character.get_group_available_recipes();
         const std::set<const recipe *> &item_recipes = available_recipe_subset.of_component( tid );
 
@@ -4046,6 +4323,8 @@ void item::final_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
         if( item_recipes.empty() ) {
             info.emplace_back( "DESCRIPTION", _( "You know of nothing you could craft with it." ) );
         } else {
+            // no inventory-backed item or power changes in this loop, so query caches hold
+            temp_crafting_inventory::query_cache_scope cache_scope;
             std::vector<std::string> crafts;
             crafts.reserve( item_recipes.size() );
             for( const recipe *r : item_recipes ) {
@@ -4134,16 +4413,14 @@ void item::ascii_art_info( std::vector<iteminfo> &info, const iteminfo_query * /
         return;
     }
 
-    if( get_option<bool>( "ENABLE_ASCII_ART" ) ) {
-        ascii_art_id art = type->picture_id;
-        if( has_itype_variant() && itype_variant().art.is_valid() ) {
-            art = itype_variant().art;
-        }
-        if( art.is_valid() ) {
-            insert_separation_line( info );
-            for( const std::string &line : art->picture ) {
-                info.emplace_back( "DESCRIPTION", line, iteminfo::is_art );
-            }
+    ascii_art_id art = type->picture_id;
+    if( has_itype_variant() && itype_variant().art.is_valid() ) {
+        art = itype_variant().art;
+    }
+    if( art.is_valid() ) {
+        insert_separation_line( info );
+        for( const std::string &line : art->picture ) {
+            info.emplace_back( "DESCRIPTION", rtrim( line ), iteminfo::is_art );
         }
     }
 }
@@ -4234,15 +4511,7 @@ std::vector<iteminfo> item::get_info( const iteminfo_query *parts, int batch ) c
             actions_info( info, parts, batch, debug );
             component_info( info, parts, batch, debug );
             qualities_info( info, parts, batch, debug );
-
-            // Uses for item (bandaging quality, holster capacity, grenade activation)
-            if( parts->test( iteminfo_parts::DESCRIPTION_USE_METHODS ) ) {
-                for( const std::pair<const std::string, use_function> &method : type->use_methods ) {
-                    insert_separation_line( info );
-                    method.second.dump_info( *this, info );
-                }
-            }
-
+            use_methods_info( info, parts, batch, debug );
             repair_info( info, parts, batch, debug );
             enchantment_info( info, parts, batch, debug );
             disassembly_info( info, parts, batch, debug );
@@ -4251,14 +4520,30 @@ std::vector<iteminfo> item::get_info( const iteminfo_query *parts, int batch ) c
 
         } else if( blockname == "contents" ) {
 
+            const use_function *action = type->get_use( "attach_molle" );
+            if( action ) {
+                const molle_attach_actor *actor = dynamic_cast<const molle_attach_actor *>
+                                                  ( action->get_actor_ptr() );
+                const int size = actor->size;
+                const int vacancies = size - get_contents().get_additional_space_used();
+                insert_separation_line( info );
+                info.emplace_back( "CONTAINER",
+                                   _( "* <bold><info>MOLLE-compatible</info> pouches can be attached to this item</bold>." ) );
+                info.emplace_back( "CONTAINER", _( "Total space: " ), _( "<num>.  " ), iteminfo::no_newline, size );
+                info.emplace_back( "CONTAINER", _( "Spare space: " ), _( "<num>." ), iteminfo::no_flags,
+                                   vacancies );
+            }
             contents.info( info, parts );
             contents_info( info, parts, batch, debug );
 
         } else if( blockname == "footer" ) {
 
             final_info( info, parts, batch, debug );
-            ascii_art_info( info, parts, batch, debug );
 
+            if( parts->test( iteminfo_parts::DESCRIPTION_ASCII_ART ) &&
+                get_option<bool>( "ENABLE_ASCII_ART" ) ) {
+                ascii_art_info( info, parts, batch, debug );
+            }
         } else {
 
             debugmsg( "Trying to show info block named %s which is not valid.", blockname );

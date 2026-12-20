@@ -51,6 +51,7 @@ void bionic_install( npc & );
 void bionic_install_allies( npc & );
 void bionic_remove( npc & );
 void bionic_remove_allies( npc & );
+void repair_bionic_limbs( npc & );
 void dismount( npc & );
 void find_mount( npc & );
 
@@ -75,6 +76,7 @@ void do_chop_trees( npc & );
 void do_fishing( npc & );
 void do_farming( npc & );
 void do_butcher( npc & );
+void do_dissect( npc & );
 void revert_activity( npc & );
 void goto_location( npc & );
 void assign_base( npc & );
@@ -82,6 +84,7 @@ void assign_guard( npc & );
 void assign_camp( npc & );
 void abandon_camp( npc & );
 void stop_guard( npc & );
+void return_to_camp_duties( npc & );
 void end_conversation( npc & );
 void insult_combat( npc & );
 void reveal_stats( npc & );
@@ -147,9 +150,12 @@ time_duration calc_spell_training_time( const Character &teacher, const Characte
 int calc_spell_training_cost( const Character &teacher, const Character &student,
                               const spell_id &id );
 
+namespace talk_topic_all
+{
 const json_talk_topic *get_talk_topic( const std::string &id );
 
 std::vector<std::string> get_all_talk_topic_ids();
+} // namespace talk_topic_all
 
 std::vector<int> npcs_select_menu( const std::vector<Character *> &npc_list,
                                    const std::string &prompt,

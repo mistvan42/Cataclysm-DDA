@@ -25,6 +25,7 @@
 #include "weighted_list.h"
 #include "wound.h"
 
+class Character;
 class Creature;
 class JsonObject;
 class JsonOut;
@@ -219,8 +220,6 @@ struct body_part_type {
 
     public:
         bodypart_str_id id;
-        // Legacy "string id"
-        std::string legacy_id;
         // "Parent" of this part for damage purposes - main parts are their own "parents"
         bodypart_str_id main_part;
         // "Parent" of this part for connectedness - should be next part towards head.
@@ -283,6 +282,9 @@ struct body_part_type {
         float bmi_encumbrance_scalar = 0;
         float smash_efficiency = 0.5f;
 
+        // if this bodypart is hit, pain amount is multiplied by this
+        float pain_mod = 1.f;
+
         //Morale parameters
         float hot_morale_mod = 0.0f;
         float cold_morale_mod = 0.0f;
@@ -332,6 +334,9 @@ struct body_part_type {
 
     public:
         stat_hp_mods hp_mods;
+        // this bodypart is actually multiples of some smaller limbs, like eyes.
+        // Currently used for proper plural of limbs
+        int multiples_of = 1;
         bool unarmed_bonus = false;
         // if a limb is vital and at 0 hp, you die.
         bool is_vital = false;
@@ -387,6 +392,8 @@ struct body_part_type {
                 &covered );
 
         std::vector<bodypart_str_id> get_all_combined_similar_bodyparts() const;
+        bool can_bleed() const;
+        bool support_using_tourniquet() const;
 };
 
 struct layer_details {
@@ -462,8 +469,8 @@ class bodypart
 
         std::vector<wound> wounds;
 
-        // adjust any limb "value" based on how wounded the limb is. scaled to 0-75%
-        float wound_adjusted_limb_value( float val ) const;
+        // adjust any limb "value" based on how wounded the limb is
+        float wound_adjusted_limb_value( float val, const limb_score_id &score ) const;
         // Same idea as for wounds, though not all scores get this applied. Should be applied after wounds.
         float encumb_adjusted_limb_value( const Creature &mon, float val ) const;
         // If the limb score is affected by a skill, adjust it by the skill's level (used for swimming)
@@ -491,11 +498,6 @@ class bodypart
         // Get our limb attacks
         std::set<matec_id> get_limb_techs( const Creature &mon ) const;
 
-        /** Returns the string id of the effect to be used. */
-        efftype_id get_windage_effect() const;
-        /** Returns the string id of the effect to be used. */
-        efftype_id get_no_power_effect() const;
-
         // Get onhit effects
         std::vector<bp_onhit_effect> get_onhit_effects( damage_type_id dtype ) const;
 
@@ -506,13 +508,35 @@ class bodypart
                               int override_wounds = -1 ) const;
         float get_limb_score_max( const limb_score_id &score ) const;
 
-        std::vector<wound> get_wounds() const;
+        const std::vector<wound> &get_wounds() const;
+        std::vector<wound> &get_wounds();
 
+        void add_or_worsen_wound( wound_type_id wd, const Character *who, dealt_damage_instance &ddi );
+        void add_or_worsen_wound( const wound &wd, const Character *who, dealt_damage_instance &ddi );
+        int get_wound_hp_damage() const;
         void add_wound( const wound &wd );
-        void add_wound( wound_type_id wd );
+        void add_wound( wound_type_id wd, const Character &who, float damage );
+        void add_wound( wound_type_id wd, const Character &who, dealt_damage_instance &ddi );
+        bool has_wounds() const;
         bool has_wound( wound_type_id wd ) const;
+        bool has_bleeding_wound() const;
+        // returns the highest severity of any bleeding wound on the limb, nullopt is no bleeding wounds
+        std::optional<wound_severity> get_bleeding_wound_severity() const;
+        bool has_fixable_wound() const;
+        wound *get_wound( wound_type_id wd_id );
+        void remove_wound( const wound &wd );
         void remove_wound( wound_type_id wd );
-        void update_wounds( time_duration time_passed );
+        void remove_all_wounds();
+        void remove_all_wounds_of_type( wound_type_id wd );
+        void update_wounds( const Character &who, time_duration time_passed );
+
+        float advance_wounds( const Character &who, float dt_seconds,
+                              const wound_timer_filter &filter, std::optional<size_t> wound_idx = std::nullopt,
+                              bool is_passive = false );
+
+        // checks if amount of specific wounds on bodypart is not higher than `limit`
+        // return false if more than limit
+        bool is_within_wound_limit_for_bp( wound_type_id wound_id ) const;
 
         int get_hp_cur() const;
         int get_hp_max() const;
@@ -542,6 +566,9 @@ class bodypart
         void set_frostbite_timer( int set );
 
         void set_encumbrance_data( const encumbrance_data &set );
+
+        float get_damage_resistance( const damage_unit &du ) const;
+        float get_damage_resistance( const damage_type_id &dt ) const;
 
         void set_mut_drench( const std::pair<water_tolerance, int> &set );
 
@@ -578,6 +605,11 @@ std::string body_part_name_accusative( const bodypart_id &bp, int number = 1 );
 /** Returns the name of the body parts in a context where the name is used as
  * a heading or title e.g. "Left Arm". */
 std::string body_part_name_as_heading( const bodypart_id &bp, int number );
+
+// equivalent of n_gettext() function, that selects the message depending on the amount provided
+// but works with bodypart weird plural interactions
+std::string n_gettext_bp( const bodypart_id &bp, const char *msg, const char *msg_plural,
+                          std::size_t amt = 1 );
 
 /** Returns the body part text to be displayed in the HP bar */
 std::string body_part_hp_bar_ui_text( const bodypart_id &bp );

@@ -14,8 +14,8 @@
 #include "color.h"
 #include "debug.h"
 #include "enum_conversions.h"
-#include "flexbuffer_json.h"
 #include "flag.h"
+#include "flexbuffer_json.h"
 #include "generic_factory.h"
 #include "harvest.h"
 #include "iexamine.h"
@@ -31,7 +31,7 @@
 #include "translations.h"
 #include "trap.h"
 #include "type_id.h"
-
+#include "uilist.h"
 
 static furn_id f_null;
 
@@ -50,13 +50,15 @@ static const item_group_id Item_spawn_data_EMPTY_GROUP( "EMPTY_GROUP" );
 
 static const skill_id skill_survival( "survival" );
 
-namespace
+namespace mapdata
 {
 
 generic_factory<ter_t> terrain_data( "terrain" );
 generic_factory<furn_t> furniture_data( "furniture" );
 
-} // namespace
+} // namespace mapdata
+
+using namespace mapdata;
 
 /** @relates int_id */
 template<>
@@ -455,7 +457,7 @@ std::string map_common_bash_info::potential_bash_items( const map_data_common_t 
         for( const item_comp &comp : ter_furn.get_uncraft_components() ) {
             ret += string_format( "- <color_cyan>%d %s</color>\n", comp.count, item::nname( comp.type ) );
         }
-        ret += string_format( _( "Bashing the %s may yield:\n%s" ), ter_furn.name(), ret );
+        ret = string_format( _( "Bashing the %s may yield:\n%s" ), ter_furn.name(), ret );
         ret += "\n";
         ret += _( "Or whatever remains of that which you manage to not destroy" );
         return ret;
@@ -522,6 +524,10 @@ std::string map_common_deconstruct_info::potential_deconstruct_items( const map_
         ret += string_format(
                    _( "\nYou feel you might also learn something about <color_cyan>%s</color>." ),
                    skill->id.obj().name() );
+    }
+    // Remove extra newline
+    if( !ret.empty() && ret.back() == '\n' ) {
+        ret.pop_back();
     }
     return ret;
 }
@@ -593,7 +599,7 @@ furn_t null_furniture_t()
     new_furniture.move_str_req = -1;
     new_furniture.transparent = true;
     new_furniture.set_flag( ter_furn_flag::TFLAG_TRANSPARENT );
-    new_furniture.examine_func = iexamine_functions_from_string( "none" );
+    new_furniture.examine_func.emplace_back( iexamine_functions_from_string( "none" ) );
     new_furniture.max_volume = DEFAULT_TILE_VOLUME;
     return new_furniture;
 }
@@ -615,14 +621,15 @@ ter_t null_terrain_t()
     new_terrain.transparent = true;
     new_terrain.set_flag( ter_furn_flag::TFLAG_TRANSPARENT );
     new_terrain.set_flag( ter_furn_flag::TFLAG_DIGGABLE );
-    new_terrain.examine_func = iexamine_functions_from_string( "none" );
+    new_terrain.examine_func.emplace_back( iexamine_functions_from_string( "none" ) );
     new_terrain.max_volume = DEFAULT_TILE_VOLUME;
     return new_terrain;
 }
 
 template<typename C, typename F>
-void load_season_array( const JsonObject &jo, const std::string &key, const std::string &context,
-                        const bool ignore_absent_key, C &container, F load_func )
+static void load_season_array( const JsonObject &jo, const std::string &key,
+                               const std::string &context,
+                               const bool ignore_absent_key, C &container, F load_func )
 {
     if( jo.has_string( key ) ) {
         container.fill( load_func( jo.get_string( key ) ) );
@@ -663,31 +670,100 @@ std::string map_data_common_t::name() const
 
 bool map_data_common_t::can_examine( const tripoint_bub_ms &examp ) const
 {
-    return examine_actor || examine_func.can_examine( examp );
+    if( !examine_actor.empty() ) {
+        return true;
+    }
+
+    for( const iexamine_functions &func : examine_func ) {
+        if( func.can_examine( examp ) ) {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool map_data_common_t::has_examine( iexamine_examine_function func ) const
 {
-    return examine_func.examine == func;
+    return std::find_if( examine_func.begin(),
+    examine_func.end(), [func]( const iexamine_functions & f ) {
+        return f.examine == func;
+    } ) != examine_func.end();
 }
 
 bool map_data_common_t::has_examine( const std::string &action ) const
 {
-    return examine_actor && examine_actor->type == action;
+    return !examine_actor.empty() && std::find_if( examine_actor.begin(),
+    examine_actor.end(), [action]( const cata::clone_ptr<iexamine_actor> &a ) {
+        return a->type == action;
+    } ) != examine_actor.end();
 }
 
-void map_data_common_t::set_examine( iexamine_functions func )
+void map_data_common_t::set_examine( const iexamine_functions &func )
 {
-    examine_func = func;
+    examine_func.clear();
+    examine_func.emplace_back( func );
+}
+
+std::vector<cata::clone_ptr<iexamine_actor>> map_data_common_t::get_examine() const
+{
+    return examine_actor;
 }
 
 void map_data_common_t::examine( Character &you, const tripoint_bub_ms &examp ) const
 {
-    if( !examine_actor ) {
-        examine_func.examine( you, examp );
+
+    if( examine_actor.empty() && examine_func.empty() ) {
         return;
     }
-    examine_actor->call( you, examp );
+
+    // skip uilist query if only 1 option
+    if( examine_actor.size() + examine_func.size() == 1 ) {
+        if( examine_actor.size() == 1 ) {
+            examine_actor.front()->call( you, examp );
+        } else {
+            examine_func.front().examine( you, examp );
+        }
+        return;
+    }
+
+    // if NPC, pick the very first option
+    // TODO, but i have no idea how to approach it for generic use cases
+    if( you.is_npc() ) {
+        if( examine_actor.size() > 0 ) {
+            examine_actor.front()->call( you, examp );
+        } else {
+            examine_func.front().examine( you, examp );
+        }
+        return;
+    }
+
+    uilist selector;
+    selector.text = string_format( _( "What to do with the %s?" ), name() );
+
+    for( const iexamine_functions &func : examine_func ) {
+        uilist_entry e( func.get_name() );
+        e.enabled = func.can_examine( examp );
+        selector.addentry( e );
+    }
+
+    for( const cata::clone_ptr<iexamine_actor> &act : examine_actor ) {
+        uilist_entry e( act->get_name() );
+        selector.addentry( e );
+    }
+
+    selector.query();
+
+    if( selector.ret < 0 ) {
+        return;
+    }
+
+    if( selector.ret < static_cast<int>( examine_func.size() ) ) {
+        const int i = selector.ret;
+        examine_func[i].examine( you, examp );
+    } else {
+        const int i = selector.ret - examine_func.size();
+        examine_actor[i]->call( you, examp );
+    }
 }
 
 void map_data_common_t::load_symbol_color( const JsonObject &jo, const std::string &context )
@@ -750,15 +826,23 @@ const std::set<std::string> &map_data_common_t::get_harvest_names() const
 std::vector<std::string> ter_t::extended_description() const
 {
     std::vector<std::string> ret;
-    ret.emplace_back( get_origin( src ) );
-    ret.emplace_back( "--" );
+
+    if( debug_mode ) {
+        ret.emplace_back( get_origin( src ) );
+        ret.emplace_back( "--" );
+    }
 
     std::vector<std::string> tmp = map_data_common_t::extended_description();
     ret.insert( ret.end(), tmp.begin(), tmp.end() );
 
-    if( deconstruct || !base_item.is_null() ) {
+    if( deconstruct.has_value() ) {
         ret.emplace_back( "--" );
         ret.emplace_back( deconstruct->potential_deconstruct_items( *this ) );
+    } else if( !base_item.is_null() ) {
+        ret.emplace_back( "--" );
+        ret.emplace_back( string_format(
+                              _( "Deconstructing the %s would yield:\n- <color_cyan>1 %s</color>\n" ), name(),
+                              item::nname( base_item ) ) );
     }
 
     if( is_smashable() ) {
@@ -772,8 +856,11 @@ std::vector<std::string> ter_t::extended_description() const
 std::vector<std::string> furn_t::extended_description() const
 {
     std::vector<std::string> ret;
-    ret.emplace_back( get_origin( src ) );
-    ret.emplace_back( "--" );
+
+    if( debug_mode ) {
+        ret.emplace_back( get_origin( src ) );
+        ret.emplace_back( "--" );
+    }
 
     std::vector<std::string> tmp = map_data_common_t::extended_description();
     ret.insert( ret.end(), tmp.begin(), tmp.end() );
@@ -796,9 +883,14 @@ std::vector<std::string> furn_t::extended_description() const
         }
     }
 
-    if( deconstruct || !base_item.is_null() ) {
+    if( deconstruct.has_value() ) {
         ret.emplace_back( "--" );
         ret.emplace_back( deconstruct->potential_deconstruct_items( *this ) );
+    } else if( !base_item.is_null() ) {
+        ret.emplace_back( "--" );
+        ret.emplace_back( string_format(
+                              _( "Deconstructing the %s would yield:\n- <color_cyan>1 %s</color>\n" ), name(),
+                              item::nname( base_item ) ) );
     }
 
     if( is_smashable() ) {
@@ -1149,21 +1241,35 @@ void map_data_common_t::load( const JsonObject &jo, const std::string &src )
     } else if( was_loaded && has_any_harvest( harvest_by_season ) ) {
         // Explicitly don't inherit harvest_by_season so _harvested versions don't need to override it
         harvest_by_season.fill( harvest_id::NULL_ID() );
-        examine_actor = nullptr;
-        examine_func = iexamine_functions_from_string( "none" );
+    }
+
+    // this certainly need some cleanup, leverage it to generic factory or something
+    if( jo.has_member( "examine_action" ) ) {
+        examine_func.clear();
+        examine_actor.clear();
     }
 
     if( jo.has_string( "examine_action" ) ) {
-        examine_actor = nullptr;
-        examine_func = iexamine_functions_from_string( jo.get_string( "examine_action" ) );
+        examine_func.emplace_back( iexamine_functions_from_string( jo.get_string( "examine_action" ) ) );
     } else if( jo.has_object( "examine_action" ) ) {
         JsonObject data = jo.get_object( "examine_action" );
-        examine_actor = iexamine_actor_from_jsobj( data );
-        examine_actor->load( data, src );
-        examine_func = iexamine_functions_from_string( "invalid" );
-    } else if( !was_loaded ) {
-        examine_actor = nullptr;
-        examine_func = iexamine_functions_from_string( "none" );
+        cata::clone_ptr<iexamine_actor> a = iexamine_actor_from_jsobj( data );
+        optional( data, was_loaded, "name", a->name );
+        a->load( data, src );
+        examine_actor.emplace_back( a );
+    } else if( jo.has_array( "examine_action" ) ) {
+        for( JsonValue jov : jo.get_array( "examine_action" ) ) {
+            // if string, examine_func
+            if( jov.test_string() ) {
+                examine_func.emplace_back( iexamine_functions_from_string( jov.get_string() ) );
+            } else { // object, examine_actor
+                JsonObject data = jov.get_object();
+                cata::clone_ptr<iexamine_actor> a = iexamine_actor_from_jsobj( data );
+                optional( data, was_loaded, "name", a->name );
+                a->load( data, src );
+                examine_actor.emplace_back( a );
+            }
+        }
     }
 
     if( was_loaded && jo.has_member( "flags" ) ) {
@@ -1224,6 +1330,12 @@ void map_data_common_t::load( const JsonObject &jo, const std::string &src )
 
     optional( jo, was_loaded, "lockpick_message", lockpick_message, translation() );
     optional( jo, was_loaded, "light_emitted", light_emitted );
+    if( jo.has_array( "light_color" ) ) {
+        JsonArray jarr = jo.get_array( "light_color" );
+        light_color.r = jarr.get_int( 0 ) / 255.0f;
+        light_color.g = jarr.get_int( 1 ) / 255.0f;
+        light_color.b = jarr.get_int( 2 ) / 255.0f;
+    }
 
     if( jo.has_object( "shoot" ) ) {
         shoot = cata::make_value<map_shoot_info>();

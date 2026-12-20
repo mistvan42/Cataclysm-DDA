@@ -183,7 +183,8 @@
       "VITAKINETIC",
       "ALWAYS_GAIN_PSIONICS",
       "PSYCHIC_KNACK"
-    ]
+    ],
+    "flags": [ "HEADBLIND" ]
   },
   {
     "type": "mutation",
@@ -277,11 +278,11 @@
     "purifiable": false,
     "enchantments": [
       {
-        "condition": { "not": "u_has_weapon" },
+        "condition": { "and": [ { "not": "u_has_weapon" }, { "not": { "u_has_flag": "NO_PSIONICS" } } ] },
         "melee_damage_bonus": [ { "type": "bash", "add": { "math": [ "u_skill('unarmed') / 2" ] } } ]
       },
       {
-        "condition": { "not": "u_has_weapon" },
+        "condition": { "and": [ { "not": "u_has_weapon" }, { "not": { "u_has_flag": "NO_PSIONICS" } } ] },
         "melee_damage_bonus": [ { "type": "bash", "multiply": { "math": [ "u_spell_level_sum('school': 'BIOKINETIC') * 0.01" ] } } ]
       }
     ]
@@ -361,5 +362,63 @@
     "description": "The active trait for Torrential Channeling.  It's a bug if you can see it.",
     "valid": false,
     "player_display": false
+  },
+  {
+    "type": "mutation",
+    "id": "FIFTH_SUN_CBM_INTERFACE",
+    "name": { "str": "Tonallichicahualizmeya" },
+    "points": 0,
+    "description": "You have a matrix in your central nervous system that acts as a universal control and installation bus for compact bionic modules.",
+    "valid": false,
+    "purifiable": false,
+    "types": [ "Cybernetic" ],
+    "cancels": [ "NO_CBM_INSTALLATION" ]
+  },
+  {
+    "type": "mutation",
+    "id": "STRONG_LEGS_MOM",
+    "name": { "str": "Strong Legs" },
+    "description": "Your legs have gained muscle mass to propel you across any terrain.",
+    "types": [ "LEGS" ],
+    "points": 1,
+    "vitamin_cost": 60,
+    "visibility": 1,
+    "enchantments": [ { "values": [ { "value": "MOVE_COST", "multiply": -0.12 } ] } ]
+  },
+  {
+    "id": "WEAK_MOM",
+    "type": "mutation",
+    "name": { "str": "Weak" },
+    "enchantments": [ { "values": [ { "value": "STRENGTH", "add": -1 } ] } ],
+    "points": -1,
+    "description": "Your body is unnaturally weak.  -1 Strength.",
+    "types": [ "STR" ]
+  },
+  {
+    "id": "WEAK_MOM_2",
+    "type": "mutation",
+    "name": { "str": "Very Weak" },
+    "enchantments": [ { "values": [ { "value": "STRENGTH", "add": -2 } ] } ],
+    "points": -1,
+    "description": "Your body is unnaturally very weak.  -2 Strength.",
+    "types": [ "STR" ]
+  },
+  {
+    "id": "CLUMSY_MOM",
+    "type": "mutation",
+    "name": { "str": "Fumbling" },
+    "enchantments": [ { "values": [ { "value": "DEXTERITY", "add": -1 } ] } ],
+    "points": -1,
+    "description": "Your movements are unnaturally awkward.  -1 Dexterity.",
+    "types": [ "STR" ]
+  },
+  {
+    "id": "CLUMSY_MOM_2",
+    "type": "mutation",
+    "name": { "str": "Weak" },
+    "enchantments": [ { "values": [ { "value": "DEXTERITY", "add": -2 } ] } ],
+    "points": -1,
+    "description": "Your movements are unnaturally very awkward.  -2 Dexterity.",
+    "types": [ "STR" ]
   }
 ]

@@ -14,6 +14,7 @@
 
 #include "bodypart.h"
 #include "calendar.h"
+#include "cata_variant.h"
 #include "cata_compiler_support.h"
 #include "cata_utility.h"
 #include "character.h"
@@ -34,6 +35,7 @@
 #include "input_popup.h"
 #include "item.h"
 #include "item_location.h"
+#include "itype.h"
 #include "magic.h"
 #include "map.h"
 #include "math_parser_diag_value.h"
@@ -47,15 +49,19 @@
 #include "pimpl.h"
 #include "point.h"
 #include "proficiency.h"
+#include "stats_tracker.h"
 #include "stomach.h"
 #include "talker.h"
 #include "translations.h"
 #include "type_id.h"
 #include "units.h"
+#include "value_ptr.h"
 #include "weather.h"
 #include "weather_gen.h"
 #include "weather_type.h"
 #include "worldfactory.h"
+
+class event_statistic;
 
 /*
 General guidelines for writing dialogue functions
@@ -130,6 +136,18 @@ double option_eval( const_dialogue const &d, char /* scope */,
     return get_option<float>( params[0].str( d ), true );
 }
 
+double event_statistic_eval( const_dialogue const &d, char /* scope */,
+                             std::vector<diag_value> const &params,
+                             diag_kwargs const & /* kwargs */ )
+{
+    string_id<event_statistic> stat_id( params[0].str( d ) );
+    if( !stat_id.is_valid() ) {
+        throw math::runtime_error( R"(Unknown event_statistic "%s")", stat_id.str() );
+    }
+    cata_variant val = get_stats().value_of( stat_id );
+    return diag_value( val ).dbl( d );
+}
+
 double addiction_intensity_eval( const_dialogue const &d, char scope,
                                  std::vector<diag_value> const &params,
                                  diag_kwargs const & /* kwargs */ )
@@ -165,6 +183,35 @@ void health_ass( double val, dialogue &d, char scope, std::vector<diag_value> co
     d.actor( is_beta( scope ) )->mod_livestyle( val - current_health );
 }
 
+double daily_health_eval( const_dialogue const &d, char scope,
+                          std::vector<diag_value> const & /* params */, diag_kwargs const & /* kwargs */ )
+{
+    return d.const_actor( is_beta( scope ) )->get_daily_health();
+}
+
+void daily_health_ass( double val, dialogue &d, char scope,
+                       std::vector<diag_value> const & /* params */, diag_kwargs const &kwargs )
+{
+    talker *actor = d.actor( is_beta( scope ) );
+    const int delta = val - actor->get_daily_health();
+    // Match normal daily-health modifiers, with a directional cap that works
+    // even when the optional keyword is omitted.
+    const int cap = kwargs.kwarg_or( "cap", delta < 0 ? -200 : 200 ).dbl( d );
+    actor->mod_daily_health( delta, cap );
+}
+
+double hunger_eval( const_dialogue const &d, char scope,
+                    std::vector<diag_value> const & /* params */, diag_kwargs const & /* kwargs */ )
+{
+    return d.const_actor( is_beta( scope ) )->get_hunger();
+}
+
+void hunger_ass( double val, dialogue &d, char scope,
+                 std::vector<diag_value> const & /* params */, diag_kwargs const & /* kwargs */ )
+{
+    d.actor( is_beta( scope ) )->set_hunger( val );
+}
+
 double armor_eval( const_dialogue const &d, char scope, std::vector<diag_value> const &params,
                    diag_kwargs const & /* kwargs */ )
 {
@@ -179,11 +226,95 @@ double charge_count_eval( const_dialogue const &d, char scope,
     return d.const_actor( is_beta( scope ) )->charges_of( itype_id( params[0].str( d ) ) );
 }
 
+double rot_timer_eval( const_dialogue const &d, char scope,
+                       std::vector<diag_value> const & /* params */, diag_kwargs const & /* kwargs */ )
+{
+    item_location const *it = d.const_actor( is_beta( scope ) )->get_const_item();
+    if( it == nullptr ) {
+        throw math::runtime_error( "subject of rot_timer_eval() must be an item" );
+    } else {
+        return to_seconds<double>( ( *it )->get_rot() );
+    }
+}
+
+void rot_timer_ass( double val, dialogue &d, char scope,
+                    std::vector<diag_value> const & /* params */, diag_kwargs const & /* kwargs */ )
+{
+    item_location const *it = d.const_actor( is_beta( scope ) )->get_const_item();
+    if( it == nullptr ) {
+        throw math::runtime_error( "subject of rot_timer_ass() must be an item" );
+    } else {
+        d.actor( is_beta( scope ) )->set_rot( time_duration::from_seconds( val ) );
+    }
+}
+
 double coverage_eval( const_dialogue const &d, char scope, std::vector<diag_value> const &params,
                       diag_kwargs const & /* kwargs */ )
 {
     bodypart_id bp( params[0].str( d ) );
     return d.const_actor( is_beta( scope ) )->coverage_at( bp );
+}
+
+itype_id resolve_eats_like( const itype_id &id )
+{
+    if( id->comestible && !id->comestible->eats_like.is_empty() ) {
+        return id->comestible->eats_like;
+    }
+    return id;
+}
+
+double consumption_count_eval( const_dialogue const &d, char scope,
+                               std::vector<diag_value> const &params,
+                               diag_kwargs const &kwargs )
+{
+    const Character *ch = d.const_actor( is_beta( scope ) )->get_const_character();
+    if( !ch ) {
+        throw math::runtime_error( "consumption_count() requires a character" );
+    }
+    const itype_id target_id( params[0].str( d ) );
+    const itype_id canonical = resolve_eats_like( target_id );
+    diag_value hours_val = kwargs.kwarg_or( "hours" );
+    const time_duration window = hours_val.is_empty()
+                                 ? 48_hours
+                                 : time_duration::from_hours( hours_val.dbl( d ) );
+    int count = 0;
+    for( const consumption_event &event : ch->consumption_history ) {
+        if( event.time > calendar::turn - window &&
+            resolve_eats_like( event.type_id ) == canonical ) {
+            ++count;
+        }
+    }
+    return count;
+}
+
+double consumption_count_total_eval( const_dialogue const &d, char scope,
+                                     std::vector<diag_value> const & /* params */,
+                                     diag_kwargs const &kwargs )
+{
+    const Character *ch = d.const_actor( is_beta( scope ) )->get_const_character();
+    if( !ch ) {
+        throw math::runtime_error( "consumption_count_total() requires a character" );
+    }
+    diag_value hours_val = kwargs.kwarg_or( "hours" );
+    const time_duration window = hours_val.is_empty()
+                                 ? 48_hours
+                                 : time_duration::from_hours( hours_val.dbl( d ) );
+    int count = 0;
+    for( const consumption_event &event : ch->consumption_history ) {
+        if( event.time > calendar::turn - window ) {
+            ++count;
+        }
+    }
+    return count;
+}
+
+double light_level_eval( const_dialogue const &d, char /* scope */,
+                         std::vector<diag_value> const &params, diag_kwargs const &/* kwargs */ )
+{
+    const map &here = get_map();
+    tripoint_abs_ms loc_val = params[0].tripoint( d );
+
+    return static_cast<double>( here.light_at( here.get_bub( loc_val ) ) );
 }
 
 double distance_eval( const_dialogue const &d, char /* scope */,
@@ -462,6 +593,30 @@ double knows_proficiency_eval( const_dialogue const &d, char scope,
 {
     return d.const_actor( is_beta( scope ) )
            ->knows_proficiency( proficiency_id( params[0].str( d ) ) );
+}
+
+double has_wielded_with_flag_eval( const_dialogue const &d, char scope,
+                                   std::vector<diag_value> const &params,
+                                   diag_kwargs const & /* kwargs */ )
+{
+    return d.const_actor( is_beta( scope ) )
+           ->wielded_with_flag( flag_id( params[0].str( d ) ) );
+}
+
+double morale_eval( const_dialogue const &d, char scope, std::vector<diag_value> const &,
+                    diag_kwargs const &kwargs )
+{
+    diag_value raw_val = kwargs.kwarg_or( "raw" );
+
+
+    const bool raw = is_true( raw_val.dbl( d ) );
+    return d.const_actor( is_beta( scope ) )->morale_cur( raw );
+}
+
+void morale_ass( double val, dialogue &d, char scope, std::vector<diag_value> const &,
+                 diag_kwargs const & /* kwargs */ )
+{
+    d.actor( is_beta( scope ) )->set_morale( val );
 }
 
 double hp_eval( const_dialogue const &d, char scope, std::vector<diag_value> const &params,
@@ -917,6 +1072,20 @@ double pain_eval( const_dialogue const &d, char scope, std::vector<diag_value> c
     } else {
         throw math::runtime_error( R"(Unknown type "%s" for pain())", format );
     }
+}
+
+double price_eval( const_dialogue const &d, char scope,
+                   std::vector<diag_value> const & /* params */,
+                   diag_kwargs const & /* kwargs */ )
+{
+    return d.const_actor( is_beta( scope ) )->get_price();
+}
+
+double price_postapoc_eval( const_dialogue const &d, char scope,
+                            std::vector<diag_value> const & /* params */,
+                            diag_kwargs const & /* kwargs */ )
+{
+    return d.const_actor( is_beta( scope ) )->get_price_postapoc();
 }
 
 void pain_ass( double val, dialogue &d, char scope, std::vector<diag_value> const & /* params */,
@@ -1513,6 +1682,19 @@ void npc_trust_ass( double val, dialogue &d, char scope,
     d.actor( is_beta( scope ) )->set_npc_trust( val );
 }
 
+double trauma_eval( const_dialogue const &d, char scope,
+                    std::vector<diag_value> const & /* params */,
+                    diag_kwargs const & /* kwargs */ )
+{
+    return d.const_actor( is_beta( scope ) )->get_trauma();
+}
+
+void trauma_ass( double val, dialogue &d, char scope,
+                 std::vector<diag_value> const & /* params */, diag_kwargs const & /* kwargs */ )
+{
+    d.actor( is_beta( scope ) )->set_trauma( val );
+}
+
 double gender_eval( const_dialogue const &d, char scope,
                     std::vector<diag_value> const & /* params */,
                     diag_kwargs const & /* kwargs */ )
@@ -1725,16 +1907,22 @@ std::map<std::string_view, dialogue_func> const dialogue_funcs{
     { "speed", { "un", 0, move_speed_eval } },
     { "characters_nearby", { "ung", 0, characters_nearby_eval, {}, { "radius", "attitude", "location" } } },
     { "charge_count", { "un", 1, charge_count_eval } },
+    { "consumption_count", { "un", 1, consumption_count_eval, {}, { "hours" } } },
+    { "consumption_count_total", { "un", 0, consumption_count_total_eval, {}, { "hours" } } },
     { "coverage", { "un", 1, coverage_eval } },
+    { "daily_health", { "un", 0, daily_health_eval, daily_health_ass, { "cap" } } },
     { "damage_level", { "un", 0, damage_level_eval } },
     { "degradation", { "un", 0, degradation_eval, degradation_ass } },
     { "distance", { "g", 2, distance_eval } },
+    { "light_level", { "g", 1, light_level_eval } },
     { "effect_intensity", { "un", 1, effect_intensity_eval, {}, { "bodypart" } } },
     { "effect_duration", { "un", 1, effect_duration_eval, {}, { "bodypart", "unit" } } },
     { "limb_score", { "un", 1, limb_score_eval, {}, { "type" } } },
     { "health", { "un", 0, health_eval, health_ass } },
+    { "hunger", { "un", 0, hunger_eval, hunger_ass } },
     { "encumbrance", { "un", 1, encumbrance_eval } },
     { "energy", { "g", 1, energy_eval } },
+    { "event_statistic", { "g", 1, event_statistic_eval } },
     { "faction_like", { "g", 1, faction_like_eval, faction_like_ass } },
     { "faction_respect", { "g", 1, faction_respect_eval, faction_respect_ass } },
     { "faction_trust", { "g", 1, faction_trust_eval, faction_trust_ass } },
@@ -1751,6 +1939,7 @@ std::map<std::string_view, dialogue_func> const dialogue_funcs{
     { "sum_traits_of_category", { "un", 1, sum_traits_of_category_eval, {}, { "type" } } },
     { "sum_traits_of_category_char_has", { "un", 1, sum_traits_of_category_char_has_eval, {}, { "type" } } },
     { "has_proficiency", { "un", 1, knows_proficiency_eval } },
+    { "has_wielded_with_flag", { "un", 1, has_wielded_with_flag_eval } },
     { "has_var", { "g", 1, has_var_eval } },
     { "hp", { "un", 1, hp_eval, hp_ass } },
     { "hp_max", { "un", 1, hp_max_eval } },
@@ -1762,15 +1951,19 @@ std::map<std::string_view, dialogue_func> const dialogue_funcs{
     { "mon_species_nearby", { "ung", -1, monster_species_nearby_eval, {}, { "radius", "attitude", "location" } } },
     { "mon_groups_nearby", { "ung", -1, monster_groups_nearby_eval, {}, { "radius", "attitude", "location" } } },
     { "moon_phase", { "g", 0, moon_phase_eval } },
+    { "morale", { "un", 0, morale_eval, morale_ass, { "raw" } } },
     { "num_input", { "g", 2, num_input_eval } },
     { "oxygen", { "un", 0, oxygen_eval, oxygen_ass } },
     { "oxygen_max", { "un", 0, oxygen_max_eval } },
     { "pain", { "un", 0, pain_eval, pain_ass, { "type" } } },
+    { "price", { "un", 0, price_eval } },
+    { "price_postapoc", { "un", 0, price_postapoc_eval } },
     { "school_level", { "un", 1, school_level_eval } },
     { "school_level_adjustment", { "un", 1, school_level_adjustment_eval, school_level_adjustment_ass } },
     { "spellcasting_adjustment", { "u", 1, {}, spellcasting_adjustment_ass, { "mod", "school", "spell", "flag_whitelist", "flag_blacklist" } } },
     { "get_calories_daily", { "g", 0, get_daily_calories, {}, { "type", "day" } } },
     { "quality", { "un", 1, quality_eval, {}, { "strict" } } },
+    { "rot_timer", { "un", 0, rot_timer_eval, rot_timer_ass } },
     { "skill", { "un", 1, skill_eval, skill_ass } },
     { "skill_exp", { "un", 1, skill_exp_eval, skill_exp_ass, { "format" } } },
     { "spell_count", { "un", 0, spell_count_eval, {}, { "school" } } },
@@ -1784,6 +1977,7 @@ std::map<std::string_view, dialogue_func> const dialogue_funcs{
     { "time_since", { "g", 1, time_since_eval, {}, { "unit" } } },
     { "time_until", { "g", 1, time_until_eval, {}, { "unit" } } },
     { "time_until_eoc", { "g", 1, time_until_eoc_eval, {}, { "unit" } } },
+    { "trauma", { "un", 0, trauma_eval, trauma_ass } },
     { "proficiency", { "un", 1, proficiency_eval, proficiency_ass, { "format", "direct" } } },
     { "val", { "un", 1, u_val, u_val_ass } },
     { "npc_anger", { "un", 0, npc_anger_eval, npc_anger_ass } },

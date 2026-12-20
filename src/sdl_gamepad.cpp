@@ -19,17 +19,44 @@
 namespace gamepad
 {
 
+// Normalized event and API constants
+static constexpr Uint32 CATA_CONTROLLERBUTTONDOWN    = SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+static constexpr Uint32 CATA_CONTROLLERBUTTONUP      = SDL_EVENT_GAMEPAD_BUTTON_UP;
+static constexpr Uint32 CATA_CONTROLLERAXISMOTION    = SDL_EVENT_GAMEPAD_AXIS_MOTION;
+static constexpr Uint32 CATA_CONTROLLERDEVICEADDED   = SDL_EVENT_GAMEPAD_ADDED;
+static constexpr Uint32 CATA_CONTROLLERDEVICEREMOVED = SDL_EVENT_GAMEPAD_REMOVED;
+static constexpr int CATA_AXIS_TRIGGERLEFT  = SDL_GAMEPAD_AXIS_LEFT_TRIGGER;
+static constexpr int CATA_AXIS_TRIGGERRIGHT = SDL_GAMEPAD_AXIS_RIGHT_TRIGGER;
+static constexpr int CATA_AXIS_LEFTX       = SDL_GAMEPAD_AXIS_LEFTX;
+static constexpr int CATA_AXIS_LEFTY       = SDL_GAMEPAD_AXIS_LEFTY;
+static constexpr int CATA_AXIS_RIGHTX      = SDL_GAMEPAD_AXIS_RIGHTX;
+static constexpr int CATA_AXIS_RIGHTY      = SDL_GAMEPAD_AXIS_RIGHTY;
+static constexpr int CATA_BUTTON_A              = SDL_GAMEPAD_BUTTON_SOUTH;
+static constexpr int CATA_BUTTON_B              = SDL_GAMEPAD_BUTTON_EAST;
+static constexpr int CATA_BUTTON_X              = SDL_GAMEPAD_BUTTON_WEST;
+static constexpr int CATA_BUTTON_Y              = SDL_GAMEPAD_BUTTON_NORTH;
+static constexpr int CATA_BUTTON_LEFTSHOULDER   = SDL_GAMEPAD_BUTTON_LEFT_SHOULDER;
+static constexpr int CATA_BUTTON_RIGHTSHOULDER  = SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER;
+static constexpr int CATA_BUTTON_LEFTSTICK      = SDL_GAMEPAD_BUTTON_LEFT_STICK;
+static constexpr int CATA_BUTTON_RIGHTSTICK     = SDL_GAMEPAD_BUTTON_RIGHT_STICK;
+static constexpr int CATA_BUTTON_START          = SDL_GAMEPAD_BUTTON_START;
+static constexpr int CATA_BUTTON_BACK           = SDL_GAMEPAD_BUTTON_BACK;
+static constexpr int CATA_BUTTON_DPAD_UP        = SDL_GAMEPAD_BUTTON_DPAD_UP;
+static constexpr int CATA_BUTTON_DPAD_DOWN      = SDL_GAMEPAD_BUTTON_DPAD_DOWN;
+static constexpr int CATA_BUTTON_DPAD_LEFT      = SDL_GAMEPAD_BUTTON_DPAD_LEFT;
+static constexpr int CATA_BUTTON_DPAD_RIGHT     = SDL_GAMEPAD_BUTTON_DPAD_RIGHT;
+
 static constexpr int max_triggers = 2;
 static constexpr int max_sticks = 2;
 static constexpr int max_buttons = 30;
 
 static std::array<int, max_triggers> triggers_axis = {
-    SDL_CONTROLLER_AXIS_TRIGGERLEFT,
-    SDL_CONTROLLER_AXIS_TRIGGERRIGHT
+    CATA_AXIS_TRIGGERLEFT,
+    CATA_AXIS_TRIGGERRIGHT
 };
 static std::array<std::array<int, 2>, max_sticks> sticks_axis = { {
-        { {SDL_CONTROLLER_AXIS_LEFTX,  SDL_CONTROLLER_AXIS_LEFTY}  },
-        { {SDL_CONTROLLER_AXIS_RIGHTX, SDL_CONTROLLER_AXIS_RIGHTY} }
+        { {CATA_AXIS_LEFTX,  CATA_AXIS_LEFTY}  },
+        { {CATA_AXIS_RIGHTX, CATA_AXIS_RIGHTY} }
     }
 };
 
@@ -39,13 +66,19 @@ static int triggers_threshold = 16000;
 static int sticks_threshold = 16000;
 static int error_margin = 2000;
 
+namespace
+{
 struct task_t {
-    Uint32 when;
+    // Millisecond timestamp from GetTicks(), not raw event timestamps.
+    // Event timestamps are nanoseconds (Uint64); using GetTicks() keeps
+    // everything in a consistent millisecond timebase.
+    uint32_t when;
     int button;
     int counter;
     int state;
     input_event_t type;
 };
+} // namespace
 
 static constexpr int max_tasks           = max_buttons + max_sticks + max_triggers + 1;
 static constexpr int sticks_task_index   = max_buttons;
@@ -58,8 +91,8 @@ static int repeat_interval = 50;
 
 // SDL related stuff
 static SDL_TimerID timer_id;
-static SDL_GameController *controller = nullptr;
-static SDL_JoystickID controller_id = -1;
+static SDL_Gamepad *controller = nullptr;
+static SDL_JoystickID controller_id = 0; // 0 is the invalid instance ID
 
 static direction left_stick_dir = direction::NONE;
 static direction right_stick_dir = direction::NONE;
@@ -69,7 +102,7 @@ static bool radial_left_open = false;
 static bool radial_right_open = false;
 static bool alt_modifier_held = false;
 
-static Uint32 timer_func( Uint32 interval, void * )
+static Uint32 timer_func( void *, SDL_TimerID, Uint32 interval )
 {
     SDL_Event event;
     SDL_UserEvent userevent;
@@ -92,19 +125,22 @@ void init()
         task.counter = 0;
     }
 
-    int ret = SDL_Init( SDL_INIT_TIMER | SDL_INIT_GAMECONTROLLER );
-    if( ret < 0 ) {
-        printErrorIf( ret != 0, "Init gamecontroller+timer failed" );
+    // There is no separate timer subsystem to init; timers work without it.
+    int ret = SDL_Init( SDL_INIT_GAMEPAD );
+    if( !ret ) {
+        printErrorIf( true, "Init gamepad+timer failed" );
         return;
     }
 
-    if( SDL_NumJoysticks() > 0 ) {
-        controller = SDL_GameControllerOpen( 0 );
+    int num_joysticks = 0;
+    SDL_JoystickID *joysticks = SDL_GetJoysticks( &num_joysticks );
+    if( joysticks && num_joysticks > 0 ) {
+        controller = SDL_OpenGamepad( joysticks[0] );
         if( controller ) {
-            controller_id = SDL_JoystickInstanceID( SDL_GameControllerGetJoystick( controller ) );
-            SDL_GameControllerEventState( SDL_ENABLE );
+            controller_id = SDL_GetGamepadID( controller );
         }
     }
+    SDL_free( joysticks );
 
     timer_id = SDL_AddTimer( 50, timer_func, nullptr );
     printErrorIf( timer_id == 0, "SDL_AddTimer failed" );
@@ -117,14 +153,14 @@ void quit()
         timer_id = 0;
     }
     if( controller ) {
-        SDL_GameControllerClose( controller );
+        SDL_CloseGamepad( controller );
         controller = nullptr;
     }
 }
 
-SDL_GameController *get_controller()
+static Sint16 get_controller_axis( int axis )
 {
-    return controller;
+    return SDL_GetGamepadAxis( controller, static_cast<SDL_GamepadAxis>( axis ) );
 }
 
 static int one_of_two( const std::array<int, 2> &arr, int val )
@@ -138,7 +174,7 @@ static int one_of_two( const std::array<int, 2> &arr, int val )
     return -1;
 }
 
-static void schedule_task( task_t &task, Uint32 when, int button, int state,
+static void schedule_task( task_t &task, uint32_t when, int button, int state,
                            input_event_t type = input_event_t::gamepad )
 {
     task.when = when;
@@ -324,15 +360,17 @@ static void send_direction_movement()
     }
 }
 
-bool handle_axis_event( SDL_Event &event )
+static bool handle_axis_event( SDL_Event &event )
 {
-    if( event.type != SDL_CONTROLLERAXISMOTION ) {
+    if( event.type != CATA_CONTROLLERAXISMOTION ) {
         return false;
     }
 
-    int axis = event.caxis.axis;
-    int value = event.caxis.value;
-    Uint32 now = event.caxis.timestamp;
+    int axis = event.gaxis.axis;
+    int value = event.gaxis.value;
+    // Use GetTicks() instead of event timestamps for consistent millisecond
+    // timebase. Event timestamps are nanoseconds, not milliseconds.
+    uint32_t now = GetTicks();
     bool direction_changed = false;
 
     // check triggers
@@ -406,10 +444,8 @@ bool handle_axis_event( SDL_Event &event )
         if( axis_idx >= 0 ) {
             // Get current values for both axes of this stick
             const point val(
-                SDL_GameControllerGetAxis( controller,
-                                           static_cast<SDL_GameControllerAxis>( sticks_axis[i][0] ) ),
-                SDL_GameControllerGetAxis( controller,
-                                           static_cast<SDL_GameControllerAxis>( sticks_axis[i][1] ) ) );
+                get_controller_axis( sticks_axis[i][0] ),
+                get_controller_axis( sticks_axis[i][1] ) );
 
             // Calculate magnitude (distance from center)
             double magnitude = std::sqrt( static_cast<double>( val.x ) * val.x +
@@ -515,12 +551,12 @@ bool handle_axis_event( SDL_Event &event )
 }
 
 
-void handle_button_event( SDL_Event &event )
+static void handle_button_event( SDL_Event &event )
 {
-    int button = event.cbutton.button;
-    Uint32 now = event.cbutton.timestamp;
+    int button = event.gbutton.button;
+    uint32_t now = GetTicks();
 
-    if( event.type == SDL_CONTROLLERBUTTONUP ) {
+    if( event.type == CATA_CONTROLLERBUTTONUP ) {
         // Button released - only handle cleanup/task cancellation
         if( button < max_buttons ) {
             cancel_task( all_tasks[button] );
@@ -528,13 +564,12 @@ void handle_button_event( SDL_Event &event )
         return;
     }
 
-    // SDL_CONTROLLERBUTTONDOWN:
     // Button pressed - determine which input to send
     int joy_code = -1;
     input_event_t input_type = input_event_t::gamepad;
 
     switch( button ) {
-        case SDL_CONTROLLER_BUTTON_A:
+        case CATA_BUTTON_A:
             if( is_in_menu() ) {
                 joy_code = '\n';
                 input_type = input_event_t::keyboard_char;
@@ -542,7 +577,7 @@ void handle_button_event( SDL_Event &event )
                 joy_code = JOY_A;
             }
             break;
-        case SDL_CONTROLLER_BUTTON_B:
+        case CATA_BUTTON_B:
             if( is_in_menu() ) {
                 joy_code = KEY_ESCAPE;
                 input_type = input_event_t::keyboard_code;
@@ -550,13 +585,13 @@ void handle_button_event( SDL_Event &event )
                 joy_code = JOY_B;
             }
             break;
-        case SDL_CONTROLLER_BUTTON_X:
+        case CATA_BUTTON_X:
             joy_code = JOY_X;
             break;
-        case SDL_CONTROLLER_BUTTON_Y:
+        case CATA_BUTTON_Y:
             joy_code = JOY_Y;
             break;
-        case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER:
+        case CATA_BUTTON_RIGHTSHOULDER:
             if( is_in_menu() ) {
                 joy_code = '\t';
                 input_type = input_event_t::keyboard_char;
@@ -564,7 +599,7 @@ void handle_button_event( SDL_Event &event )
                 joy_code = JOY_RB;
             }
             break;
-        case SDL_CONTROLLER_BUTTON_LEFTSHOULDER:
+        case CATA_BUTTON_LEFTSHOULDER:
             if( is_in_menu() ) {
                 joy_code = KEY_BTAB;
                 input_type = input_event_t::keyboard_char;
@@ -572,13 +607,13 @@ void handle_button_event( SDL_Event &event )
                 joy_code = JOY_LB;
             }
             break;
-        case SDL_CONTROLLER_BUTTON_LEFTSTICK:
+        case CATA_BUTTON_LEFTSTICK:
             joy_code = JOY_LS;
             break;
-        case SDL_CONTROLLER_BUTTON_RIGHTSTICK:
+        case CATA_BUTTON_RIGHTSTICK:
             joy_code = JOY_RS;
             break;
-        case SDL_CONTROLLER_BUTTON_START:
+        case CATA_BUTTON_START:
             if( is_in_menu() ) {
                 joy_code = KEY_ESCAPE;
                 input_type = input_event_t::keyboard_code;
@@ -586,7 +621,7 @@ void handle_button_event( SDL_Event &event )
                 joy_code = JOY_START;
             }
             break;
-        case SDL_CONTROLLER_BUTTON_BACK:
+        case CATA_BUTTON_BACK:
             if( is_in_menu() ) {
                 joy_code = KEY_ESCAPE;
                 input_type = input_event_t::keyboard_code;
@@ -598,7 +633,7 @@ void handle_button_event( SDL_Event &event )
         // D-pad handling
         // If in a menu, send keyboard arrow keys for navigation
         // If in gameplay, send JOY_* codes for mapped actions
-        case SDL_CONTROLLER_BUTTON_DPAD_UP:
+        case CATA_BUTTON_DPAD_UP:
             if( is_in_menu() && !alt_modifier_held ) {
                 joy_code = KEY_UP;
                 input_type = input_event_t::keyboard_char;
@@ -606,7 +641,7 @@ void handle_button_event( SDL_Event &event )
                 joy_code = JOY_UP;
             }
             break;
-        case SDL_CONTROLLER_BUTTON_DPAD_DOWN:
+        case CATA_BUTTON_DPAD_DOWN:
             if( is_in_menu() && !alt_modifier_held ) {
                 joy_code = KEY_DOWN;
                 input_type = input_event_t::keyboard_char;
@@ -614,7 +649,7 @@ void handle_button_event( SDL_Event &event )
                 joy_code = JOY_DOWN;
             }
             break;
-        case SDL_CONTROLLER_BUTTON_DPAD_LEFT:
+        case CATA_BUTTON_DPAD_LEFT:
             if( is_in_menu() && !alt_modifier_held ) {
                 joy_code = KEY_LEFT;
                 input_type = input_event_t::keyboard_char;
@@ -622,7 +657,7 @@ void handle_button_event( SDL_Event &event )
                 joy_code = JOY_LEFT;
             }
             break;
-        case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:
+        case CATA_BUTTON_DPAD_RIGHT:
             if( is_in_menu() && !alt_modifier_held ) {
                 joy_code = KEY_RIGHT;
                 input_type = input_event_t::keyboard_char;
@@ -643,33 +678,34 @@ void handle_button_event( SDL_Event &event )
     if( joy_code != -1 ) {
         send_input( joy_code, input_type );
         // Only D-pad buttons repeat
-        if( button >= SDL_CONTROLLER_BUTTON_DPAD_UP && button <= SDL_CONTROLLER_BUTTON_DPAD_RIGHT ) {
+        if( button >= CATA_BUTTON_DPAD_UP && button <= CATA_BUTTON_DPAD_RIGHT ) {
             schedule_task( all_tasks[button], now + repeat_delay, joy_code, 1, input_type );
         }
     }
 }
 
-void handle_device_event( SDL_Event &event )
+static void handle_device_event( SDL_Event &event )
 {
-    if( event.type == SDL_CONTROLLERDEVICEADDED ) {
+    if( event.type == CATA_CONTROLLERDEVICEADDED ) {
         if( controller == nullptr ) {
-            controller = SDL_GameControllerOpen( event.cdevice.which );
+            // The event carries the instance ID that SDL_OpenGamepad wants.
+            controller = SDL_OpenGamepad( event.gdevice.which );
             if( controller ) {
-                controller_id = SDL_JoystickInstanceID( SDL_GameControllerGetJoystick( controller ) );
+                controller_id = SDL_GetGamepadID( controller );
             }
         }
-    } else if( event.type == SDL_CONTROLLERDEVICEREMOVED ) {
-        if( controller != nullptr && event.cdevice.which == controller_id ) {
-            SDL_GameControllerClose( controller );
+    } else if( event.type == CATA_CONTROLLERDEVICEREMOVED ) {
+        if( controller != nullptr && event.gdevice.which == controller_id ) {
+            SDL_CloseGamepad( controller );
             controller = nullptr;
-            controller_id = -1;
+            controller_id = 0;
         }
     }
 }
 
-void handle_scheduler_event( SDL_Event &event )
+static void handle_scheduler_event( SDL_Event &/*event*/ )
 {
-    Uint32 now = event.user.timestamp;
+    uint32_t now = GetTicks();
     for( size_t i = 0; i < all_tasks.size(); ++i ) {
         gamepad::task_t &task = all_tasks[i];
         if( task.counter && task.when <= now ) {
@@ -761,6 +797,44 @@ tripoint direction_to_offset( direction dir )
         case direction::NONE:
         default:
             return tripoint::zero;
+    }
+}
+
+// Event constants are normalized through the CATA_CONTROLLER* constants
+// defined at the top of this file.
+bool is_gamepad_event( const SDL_Event &event )
+{
+    switch( event.type ) {
+        case CATA_CONTROLLERBUTTONDOWN:
+        case CATA_CONTROLLERBUTTONUP:
+        case CATA_CONTROLLERAXISMOTION:
+        case CATA_CONTROLLERDEVICEADDED:
+        case CATA_CONTROLLERDEVICEREMOVED:
+        case SDL_GAMEPAD_SCHEDULER:
+            return true;
+        default:
+            return false;
+    }
+}
+
+bool handle_event( SDL_Event &event )
+{
+    switch( event.type ) {
+        case CATA_CONTROLLERBUTTONDOWN:
+        case CATA_CONTROLLERBUTTONUP:
+            handle_button_event( event );
+            return false;
+        case CATA_CONTROLLERAXISMOTION:
+            return handle_axis_event( event );
+        case CATA_CONTROLLERDEVICEADDED:
+        case CATA_CONTROLLERDEVICEREMOVED:
+            handle_device_event( event );
+            return false;
+        case SDL_GAMEPAD_SCHEDULER:
+            handle_scheduler_event( event );
+            return false;
+        default:
+            return false;
     }
 }
 

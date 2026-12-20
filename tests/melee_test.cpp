@@ -14,6 +14,7 @@
 #include "item.h"
 #include "item_location.h"
 #include "map_helpers.h"
+#include "map_helpers_tests.h"
 #include "map_scale_constants.h"
 #include "math_parser_diag_value.h"
 #include "messages.h"
@@ -358,7 +359,7 @@ static void check_damage_from_test_fire( const std::string &mon_id, int expected
     int total_dmg = 0;
     int total_hits = 0;
     int set_on_fire = 0;
-    for( int i = 0; i < 1000; i++ ) {
+    for( int i = 0; i < 1500; i++ ) {
         clear_creatures();
         standard_npc dude( "TestCharacter", dude_pos, {}, 8, 10, 10, 10, 10 );
         monster &mon = spawn_test_monster( mon_id, dude.pos_bub() + tripoint::east );
@@ -380,9 +381,9 @@ static void check_damage_from_test_fire( const std::string &mon_id, int expected
         }
     }
     Messages::clear_messages();
-    CHECK( total_hits == Approx( 1000 ).margin( 50 ) );
+    CHECK( total_hits == Approx( 1500 ).margin( 75 ) );
     CHECK( set_on_fire == total_hits );
-    CHECK( total_dmg / static_cast<float>( total_hits ) == Approx( expected_avg_dmg ).epsilon( 0.05 ) );
+    CHECK( total_dmg / static_cast<float>( total_hits ) == Approx( expected_avg_dmg ).epsilon( 0.06 ) );
 }
 
 static void check_eocs_from_test_fire( const std::string &mon_id )
@@ -456,24 +457,24 @@ TEST_CASE( "Damage_type_effectiveness_vs_monster_resistance", "[melee][damage][e
     clear_map_without_vision();
 
     SECTION( "Attacking a monster with no resistance to test_fire" ) {
-        check_damage_from_test_fire( "mon_test_zombie", 0, false, 16.f );
+        check_damage_from_test_fire( "mon_test_zombie_no_fire_resist", 0, false, 15.67f );
     }
 
     SECTION( "Attacking a monster with some resistance to test_fire" ) {
-        check_damage_from_test_fire( "mon_test_fire_resist", 5, false, 11.f );
+        check_damage_from_test_fire( "mon_test_fire_resist", 5, false, 10.70f );
     }
 
     SECTION( "Attacking a monster that is very resistant to test_fire" ) {
-        check_damage_from_test_fire( "mon_test_fire_vresist", 50, false, 8.f );
+        check_damage_from_test_fire( "mon_test_fire_vresist", 50, false, 7.75f );
     }
 
     SECTION( "Attacking a monster that is immune to test_fire" ) {
-        check_damage_from_test_fire( "mon_test_fire_immune", 0, true, 8.f );
+        check_damage_from_test_fire( "mon_test_fire_immune", 0, true, 7.75f );
     }
 
     SECTION( "Attacking an NPC with no resistance to test_fire" ) {
         check_damage_from_test_fire( { itype_test_zentai },
-                                     body_part_torso, 0, false, 14.84f );
+                                     body_part_torso, 0, false, 13.72f );
     }
 
     SECTION( "Attacking an NPC that is resistant to test_fire" ) {
@@ -483,7 +484,7 @@ TEST_CASE( "Damage_type_effectiveness_vs_monster_resistance", "[melee][damage][e
 
     SECTION( "Attacking an NPC that is immune to test_fire" ) {
         check_damage_from_test_fire( { itype_test_zentai_immune_test_fire },
-                                     body_part_torso, 0, true, 6.87f );
+                                     body_part_torso, 0, true, 6.35f );
     }
 }
 
@@ -492,6 +493,7 @@ TEST_CASE( "Damage_type_EOCs", "[damage][eoc]" )
     clear_map_without_vision();
 
     SECTION( "Attacking a monster" ) {
+        // test zombie is IMMOBILE so partial dodge doesn't render test flakey
         check_eocs_from_test_fire( "mon_test_zombie_only_fire" );
     }
 

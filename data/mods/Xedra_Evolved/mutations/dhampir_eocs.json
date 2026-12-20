@@ -54,7 +54,7 @@
     "condition": { "u_has_trait": "DHAMPIR_TRAIT" },
     "effect": [
       {
-        "if": { "math": [ "vampire_total_tier_one_traits() + rand(8) > 15" ] },
+        "if": { "math": [ "vampire_total_tier_one_traits() + rand(5) + rand(5) >= 11" ] },
         "then": { "run_eocs": "EOC_DHAMPIR_GAIN_NEW_POWER_TIER_2" },
         "else": {
           "u_roll_remainder": [
@@ -77,7 +77,7 @@
               "condition": { "u_has_trait": "DHAMPIR_TRAIT" },
               "effect": [
                 {
-                  "if": { "math": [ "vampire_total_tier_two_traits() + rand(8) > 16" ] },
+                  "if": { "math": [ "vampire_total_tier_two_traits() + rand(5) + rand(5) >= 11" ] },
                   "then": { "run_eocs": "EOC_DHAMPIR_GAIN_NEW_POWER_TIER_3" },
                   "else": {
                     "u_roll_remainder": [
@@ -101,21 +101,26 @@
                         "condition": { "u_has_trait": "DHAMPIR_TRAIT" },
                         "effect": [
                           {
-                            "u_roll_remainder": [
-                              "BLOODHASTE",
-                              "MAGICFORBLOOD",
-                              "HYPNOTIC_GAZE",
-                              "VAMPIRE_COMMAND_BEAST",
-                              "VAMPIRE_CARDIO_BONUS",
-                              "VAMPIRE_MOTION_ALARM",
-                              "VAMPIRE_BONUS_HP",
-                              "DHAMPIR_REDUCED_PAIN",
-                              "DHAMPIR_MEND_WOUNDS_FASTER",
-                              "DHAMPIR_AVOID_EAT_SLEEP_DRINK"
-                            ],
-                            "type": "mutation",
-                            "true_eocs": [ "EOC_DHAMPIR_GAIN_NEW_POWER_MESSAGE", "EOC_DHAMPIR_GAIN_NEW_POWER_RESET_VALUE", "EOC_DHAMPIR_GAIN_WEAKNESSES_TIER_3" ],
-                            "false_eocs": [  ]
+                            "if": { "math": [ "vampire_total_tier_three_traits() + rand(5) + rand(5) >= 11" ] },
+                            "then": { "run_eocs": "EOC_DHAMPIR_GAIN_NEW_POWER_RESET_VALUE" },
+                            "else": {
+                              "u_roll_remainder": [
+                                "BLOODHASTE",
+                                "MAGICFORBLOOD",
+                                "HYPNOTIC_GAZE",
+                                "VAMPIRE_COMMAND_BEAST",
+                                "DHAMPIR_BLACKEN_SOUL_ARION",
+                                "VAMPIRE_CARDIO_BONUS",
+                                "VAMPIRE_MOTION_ALARM",
+                                "VAMPIRE_BONUS_HP",
+                                "DHAMPIR_REDUCED_PAIN",
+                                "DHAMPIR_MEND_WOUNDS_FASTER",
+                                "DHAMPIR_AVOID_EAT_SLEEP_DRINK"
+                              ],
+                              "type": "mutation",
+                              "true_eocs": [ "EOC_DHAMPIR_GAIN_NEW_POWER_MESSAGE", "EOC_DHAMPIR_GAIN_NEW_POWER_RESET_VALUE", "EOC_DHAMPIR_GAIN_WEAKNESSES_TIER_3" ],
+                              "false_eocs": [  ]
+                            }
                           }
                         ]
                       }
@@ -311,12 +316,12 @@
         { "u_has_trait": "DHAMPIR_TRAIT" },
         {
           "or": [
-            { "math": [ "u_effect_intensity('bleed', 'bodypart': 'arm_l') >= 1" ] },
-            { "math": [ "u_effect_intensity('bleed', 'bodypart': 'arm_r') >= 1" ] },
-            { "math": [ "u_effect_intensity('bleed', 'bodypart': 'leg_l') >= 1" ] },
-            { "math": [ "u_effect_intensity('bleed', 'bodypart': 'leg_r') >= 1" ] },
-            { "math": [ "u_effect_intensity('bleed', 'bodypart': 'torso') >= 1" ] },
-            { "math": [ "u_effect_intensity('bleed', 'bodypart': 'head') >= 1" ] }
+            { "u_bodypart_is_bleeding": "arm_l" },
+            { "u_bodypart_is_bleeding": "arm_r" },
+            { "u_bodypart_is_bleeding": "leg_l" },
+            { "u_bodypart_is_bleeding": "leg_r" },
+            { "u_bodypart_is_bleeding": "torso" },
+            { "u_bodypart_is_bleeding": "head" }
           ]
         },
         { "math": [ "u_vitamin('human_blood_vitamin') > -1000" ] }
@@ -329,7 +334,7 @@
         "var": { "context_val": "id" },
         "effect": [
           {
-            "if": { "math": [ "u_effect_intensity('bleed', 'bodypart': _id) >= 1" ] },
+            "if": { "u_bodypart_is_bleeding": { "context_val": "id" } },
             "then": [
               { "math": [ "_bleed_intensity = u_effect_intensity('bleed', 'bodypart': _id)" ] },
               { "u_message": "Bleed intensity for bodypart is <context_val:bleed_intensity>.", "type": "debug" },

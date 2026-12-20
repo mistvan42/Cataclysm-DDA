@@ -66,8 +66,10 @@ from .parsers.mutation_category import parse_mutation_category
 from .parsers.overmap_land_use_code import parse_overmap_land_use_code
 from .parsers.overmap_special import parse_overmap_special
 from .parsers.practice import parse_practice
+from .parsers.requirement import parse_requirement
 from .parsers.scenario import parse_scenario
 from .parsers.shop_blacklist import parse_shopkeeper_blacklist
+from .parsers.shop_whitelist import parse_shopkeeper_whitelist
 from .parsers.skill import parse_skill
 from .parsers.skill_display_type import parse_skill_display_type
 from .parsers.speech import parse_speech
@@ -92,6 +94,8 @@ from .parsers.weakpoint_set import parse_weakpoint_set
 from .parsers.weapon_category import parse_weapon_category
 from .parsers.weather_type import parse_weather_type
 from .parsers.widget import parse_widget
+from .parsers.wounds import parse_wound
+from .parsers.wounds import parse_wound_fix
 
 
 def dummy_parser(json, origin):
@@ -129,6 +133,8 @@ parsers = {
     "construction_group": parse_construction_group,
     "damage_info_order": parse_damage_info_order,
     "damage_type": parse_damage_type,
+    "dimension": dummy_parser,
+    "dimension_region_layout": dummy_parser,
     "dream": parse_dream,
     "disease_type": dummy_parser,
     "effect_on_condition": parse_effect_on_condition,
@@ -204,6 +210,7 @@ parsers = {
     "overmap_terrain": parse_overmap_terrain,
     "palette": parse_palette,
     "playlist": dummy_parser,
+    "pp_generator": dummy_parser,
     "practice": parse_practice,
     "profession": parse_profession,
     "profession_blacklist": dummy_parser,
@@ -233,13 +240,14 @@ parsers = {
     "forest_biome_mapgen": dummy_parser,
     "map_extra_collection": dummy_parser,
     "relic_procgen_data": dummy_parser,
-    "requirement": dummy_parser,
+    "requirement": parse_requirement,
     "rotatable_symbol": dummy_parser,
     "scenario": parse_scenario,
     "scenario_blacklist": dummy_parser,
     "scent_type": dummy_parser,
     "score": dummy_parser,
     "shopkeeper_blacklist": parse_shopkeeper_blacklist,
+    "shopkeeper_whitelist": parse_shopkeeper_whitelist,
     "shopkeeper_consumption_rates": dummy_parser,
     "skill": parse_skill,
     "skill_boost": dummy_parser,
@@ -280,4 +288,6 @@ parsers = {
     "weather_type": parse_weather_type,
     "weather_generator": dummy_parser,
     "widget": parse_widget,
+    "wound": parse_wound,
+    "wound_fix": parse_wound_fix,
 }

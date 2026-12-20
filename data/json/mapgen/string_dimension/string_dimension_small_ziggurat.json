@@ -1,7 +1,7 @@
 [
   {
     "type": "mapgen",
-    "om_terrain": [ "string_dimension_small_ziggurat_1" ],
+    "om_terrain": "string_dimension_small_ziggurat_1",
     "object": {
       "fill_ter": "t_string_xyz",
       "rows": [
@@ -35,7 +35,7 @@
   },
   {
     "type": "mapgen",
-    "om_terrain": [ "string_dimension_small_ziggurat_0" ],
+    "om_terrain": "string_dimension_small_ziggurat_0",
     "object": {
       "rows": [
         "222222222222222222222222",
@@ -83,7 +83,7 @@
   },
   {
     "type": "mapgen",
-    "om_terrain": [ "string_dimension_small_ziggurat_-1" ],
+    "om_terrain": "string_dimension_small_ziggurat_-1",
     "object": {
       "fill_ter": "t_string_xyz",
       "rows": [
@@ -117,7 +117,7 @@
   },
   {
     "type": "mapgen",
-    "om_terrain": [ "string_dimension_small_ziggurat_-2" ],
+    "om_terrain": "string_dimension_small_ziggurat_-2",
     "object": {
       "fill_ter": "t_string_xyz",
       "rows": [
@@ -151,7 +151,7 @@
   },
   {
     "type": "mapgen",
-    "om_terrain": [ "string_dimension_small_ziggurat_-3" ],
+    "om_terrain": "string_dimension_small_ziggurat_-3",
     "object": {
       "fill_ter": "t_string_xyz",
       "rows": [
@@ -183,6 +183,42 @@
       "palettes": [ "string_dimension_small_ziggurat_palette" ],
       "terrain": { "E": "t_metal_floor", "O": "t_metal_floor" },
       "furniture": { "O": "f_string_dimension_pylon", "E": "f_string_dimension_housing" }
+    }
+  },
+  {
+    "type": "mapgen",
+    "update_mapgen_id": "string_dimension_small_ziggurat_0_inert",
+    "object": {
+      "rows": [
+        ",,,,,,,,,,,,,,,,,,,,,,,,",
+        ",,,,,,,,,,,,,,,,,,,,,,,,",
+        ",,                    ,,",
+        ",,                    ,,",
+        ",,  v              v  ,,",
+        ",,                    ,,",
+        ",,                    ,,",
+        ",,         @          ,,",
+        ",,                    ,,",
+        ",,                    ,,",
+        ",,                    ,,",
+        ",,                    ,,",
+        ",,                    ,,",
+        ",,                    ,,",
+        ",,                    ,,",
+        ",,                    ,,",
+        ",,                    ,,",
+        ",,                    ,,",
+        ",,                    ,,",
+        ",,  v              v  ,,",
+        ",,                    ,,",
+        ",,                    ,,",
+        ",,,,,,,,,,,,,a,,,,,,,,,,",
+        ",,,,,,,,,,,,,,,,,,,,,,,,"
+      ],
+      "flags": [ "ERASE_ALL_BEFORE_PLACING_TERRAIN" ],
+      "terrain": { ",": "t_rock_floor_no_roof", "a": "t_string_gates_mech_control_inert", "v": "t_metal_floor", "@": "t_metal_floor" },
+      "monster": { "@": { "monster": "mon_tindalos" } },
+      "furniture": { "v": "f_vent_inert" }
     }
   }
 ]

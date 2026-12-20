@@ -2,6 +2,10 @@
 <resources>
     <string name="installTitle">Installing game data...</string>
     <string name="upgradeTitle">Upgrading game data...</string>
+    <string name="migratingUserData">Moving user data...</string>
+    <string name="migratingUserDataMessage">Saves, settings, mods and logs are being moved to the shared Android/media folder.</string>
+    <string name="migrationFailedTitle">Could not move game data</string>
+    <string name="migrationFailedMessage">The game will keep using the old folder and will try again on the next launch. Make sure shared storage is available and that there is enough free space.</string>
     <string name="helpTitle">Help &amp; Controls</string>
     <string name="helpMessage">"Swipe" for directional movement (hold for virtual joystick). "Tap" to confirm selection in menu or Pause one turn in-game (hold to Pause several turns in-game). "Double tap" to cancel or go back in menus (works like Escape key). "Pinch" to zoom in/out (in-game). Use hardware "Back" button to toggle virtual keyboard (hold to toggle keyboard shortcuts).</string>
     <string name="accessibilityServicesTitle">Accessibility Services Warning</string>
@@ -9,6 +13,14 @@
     <string name="ignoreFalsePostives">Mark as false positive(s)</string>
     <string name="softwareRendering">Software rendering</string>
     <string name="forceFullscreen">Force fullscreen</string>
+    <string name="androidSystemUiMode">Android system bars</string>
+    <string name="androidSystemUiModeSystemBars">Show system bars</string>
+    <string name="androidSystemUiModeFullscreen">Fullscreen</string>
+    <string name="androidSystemUiModeEdgeToEdge">Edge-to-edge fullscreen</string>
+    <string name="androidScreenOrientation">Screen orientation</string>
+    <string name="androidScreenOrientationLandscape">Landscape</string>
+    <string name="androidScreenOrientationPortrait">Portrait</string>
+    <string name="androidScreenOrientationAuto">Auto</string>
     <string name="trapBackButton">Trap Back button</string>
     <string name="nativeAndroidUI">Native Android UI menus</string>
     <string name="settings">Settings</string>

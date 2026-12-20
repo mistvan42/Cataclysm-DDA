@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <iterator>
+#include <limits>
 #include <map>
 #include <memory>
 #include <optional>
@@ -47,6 +48,7 @@
 #include "magic_ter_furn_transform.h"
 #include "map.h"
 #include "map_iterator.h"
+#include "mapdata.h"
 #include "memory_fast.h"
 #include "messages.h"
 #include "mongroup.h"
@@ -77,14 +79,19 @@ class translation;
 static const efftype_id effect_pet( "pet" );
 static const efftype_id effect_teleglow( "teleglow" );
 
+static const flag_id json_flag_FERTILIZER( "FERTILIZER" );
 static const flag_id json_flag_FIT( "FIT" );
+
+static const itype_id itype_fertilizer( "fertilizer" );
 
 static const json_character_flag
 json_flag_BLOCK_SUPERNATURAL_HEALING( "BLOCK_SUPERNATURAL_HEALING" );
+static const json_character_flag json_flag_NUMB( "NUMB" );
 static const json_character_flag json_flag_PRED1( "PRED1" );
 static const json_character_flag json_flag_PRED2( "PRED2" );
 static const json_character_flag json_flag_PRED3( "PRED3" );
 static const json_character_flag json_flag_PRED4( "PRED4" );
+static const json_character_flag json_flag_PSYCHOPATH( "PSYCHOPATH" );
 
 static const morale_type morale_killed_monster( "morale_killed_monster" );
 
@@ -97,11 +104,11 @@ static const mtype_id mon_generator( "mon_generator" );
 static const species_id species_HALLUCINATION( "HALLUCINATION" );
 static const species_id species_SLIME( "SLIME" );
 
-static const trait_id trait_NUMB( "NUMB" );
 static const trait_id trait_PACIFIST( "PACIFIST" );
-static const trait_id trait_PSYCHOPATH( "PSYCHOPATH" );
 
 namespace spell_detail
+{
+namespace
 {
 struct line_iterable {
     const std::vector<point_rel_ms> &delta_line;
@@ -131,6 +138,7 @@ struct line_iterable {
         index = 0;
     }
 };
+} // namespace
 // Orientation of point C relative to line AB
 static int side_of( const point_rel_ms &a, const point_rel_ms &b, const point_rel_ms &c )
 {
@@ -522,6 +530,19 @@ static void add_effect_to_target( const tripoint_bub_ms &target, const spell &sp
     }
 }
 
+static void anger_npc( const spell &sp, const Creature &caster, npc *guy,
+                       bool bypass_flag_check = false )
+{
+    if( !bypass_flag_check && !sp.has_flag( spell_flag::ANGERS_THE_TARGET ) ) {
+        return;
+    }
+
+    map &here = get_map();
+
+    if( guy && guy->sees( here, caster ) ) {
+        guy->make_angry();
+    }
+}
 
 // Used for TOUCH_REQUIRED spells to check if the caster hits
 static bool touch_required_hit( Creature &caster,
@@ -643,8 +664,12 @@ static void damage_targets( const spell &sp, Creature &caster,
         } else if( sp.damage( caster ) < 0 ) {
             if( !cr->has_flag( json_flag_BLOCK_SUPERNATURAL_HEALING ) ) {
                 sp.heal( target, caster );
-                add_msg_if_player_sees( cr->pos_bub(), m_good, _( "%s wounds are closing up!" ),
-                                        cr->disp_name( true ) );
+                if( cr->is_avatar() ) {
+                    add_msg( m_good, _( "Your wounds are closing up!" ) );
+                } else {
+                    add_msg_if_player_sees( cr->pos_bub(), m_good, _( "%s begins to heal!" ),
+                                            cr->disp_name( true ) );
+                }
             } else {
                 caster.add_msg_if_player( m_bad, _( "Your healing spell has no effect!" ) );
             }
@@ -681,6 +706,11 @@ static void damage_targets( const spell &sp, Creature &caster,
             }
         } else {
             cr->add_damage_over_time( sp.damage_over_time( { bodypart_str_id::NULL_ID().id() }, caster ) );
+        }
+
+        if( cr && cr->is_npc() ) {
+            const bool spell_deals_damage = sp.damage( caster ) > 0 || sp.damage_dot( caster ) > 0;
+            anger_npc( sp, caster, cr->as_npc(), spell_deals_damage );
         }
     }
 }
@@ -744,8 +774,10 @@ static void magical_polymorph( monster &victim, Creature &caster, const spell &s
         return;
     }
 
-    add_msg_if_player_sees( victim, _( "The %s transforms into a %s." ),
-                            victim.type->nname(), new_id->nname() );
+    if( !sp.message().empty() ) {
+        add_msg_if_player_sees( victim, sp.message(),
+                                victim.type->nname(), new_id->nname() );
+    }
     victim.poly( new_id );
 
     if( sp.has_flag( spell_flag::FRIENDLY_POLY ) ) {
@@ -917,6 +949,9 @@ static void spell_move( const spell &sp, const Creature &caster,
             }
             if( valid ) {
                 victim->knock_back_to( to );
+                if( victim->is_npc() ) {
+                    anger_npc( sp, caster, victim->as_npc(), true );
+                }
             }
         }
     }
@@ -1181,6 +1216,7 @@ void spell_effect::directed_push( const spell &sp, Creature &caster, const tripo
                     mon->setpos( here, push_dest );
                 } else if( guy ) {
                     character_push_effects( &caster, *guy, push_dest, push_distance, push_vec );
+                    anger_npc( sp, caster, guy, true );
                 }
             }
         }
@@ -1378,8 +1414,6 @@ void spell_effect::spawn_summoned_monster( const spell &sp, Creature &caster,
         if( add_summoned_mon( *iter, summon_time, sp, caster ) ) {
             num_mons--;
             sp.make_sound( *iter, caster );
-        } else {
-            debugmsg( "failed to place monster" );
         }
         // whether or not we succeed in spawning a monster, we don't want to try this tripoint again
         area.erase( iter );
@@ -1395,7 +1429,7 @@ void spell_effect::spawn_summoned_vehicle( const spell &sp, Creature &caster,
         return;
     }
     if( vehicle *veh = here.add_vehicle( sp.summon_vehicle_id(), target, -90_degrees,
-                                         100, 2, false, true ) ) {
+                                         100, veh_spawn_status::PRISTINE, false, true ) ) {
         veh->unlock();
         veh->magic = true;
         if( !sp.has_flag( spell_flag::PERMANENT ) ) {
@@ -1421,6 +1455,53 @@ void spell_effect::recharge_vehicle( const spell &sp, Creature &caster,
         veh.charge_battery( here, sp.damage( caster ), false );
     } else {
         veh.discharge_battery( here, -sp.damage( caster ), false );
+    }
+}
+
+void spell_effect::fertilize_plant( const spell &sp, Creature &caster,
+                                    const tripoint_bub_ms &target )
+{
+
+    std::set<tripoint_bub_ms> area = spell_effect_area( sp, target, caster );
+    ::map &here = get_map();
+    for( const tripoint_bub_ms &tile : area ) {
+
+        if( !here.has_flag_furn( ter_furn_flag::TFLAG_PLANT, tile ) ) {
+            continue;
+        }
+        // Can't use item_stack::only_item() since there might be fertilizer
+        map_stack items = here.i_at( tile );
+        map_stack::iterator fertilizer = std::find_if( items.begin(), items.end(), []( const item & it ) {
+            return it.has_flag( json_flag_FERTILIZER );
+        }
+                                                     );
+        if( fertilizer != items.end() ) {
+            continue;
+        }
+        // Reduce the amount of time it takes until the next stage of the plant by
+        // the spell's damage (1% per damage point) relative to season length
+        const time_duration fertilizerEpoch = calendar::season_length() * ( static_cast<float>( sp.damage(
+                caster ) ) / 100.0f );
+
+        const map_stack::iterator seed = std::find_if( items.begin(), items.end(), []( const item & it ) {
+            return it.is_seed();
+        } );
+
+        if( seed == items.end() ) {
+            debugmsg( "Missing seed for plant at %s", target.to_string() );
+            here.i_clear( target );
+            here.furn_set( target, furn_str_id::NULL_ID() );
+            return;
+        }
+
+        seed->set_birthday( seed->birthday() - fertilizerEpoch );
+        // The plant furniture has the NOITEM token which prevents adding items on that square,
+        // spawned items are moved to an adjacent field instead, but the fertilizer token
+        // must be on the square of the plant, therefore this hack:
+        const furn_id &old_furn = here.furn( tile );
+        here.furn_set( tile, furn_str_id::NULL_ID() );
+        here.spawn_item( tile, itype_fertilizer, 1, 1, calendar::turn );
+        here.furn_set( tile, old_furn );
     }
 }
 
@@ -1469,6 +1550,10 @@ void spell_effect::vomit( const spell &sp, Creature &caster, const tripoint_bub_
         }
         sp.make_sound( target, caster );
         ch->vomit();
+
+        if( ch->is_npc() ) {
+            anger_npc( sp, caster, ch->as_npc(), true );
+        }
     }
 }
 
@@ -1558,6 +1643,7 @@ void spell_effect::charm_monster( const spell &sp, Creature &caster, const tripo
             continue;
         }
         sp.make_sound( potential_target, caster );
+        bool success = false;
         if( ( mon->friendly == 0 || ( mon->friendly != 0 && sp.has_flag( spell_flag::RECHARM ) ) ) &&
             mon->get_hp() <= sp.damage( caster ) ) {
             mon->unset_dest();
@@ -1566,6 +1652,13 @@ void spell_effect::charm_monster( const spell &sp, Creature &caster, const tripo
                 mon->friendly = -1;
                 mon->add_effect( effect_pet, 1_turns, true );
             }
+            success = true;
+        }
+        if( success ) {
+            add_msg_if_player_sees( potential_target, m_good, _( "You charm the %s!" ), mon->name() );
+        } else {
+            add_msg_if_player_sees( potential_target, m_bad, _( "The %s resists your charm attempt." ),
+                                    mon->name() );
         }
     }
 }
@@ -1651,7 +1744,7 @@ void spell_effect::guilt( const spell &sp, Creature &caster, const tripoint_bub_
         }
         // there used to be a MAX_GUILT_DISTANCE here, but the spell's range will do this instead.
         monster &z = *caster.as_monster();
-        const int kill_count = g->get_kill_tracker().guilt_kill_count( z.type->id );
+        const int kill_count = g->get_kill_tracker().guilt_kill_count();
         // this is when the player stops caring altogether.
         const int max_kills = sp.damage( caster );
         // this determines how strong the morale penalty will be
@@ -1667,22 +1760,14 @@ void spell_effect::guilt( const spell &sp, Creature &caster, const tripoint_bub_
         guilt_thresholds[max_kills] = _( "You feel uneasy about killing %s." );
 
         Character &guy = *guilt_target;
-        if( guy.has_trait( trait_NUMB ) || guy.has_trait( trait_PSYCHOPATH ) ||
+        if( guy.has_flag( json_flag_NUMB ) || guy.has_flag( json_flag_PSYCHOPATH ) ||
             guy.has_flag( json_flag_PRED3 ) || guy.has_flag( json_flag_PRED4 ) ) {
             // specially immune.
-            return;
+            continue;
         }
 
-        if( kill_count >= max_kills ) {
-            // player no longer cares
-            if( kill_count == max_kills ) {
-                //~ Message after killing a lot of monsters which would normally affect the morale negatively. %s is the monster name, it most likely will be pluralized.
-                guy.add_msg_if_player( m_good, _( "After killing so many bloody %s you no longer care "
-                                                  "about their deaths anymore." ), z.name( max_kills ) );
-            }
-            return;
-        } else if( guy.has_flag( json_flag_PRED1 ) ||
-                   guy.has_flag( json_flag_PRED2 ) ) {
+        if( guy.has_flag( json_flag_PRED1 ) ||
+            guy.has_flag( json_flag_PRED2 ) ) {
             msg = _( "Culling the weak is distasteful, but necessary." );
             msgtype = m_neutral;
         } else {
@@ -1696,11 +1781,11 @@ void spell_effect::guilt( const spell &sp, Creature &caster, const tripoint_bub_
 
         guy.add_msg_if_player( msgtype, msg, z.name() );
 
-        float killRatio = static_cast<float>( kill_count ) / max_kills;
-        int moraleMalus = -5 * guilt_mult * ( 1.0 - killRatio );
-        const int maxMalus = -250 * ( 1.0 - killRatio );
-        const time_duration duration = sp.duration_turns( caster ) * ( 1.0 - killRatio );
-        const time_duration decayDelay = 3_minutes * ( 1.0 - killRatio );
+        // No direct modifier for guilt based on existing kills, ALL morale is already modified.
+        int moraleMalus = -5 * guilt_mult;
+        const int maxMalus = std::numeric_limits<int>::max();
+        const time_duration duration = sp.duration_turns( caster );
+        const time_duration decayDelay = duration / 2;
 
         bool shared_species = false;
         if( caster.is_dead_state() && caster.get_killer() != nullptr ) {
@@ -1728,6 +1813,8 @@ void spell_effect::guilt( const spell &sp, Creature &caster, const tripoint_bub_
             moraleMalus /= 5;
         }
         guy.add_morale( morale_killed_monster, moraleMalus, maxMalus, duration, decayDelay );
+        // Guilt kills incur an extra point of "temporary" trauma that can be reduced over time, in addition to their point of "permanent" deadening.
+        guy.mod_trauma( 1 );
     }
 }
 
@@ -1980,6 +2067,10 @@ void spell_effect::effect_on_condition( const spell &sp, Creature &caster,
         d.amend_callstack( string_format( "Spell: %s Caster: %s", sp.id().c_str(), caster.disp_name() ) );
         effect_on_condition_id eoc = effect_on_condition_id( sp.effect_data() );
         eoc->activate_activation_only( d, "a spell", "spell being cast", "spell" );
+
+        if( victim && victim->is_npc() ) {
+            anger_npc( sp, caster, victim->as_npc() );
+        }
     }
 }
 

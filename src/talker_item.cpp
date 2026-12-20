@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "bodypart.h"
+#include "calendar.h"
 #include "cata_utility.h"
 #include "character.h"
 #include "coordinates.h"
@@ -174,18 +175,33 @@ void talker_item::set_degradation( int set )
     me_it->get_item()->set_degradation( set );
 }
 
+void talker_item::set_rot( time_duration time )
+{
+    me_it->get_item()->set_rot( time );
+}
+
 void talker_item::die( map * )
 {
     me_it->remove_item();
 }
 
-void talker_item::set_fault( const fault_id &fault_id, bool force, bool message )
+void talker_item::set_fault( const fault_id &fault_id, bool force, const Character *holder )
 {
-    me_it->get_item()->set_fault( fault_id, force, message );
+    me_it->get_item()->set_fault( fault_id, force, holder );
 }
 
 void talker_item::set_random_fault_of_type( const std::string &fault_type, bool force,
-        const bool message )
+        const Character *holder )
 {
-    me_it->get_item()->set_random_fault_of_type( fault_type, force, message );
+    me_it->get_item()->set_random_fault_of_type( fault_type, force, holder );
+}
+
+int talker_item_const::get_price() const
+{
+    return me_it_const->get_item()->price( false );
+}
+
+int talker_item_const::get_price_postapoc() const
+{
+    return me_it_const->get_item()->price( true );
 }

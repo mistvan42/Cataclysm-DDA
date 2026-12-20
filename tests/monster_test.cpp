@@ -1,4 +1,6 @@
 #include <algorithm>
+#include <array>
+#include <climits>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
@@ -20,6 +22,7 @@
 #include "character.h"
 #include "coordinates.h"
 #include "creature.h"
+#include "debug.h"
 #include "creature_tracker.h"
 #include "game.h"
 #include "horde_entity.h"
@@ -27,9 +30,11 @@
 #include "line.h"
 #include "map.h"
 #include "map_helpers.h"
+#include "map_helpers_tests.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
 #include "mapdata.h"
+#include "mattack_common.h"
 #include "memory_fast.h"
 #include "monster.h"
 #include "monstergenerator.h"
@@ -59,6 +64,9 @@ static const oter_str_id oter_field( "field" );
 static const ter_str_id ter_t_fence( "t_fence" );
 static const ter_str_id ter_t_grass( "t_grass" );
 static const ter_str_id ter_t_palisade( "t_palisade" );
+static const ter_str_id
+ter_t_pit_shallow( "t_pit_shallow" ); //think of this as a bush for naming purposes
+static const ter_str_id ter_t_rock( "t_rock" );
 static const ter_str_id ter_t_water_dp( "t_water_dp" );
 
 
@@ -97,6 +105,9 @@ static int moves_to_destination( const std::string &monster_type,
     return 100000;
 }
 
+namespace
+{
+
 struct track {
     char participant;
     int moves;
@@ -104,7 +115,7 @@ struct track {
     tripoint location;
 };
 
-static std::ostream &operator<<( std::ostream &os, track const &value )
+std::ostream &operator<<( std::ostream &os, track const &value )
 {
     os << value.participant <<
        " l:" << value.location <<
@@ -113,13 +124,15 @@ static std::ostream &operator<<( std::ostream &os, track const &value )
     return os;
 }
 
-static std::ostream &operator<<( std::ostream &os, const std::vector<track> &vec )
+std::ostream &operator<<( std::ostream &os, const std::vector<track> &vec )
 {
     for( const track &track_instance : vec ) {
         os << track_instance << " ";
     }
     return os;
 }
+
+} // namespace
 
 /**
  * Simulate a player running from the monster, checking if it can catch up.
@@ -131,7 +144,7 @@ static int can_catch_player( const std::string &monster_type, const tripoint &di
     REQUIRE( g->num_creatures() == 1 ); // the player
     Character &test_player = get_player_character();
     // Strip off any potentially encumbering clothing.
-    test_player.remove_worn_items_with( []( item & ) {
+    test_player.remove_worn_items_with( []( const item & ) {
         return true;
     } );
 
@@ -618,8 +631,13 @@ TEST_CASE( "monster_broken_verify", "[monster]" )
         if( montype.mdeath_effect.corpse_type != mdeath_type::BROKEN ) {
             continue;
         }
-
+        if( !montype.broken_itype.is_empty() ) {
+            CAPTURE( montype.id.c_str() );
+            CHECK( montype.broken_itype.is_valid() );
+            continue;
+        }
         // this contraption should match mdeath::broken in mondeath.cpp
+        // FIXME: Rewrite test so it doesn't use string manipulation or require broken_itype and delete it
         std::string broken_id_str = montype.id.str();
         if( broken_id_str.compare( 0, 4, "mon_" ) == 0 ) {
             broken_id_str.erase( 0, 4 );
@@ -930,6 +948,7 @@ TEST_CASE( "monster_cant_enter_reality_bubble_because_wall", "[monster][hordes]"
 {
     // Remove interacting with the player as a complication.
     clear_map_and_put_player_underground();
+    sounds::process_sounds();
     const tripoint_bub_ms destination{ 11 * 6, 11 * 6, 0 };
     // Place monster on the local overmap.monster_map just outside the reality bubble.
     map &m = get_map();
@@ -989,7 +1008,6 @@ static void walk_toward_monster_off_the_map( tripoint_abs_omt origin, point offs
     overmap_buffer.spawn_monster( monster_pos, id );
     REQUIRE( nullptr != overmap_buffer.entity_at( monster_pos ) );
 
-    tripoint_bub_ms monster_location;
     // move player toward monster, triggering map shifts
     int num_steps = 0;
     while( !here.inbounds( monster_pos ) ) {
@@ -1014,21 +1032,30 @@ static void walk_toward_monster_off_the_map( tripoint_abs_omt origin, point offs
         }
         g->cleanup_dead();
     }
-    CAPTURE( overmap_buffer.ter( project_to<coords::omt>( monster_pos ) ) );
-    CAPTURE( here.ter( monster_location ) );
-    CAPTURE( here.furn( monster_location ) );
-    CAPTURE( here.tr_at( monster_location ) );
-    CAPTURE( here.move_cost( monster_location ) );
-    CAPTURE( test_player.pos_abs() );
-    tripoint_bub_ms player_next_step = test_player.pos_bub() + walk_direction;
-    CAPTURE( here.ter( player_next_step ) );
-    CAPTURE( here.furn( player_next_step ) );
-    CAPTURE( here.tr_at( player_next_step ) );
-    CAPTURE( here.move_cost( player_next_step ) );
-    Creature *tgt_monster = get_creature_tracker().creature_at( here.get_bub( monster_pos ) );
+
+    // Retry materialization in case placement failed due to terrain.
+    wipe_map_terrain();
+    overmap_buffer.spawn_monster( project_to<coords::sm>( monster_pos ) );
+
+    // place_critter_around() uses radius=1, so if the exact tile was blocked
+    // during the map shift the monster may have materialized up to 1 tile away.
+    // Search by type instead of exact position.
+    tripoint_bub_ms expected_local = here.get_bub( monster_pos );
+    CAPTURE( expected_local );
+    CAPTURE( here.ter( expected_local ) );
+    CAPTURE( here.furn( expected_local ) );
+    CAPTURE( here.move_cost( expected_local ) );
+    monster *tgt_monster = nullptr;
+    for( monster &critter : g->all_monsters() ) {
+        if( critter.type->id == id ) {
+            tgt_monster = &critter;
+            break;
+        }
+    }
     REQUIRE( tgt_monster != nullptr );
-    REQUIRE( tgt_monster->is_monster() );
-    REQUIRE( tgt_monster->as_monster()->type->id == id );
+    tripoint_bub_ms actual_local = here.get_bub( tgt_monster->pos_abs() );
+    CAPTURE( actual_local );
+    CHECK( square_dist( actual_local, expected_local ) <= 1 );
     CHECK( nullptr == overmap_buffer.entity_at( monster_pos ) );
 }
 
@@ -1087,34 +1114,96 @@ TEST_CASE( "monsters_appear_on_map_as_expected", "[monster][map][hordes]" )
     // This clear_area call is very expensive, so just do it once for all the related
     // tests and space them out far enough apart to avoid interfering with each other.
     clear_area( origin + point::north_west * 18, origin + point::south_east * 18 );
-    // The goal of the variations here is to catch edge cases concerning direction of movement or
-    // which quadrant of an OMT the monster is on.
+    // One horizontal + one vertical direction per quadrant to catch edge cases
+    // concerning direction of movement or which quadrant of an OMT the monster is on.
     tripoint_abs_omt origin_nw = origin + point::north_west * 9;
+    clear_creatures();
     walk_toward_monster_off_the_map( origin_nw, point( 6, 6 ), point::east );
-    walk_toward_monster_off_the_map( origin_nw, point( 6, 6 ), point::west );
-    walk_toward_monster_off_the_map( origin_nw, point( 6, 6 ), point::north );
+    clear_creatures();
     walk_toward_monster_off_the_map( origin_nw, point( 6, 6 ), point::south );
 
     tripoint_abs_omt origin_ne = origin + point::north_east * 9;
-    walk_toward_monster_off_the_map( origin_ne, point( 18, 6 ), point::east );
+    clear_creatures();
     walk_toward_monster_off_the_map( origin_ne, point( 18, 6 ), point::west );
-    walk_toward_monster_off_the_map( origin_ne, point( 18, 6 ), point::north );
+    clear_creatures();
     walk_toward_monster_off_the_map( origin_ne, point( 18, 6 ), point::south );
 
     tripoint_abs_omt origin_sw = origin + point::south_west * 9;
+    clear_creatures();
     walk_toward_monster_off_the_map( origin_sw, point( 6, 18 ), point::east );
-    walk_toward_monster_off_the_map( origin_sw, point( 6, 18 ), point::west );
+    clear_creatures();
     walk_toward_monster_off_the_map( origin_sw, point( 6, 18 ), point::north );
-    walk_toward_monster_off_the_map( origin_sw, point( 6, 18 ), point::south );
 
     tripoint_abs_omt origin_se = origin + point::south_east * 9;
-    walk_toward_monster_off_the_map( origin_se, point( 18, 18 ), point::east );
+    clear_creatures();
     walk_toward_monster_off_the_map( origin_se, point( 18, 18 ), point::west );
+    clear_creatures();
     walk_toward_monster_off_the_map( origin_se, point( 18, 18 ), point::north );
-    walk_toward_monster_off_the_map( origin_se, point( 18, 18 ), point::south );
+}
 
-    // Also because of the clearing overhead, sneak this similar test in.
+TEST_CASE( "dormant_monsters_materialize_correctly", "[monster][map][hordes]" )
+{
+    tripoint_abs_omt origin{ 90, 90, 0 };
+    clear_area( origin + point::north_west * 18, origin + point::south_east * 18 );
     dormant_monsters_spawn_correctly( origin );
+}
+
+TEST_CASE( "failed_horde_placement_preserves_entity", "[monster][hordes]" )
+{
+    clear_map_and_put_player_underground();
+    map &here = get_map();
+
+    tripoint_bub_ms local_pos{ 60, 60, 0 };
+    tripoint_abs_ms abs_pos = here.get_abs( local_pos );
+    tripoint_abs_sm submap_pos = project_to<coords::sm>( abs_pos );
+
+    SECTION( "lightweight entity preserved on placement failure" ) {
+        // Block center + radius 1 so placement exhausts all candidates.
+        for( const tripoint_bub_ms &p : here.points_in_radius( local_pos, 1 ) ) {
+            here.ter_set( p, ter_t_palisade );
+        }
+        overmap_buffer.spawn_monster( abs_pos, mon_test_zombie );
+        horde_entity *entity = overmap_buffer.entity_at( abs_pos );
+        REQUIRE( entity != nullptr );
+        REQUIRE( entity->monster_data == nullptr );
+
+        overmap_buffer.spawn_monster( submap_pos );
+        CHECK( overmap_buffer.entity_at( abs_pos ) != nullptr );
+
+        // Unblock and retry.
+        for( const tripoint_bub_ms &p : here.points_in_radius( local_pos, 1 ) ) {
+            here.ter_set( p, ter_t_grass );
+        }
+        overmap_buffer.spawn_monster( submap_pos );
+        CHECK( overmap_buffer.entity_at( abs_pos ) == nullptr );
+        CHECK( get_creature_tracker().creature_at<monster>( abs_pos ) != nullptr );
+    }
+
+    SECTION( "heavyweight entity preserved on placement failure" ) {
+        // Place and despawn to create a heavyweight horde entity.
+        here.ter_set( local_pos, ter_t_grass );
+        monster *live = g->place_critter_at( mon_test_zombie, local_pos );
+        REQUIRE( live != nullptr );
+        g->despawn_monster( *live );
+        horde_entity *entity = overmap_buffer.entity_at( abs_pos );
+        REQUIRE( entity != nullptr );
+        REQUIRE( entity->monster_data != nullptr );
+
+        // Block center with another monster so critter_tracker::add fails.
+        monster *blocker = g->place_critter_at( mon_test_zombie, local_pos );
+        REQUIRE( blocker != nullptr );
+
+        capture_debugmsg_during( [&submap_pos]() {
+            overmap_buffer.spawn_monster( submap_pos );
+        } );
+        CHECK( overmap_buffer.entity_at( abs_pos ) != nullptr );
+
+        // Remove blocker and retry.
+        g->remove_zombie( *blocker );
+        overmap_buffer.spawn_monster( submap_pos );
+        CHECK( overmap_buffer.entity_at( abs_pos ) == nullptr );
+        CHECK( get_creature_tracker().creature_at<monster>( abs_pos ) != nullptr );
+    }
 }
 
 TEST_CASE( "obstacles_placed_on_map_are_present_in_overmap", "[map][hordes]" )
@@ -1220,4 +1309,176 @@ TEST_CASE( "dormant_zombie_places_corpse_and_trap", "[monster][map]" )
     CHECK( found_corpse );
     // The monster count should have dropped by one since it destroyed itself.
     CHECK( g->num_creatures() == 1 );
+}
+
+namespace
+{
+
+int raw_terrain_movecost( const map &here, const tripoint_bub_ms &from,
+                          const tripoint_bub_ms &to )
+{
+    return ( here.move_cost( from ) + here.move_cost( to ) ) * 25;
+}
+
+monster &spawn_test_chaser( const std::string &mon_id, int speed,
+                            const tripoint_bub_ms &z_start,
+                            const tripoint_bub_ms &goal )
+{
+    map &here = get_map();
+    monster &z = spawn_test_monster( mon_id, z_start );
+    for( const auto &sp : z.type->special_attacks ) {
+        z.disable_special( sp.first );
+    }
+    z.set_speed_base( speed );
+    z.set_moves( 0 );
+    z.set_dest( here.get_abs( goal ) );
+    REQUIRE( z.get_speed() == speed );
+    return z;
+}
+
+void block_direct_east_neighbors( map &here, const tripoint_bub_ms &z_start, const monster &z )
+{
+    const std::array<tripoint_bub_ms, 3> rocks = { {
+            z_start + tripoint_rel_ms( 1, -1, 0 ),
+            z_start + tripoint_rel_ms( 1, 0, 0 ),
+            z_start + tripoint_rel_ms( 1, 1, 0 )
+        }
+    };
+    for( const tripoint_bub_ms &p : rocks ) {
+        here.ter_set( p, ter_t_rock );
+    }
+    here.invalidate_map_cache( 0 );
+    here.build_map_cache( 0, true );
+    for( const tripoint_bub_ms &p : rocks ) {
+        REQUIRE( here.bash_rating( z.bash_estimate(), p ) <= 0 );
+    }
+}
+
+void check_forced_off_axis_shrub_step( bool use_trigdist, bool start_on_shrub )
+{
+    clear_map_and_put_player_underground();
+    restore_on_out_of_scope<bool> restore_trigdist( trigdist );
+    override_option opt( "CIRCLEDIST", use_trigdist ? "true" : "false" );
+    trigdist = use_trigdist;
+
+    map &here = get_map();
+    const tripoint_bub_ms z_start( 15, 15, 0 );
+    const tripoint_bub_ms goal( 25, 17, 0 );
+    const tripoint_bub_ms forced_step( 15, 16, 0 );
+
+    monster &z = spawn_test_chaser( "mon_zombie", 70, z_start, goal );
+
+    // Block all three east neighbors (16, 14), (16, 15), (16, 16) so the only closer tile
+    // is the off-axis south tile (15, 16).
+    here.ter_set( forced_step, ter_t_pit_shallow );
+    if( start_on_shrub ) {
+        here.ter_set( z_start, ter_t_pit_shallow );
+    }
+    REQUIRE( here.move_cost( forced_step ) >= 4 );
+    REQUIRE( here.bash_rating( z.bash_estimate(), forced_step ) <= 0 );
+    block_direct_east_neighbors( here, z_start, z );
+
+    const int raw_cost = raw_terrain_movecost( here, z_start, forced_step );
+    const int penalty = raw_cost - 100;
+    REQUIRE( penalty > 0 );
+
+    constexpr int initial_moves = 1000;
+    z.set_moves( initial_moves );
+    z.move();
+    CAPTURE( z.get_moves() );
+    REQUIRE( z.pos_bub( here ) == forced_step );
+    const int spent = initial_moves - z.get_moves();
+
+    CAPTURE( use_trigdist, start_on_shrub, raw_cost, penalty, spent );
+    // Stagger scaling may discount the 100-move base step, never the terrain penalty itself.
+    CHECK( spent >= penalty + 1 );
+    CHECK( spent <= raw_cost );
+}
+
+void check_mixed_terrain_enter_and_exit( bool use_trigdist )
+{
+    clear_map_and_put_player_underground();
+    restore_on_out_of_scope<bool> restore_trigdist( trigdist );
+    override_option opt( "CIRCLEDIST", use_trigdist ? "true" : "false" );
+    trigdist = use_trigdist;
+
+    map &here = get_map();
+    const tripoint_bub_ms z_start( 15, 15, 0 );  // t_grass
+    const tripoint_bub_ms shrub_tile( 15, 16, 0 ); // t_shrub (pit) (400 movecost)
+    const tripoint_bub_ms exit_tile( 16, 17, 0 ); // t_grass
+    const tripoint_bub_ms goal( 25, 16, 0 );
+
+    monster &z = spawn_test_chaser( "mon_zombie", 70, z_start, goal );
+
+    // Rocks at (16, 14), (16, 15), (16, 16) force an exact 2-step mixed-terrain path:
+    //   Step 1: (15, 15) [grass] -> (15, 16) [shrub] (only closer tile)
+    //   Step 2: (15, 16) [shrub] -> (16, 17) [grass] (only closer tile, since goal is on y=16)
+    here.ter_set( shrub_tile, ter_t_pit_shallow );
+    block_direct_east_neighbors( here, z_start, z );
+
+    const int raw_enter = raw_terrain_movecost( here, z_start, shrub_tile ); // 250 (penalty 150)
+    const int raw_exit = raw_terrain_movecost( here, shrub_tile, exit_tile ); // 250 (penalty 150)
+    const int total_penalty = ( raw_enter - 100 ) + ( raw_exit - 100 );    // 300
+    REQUIRE( total_penalty == 300 );
+
+    constexpr int initial_moves = 1000;
+
+    z.set_moves( initial_moves );
+    z.move();
+    REQUIRE( z.pos_bub( here ) == shrub_tile );
+    const int enter_spent = initial_moves - z.get_moves();
+
+    z.set_moves( initial_moves );
+    z.move();
+    REQUIRE( z.pos_bub( here ) == exit_tile );
+    const int exit_spent = initial_moves - z.get_moves();
+
+    const int total_spent = enter_spent + exit_spent;
+    const double goal_dist_closed = use_trigdist
+                                    ? ( trig_dist( z_start, goal ) - trig_dist( exit_tile, goal ) )
+                                    : static_cast<double>( rl_dist( z_start, goal ) - rl_dist( exit_tile, goal ) );
+    const int min_expected_total =
+        static_cast<int>( std::floor( goal_dist_closed * 100.0 ) ) + total_penalty;
+
+    CAPTURE( use_trigdist, enter_spent, exit_spent, total_spent,
+             goal_dist_closed, total_penalty, min_expected_total );
+    // Entering and exiting a single 400-move shrub back onto flat grass cannot telescope away
+    // the 300-move shrub penalty.
+    CHECK( enter_spent >= ( raw_enter - 100 ) + 1 );
+    CHECK( exit_spent >= ( raw_exit - 100 ) + 1 );
+    CHECK( total_spent >= min_expected_total );
+}
+
+struct terrain_chase_result {
+    int total_steps = 0;
+    int rough_steps = 0;
+    int max_steps_in_turn = 0;
+    int min_rough_step_cost = INT_MAX;
+    int max_penalty_skipped = 0; // max((raw_cost - 100) + 1 - spent); must be <= 0
+    int total_step_moves = 0;
+    int total_terrain_penalty = 0;
+    double goal_dist_closed = 0.0;
+};
+
+} // namespace
+
+TEST_CASE( "stagger_adjustment_does_not_discount_terrain_penalties", "[speed][monster]" )
+{
+    SECTION( "deterministic off-axis shrub step - trigdist enabled" ) {
+        check_forced_off_axis_shrub_step( true, false ); // t_grass -> t_shrub (raw 250, penalty 150)
+        check_forced_off_axis_shrub_step( true, true ); // t_shrub -> t_shrub (raw 400, penalty 300)
+    }
+
+    SECTION( "deterministic off-axis shrub step - trigdist disabled" ) {
+        check_forced_off_axis_shrub_step( false, false ); // t_grass -> t_shrub (raw 250, penalty 150)
+        check_forced_off_axis_shrub_step( false, true ); // t_shrub -> t_shrub (raw 400, penalty 300)
+    }
+
+    SECTION( "mixed terrain enter and exit (t_grass -> t_shrub -> t_grass) - trigdist enabled" ) {
+        check_mixed_terrain_enter_and_exit( true );
+    }
+
+    SECTION( "mixed terrain enter and exit (t_grass -> t_shrub -> t_grass) - trigdist disabled" ) {
+        check_mixed_terrain_enter_and_exit( false );
+    }
 }

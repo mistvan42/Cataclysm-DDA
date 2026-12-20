@@ -123,6 +123,7 @@ static const efftype_id effect_grabbed( "grabbed" );
 static const efftype_id effect_grabbing( "grabbing" );
 static const efftype_id effect_grown_of_fuse( "grown_of_fuse" );
 static const efftype_id effect_has_bag( "has_bag" );
+static const efftype_id effect_monster_locked_on( "monster_locked_on" );
 static const efftype_id effect_operating( "operating" );
 static const efftype_id effect_paid( "paid" );
 static const efftype_id effect_paralyzepoison( "paralyzepoison" );
@@ -173,6 +174,10 @@ static const material_id material_water( "water" );
 
 static const morale_type morale_support( "morale_support" );
 
+static const mtype_id mon_LS_fixbot( "mon_LS_fixbot" );
+static const mtype_id mon_LS_fixbot_haywire( "mon_LS_fixbot_haywire" );
+static const mtype_id mon_LS_medbot( "mon_LS_medbot" );
+static const mtype_id mon_LS_spotbot( "mon_LS_spotbot" );
 static const mtype_id mon_amalgamation_breather( "mon_amalgamation_breather" );
 static const mtype_id mon_amalgamation_breather_hub( "mon_amalgamation_breather_hub" );
 static const mtype_id mon_biollante( "mon_biollante" );
@@ -938,9 +943,9 @@ bool mattack::pull_metal_weapon( monster *z )
                 z->mod_moves( -att_cost_pull );
                 int success = 100;
                 ///\Grip strength increases resistance to pull_metal_weapon special attack
-                if( foe->str_cur > min_str ) {
+                if( foe->get_str() > min_str ) {
                     ///\EFFECT_MELEE increases resistance to pull_metal_weapon special attack
-                    success = std::max( ( 100 * metal_fraction ) - ( 6 * ( foe->str_cur - 6 ) * foe->get_limb_score(
+                    success = std::max( ( 100 * metal_fraction ) - ( 6 * ( foe->get_str() - 6 ) * foe->get_limb_score(
                                             limb_score_grip ) ) - ( 6 * wp_skill ),
                                         0.0f );
                 }
@@ -1197,7 +1202,7 @@ bool mattack::smash( monster *z )
  */
 template <size_t N = 1>
 std::pair < std::array < tripoint_bub_ms, ( 2 * N + 1 ) * ( 2 * N + 1 ) >, size_t >
-find_empty_neighbors( const tripoint_bub_ms &origin )
+static find_empty_neighbors( const tripoint_bub_ms &origin )
 {
     constexpr int r = static_cast<int>( N );
 
@@ -1220,7 +1225,7 @@ find_empty_neighbors( const tripoint_bub_ms &origin )
  */
 template <size_t N = 1>
 std::pair < std::array < tripoint_bub_ms, ( 2 * N + 1 ) * ( 2 * N + 1 ) >, size_t >
-find_empty_neighbors( const Creature &c )
+static find_empty_neighbors( const Creature &c )
 {
     return find_empty_neighbors<N>( c.pos_bub() );
 }
@@ -1239,7 +1244,7 @@ static size_t get_random_index( const size_t size )
  * Get a size_t value in the closed interval [0, c.size() - 1]; a convenience to avoid messy casting.
  */
 template <typename Container>
-size_t get_random_index( const Container &c )
+static size_t get_random_index( const Container &c )
 {
     return get_random_index( c.size() );
 }
@@ -1757,8 +1762,8 @@ bool mattack::fungus_bristle( monster *z )
 
     game_message_type msg_type = target->is_avatar() ? m_warning : m_neutral;
 
-    add_msg( msg_type, _( "The %1$s swipes at %2$s with a barbed tendril!" ), z->name(),
-             target->disp_name() );
+    add_msg_if_player_sees( *z, msg_type, _( "The %1$s swipes at %2$s with a barbed tendril!" ),
+                            z->name(), target->disp_name() );
     z->mod_moves( -to_moves<int>( 1_seconds ) * 1.5 );
 
     bodypart_id hit = target->get_random_body_part();
@@ -3574,7 +3579,7 @@ bool mattack::riotbot( monster *z )
         amenu.addentry( ur_arrest, true, 'a', _( "Allow yourself to be arrested." ) );
         amenu.addentry( ur_resist, true, 'r', _( "Resist arrest!" ) );
         ///\EFFECT_INT >10 allows and increases chance whether you can feign death to avoid riot bot arrest
-        if( foe->int_cur > 12 || ( foe->int_cur > 10 && !one_in( foe->int_cur - 8 ) ) ) {
+        if( foe->get_int() > 12 || ( foe->get_int() > 10 && !one_in( foe->get_int() - 8 ) ) ) {
             amenu.addentry( ur_trick, true, 't', _( "Feign death." ) );
         }
 
@@ -3596,7 +3601,7 @@ bool mattack::riotbot( monster *z )
                                     foe->get_power_level() > bio_uncanny_dodge.obj().power_trigger &&
                                     !one_in( 3 );
             ///\EFFECT_DEX >13 allows and increases chance to slip out of handcuffs
-            const bool is_dex = foe->dex_cur > 13 && !one_in( foe->dex_cur - 11 );
+            const bool is_dex = foe->get_dex() > 13 && !one_in( foe->get_dex() - 11 );
 
             if( is_uncanny || is_dex ) {
 
@@ -3637,7 +3642,7 @@ bool mattack::riotbot( monster *z )
         if( choice == ur_trick ) {
 
             ///\EFFECT_INT >10 allows and increases chance of successful feign death
-            if( !one_in( foe->int_cur - 10 ) ) {
+            if( !one_in( foe->get_int() - 10 ) ) {
 
                 add_msg( m_good,
                          _( "You fall to the ground and feign a sudden convulsive attack.  Though you're obviously still alive, the robot cannot tell the difference between your 'attack' and a potentially fatal medical condition.  It backs off, signaling for medical help." ) );
@@ -3835,6 +3840,73 @@ bool mattack::mon_leech_evolution( monster *z )
     return true;
 }
 
+bool mattack::fixbot_spawner( monster *z )
+{
+    const map &here = get_map();
+
+    // count allies
+    const bool u_see = get_player_view().sees( here, *z );
+    int ally_count = 0;
+    for( monster &candidate : g->all_monsters() ) {
+        if( candidate.type->id == mon_LS_fixbot || candidate.type->id == mon_LS_spotbot ||
+            candidate.type->id == mon_LS_medbot ) {
+            ally_count++;
+        }
+    }
+
+    // 10 max allies
+    constexpr int max_allies = 20;
+    if( ally_count >= max_allies ) {
+        return true;
+    }
+
+    // pick the ally
+    static const std::array<mtype_id, 3> robot_types = { mon_LS_fixbot, mon_LS_medbot, mon_LS_spotbot };
+    const mtype_id &monster_type = random_entry( robot_types );
+
+    // spawn one
+    if( monster *const new_mon = g->place_critter_around( monster_type, z->pos_bub( here ), 1 ) ) {
+        // message if you see
+        if( u_see ) {
+            add_msg( m_warning,
+                     _( "A %s crawls out of the printer!" ), new_mon->name() );
+        }
+    }
+    return true;
+}
+
+bool mattack::fixbot_spawner_haywire( monster *z )
+{
+    const map &here = get_map();
+
+    // count allies
+    const bool u_see = get_player_view().sees( here, *z );
+    int ally_count = 0;
+    for( monster &candidate : g->all_monsters() ) {
+        if( candidate.type->id == mon_LS_fixbot || candidate.type->id == mon_LS_spotbot ||
+            candidate.type->id == mon_LS_medbot ) {
+            ally_count++;
+        }
+    }
+
+    // 50 max allies
+    constexpr int max_allies = 50;
+    if( ally_count >= max_allies ) {
+        return true;
+    }
+
+    // spawn one
+    const mtype_id &monster_type = mon_LS_fixbot_haywire;
+    if( monster *const new_mon = g->place_critter_around( monster_type, z->pos_bub( here ), 1 ) ) {
+        // message if you see
+        if( u_see ) {
+            add_msg( m_warning,
+                     _( "A %s is thrown out of the printer!" ), new_mon->name() );
+        }
+    }
+    return true;
+}
+
 bool mattack::tindalos_teleport( monster *z )
 {
     map &here = get_map();
@@ -3857,7 +3929,12 @@ bool mattack::tindalos_teleport( monster *z )
     const int distance_to_target = rl_dist( z->pos_abs(), target->pos_abs() );
     if( distance_to_target > 5 ) {
         const tripoint_bub_ms oldpos = z->pos_bub( here );
+        const bool locked_on = z->has_effect( effect_monster_locked_on );
         for( const tripoint_bub_ms &dest : here.points_in_radius( target->pos_bub( here ), 4 ) ) {
+            // Only teleports if player has been seen and locked on
+            if( !locked_on ) {
+                continue;
+            }
             if( here.is_cornerfloor( dest ) ) {
                 if( g->is_empty( dest ) ) {
                     z->setpos( here, dest );
@@ -4301,10 +4378,13 @@ bool mattack::kamikaze( monster *z )
         if( z->get_effect( effect_countdown ).get_duration() == 1_turns ) {
             z->die( &here, nullptr );
             // Timer is out, detonate
-            item i_explodes( act_bomb_type, calendar::turn );
-            i_explodes.active = true;
-            i_explodes.countdown_point = calendar::turn_zero;
-            i_explodes.process( here, nullptr, z->pos_bub() );
+            // TODO: remove if/when process will be more item_location aware
+            item_location i_explodes = here.add_item_or_charges_ret_loc( z->pos_bub(), item( act_bomb_type,
+                                       calendar::turn ) );
+            i_explodes->active = true;
+            i_explodes->countdown_point = calendar::turn_zero;
+            i_explodes->process( here, nullptr, z->pos_bub() );
+            i_explodes.remove_item();
             return false;
         }
         return false;
@@ -4396,10 +4476,13 @@ bool mattack::kamikaze( monster *z )
     return true;
 }
 
+namespace
+{
 struct grenade_helper_struct {
     std::string message;
     int chance = 1;
 };
+} // namespace
 
 // Returns 0 if this should be retired, 1 if it was successful, and -1 if something went horribly wrong
 static int grenade_helper( monster *const z, Creature *const target, const int dist,

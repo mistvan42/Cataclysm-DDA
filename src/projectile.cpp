@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "ammo_effect.h"
+#include "bodypart.h"
 #include "calendar.h"
 #include "character.h"
 #include "condition.h"
@@ -55,6 +56,9 @@ projectile::projectile( const projectile &other )
 
 projectile &projectile::operator=( const projectile &other )
 {
+    if( this == &other ) {
+        return *this;
+    }
     impact = other.impact;
     speed = other.speed;
     range = other.range;
@@ -187,8 +191,18 @@ void apply_ammo_effects( Creature *source, const tripoint_bub_ms &p,
             // apply aoe_effects (but not on_hit_effects, this one is in apply_effects_nodamage())
             for( const aoe_effect &eff : ae.aoe_effects ) {
                 for( Creature *cr : here.get_creatures_in_radius_circ( p, eff.radius ) ) {
-                    cr->add_effect( effect_source( source ), eff.effect, eff.duration, false, rng( eff.intensity_min,
-                                    eff.intensity_max ) );
+                    if( eff.all_bp ) {
+                        for( const bodypart_id &bp : cr->get_all_body_parts() ) {
+                            cr->add_effect( effect_source( source ), eff.effect, eff.duration, bp,
+                                            false, rng( eff.intensity_min, eff.intensity_max ) );
+                        }
+                    } else {
+                        const int hits = rng( eff.hits_amount.first, eff.hits_amount.second );
+                        for( int i = 0; i < hits; ++i ) {
+                            cr->add_effect( effect_source( source ), eff.effect, eff.duration, cr->random_body_part( true ),
+                                            false, rng( eff.intensity_min, eff.intensity_max ) );
+                        }
+                    }
                 }
             }
 
@@ -210,6 +224,8 @@ void apply_ammo_effects( Creature *source, const tripoint_bub_ms &p,
                 Creature *critter = get_creature_tracker().creature_at( p );
                 dialogue d( get_talker_for( *source ), critter == nullptr ? nullptr : get_talker_for( critter ) );
                 write_var_value( var_type::context, "proj_damage", &d, dealt_damage );
+                const tripoint_abs_ms target_location = here.get_abs( p );
+                write_var_value( var_type::context, "targeted_location", &d, target_location );
                 eoc->activate( d );
             }
 
@@ -268,7 +284,7 @@ void multi_projectile_hit_message( Creature *critter, int hit_count, int damage_
                                      damage_description );
         } else {
             //~ Phrase describing getting hit by multiple projectiles, i.e. "The zombie is hit by many bomb fragments, dealing 50 damage."
-            add_msg( _( "%s is hit by %s %s, %s." ), critter->disp_name( false, true ), impact_count,
+            add_msg( _( "%s is hit by %s %s, %s." ), critter->disp_name( true ), impact_count,
                      projectile_name, damage_description );
         }
     }

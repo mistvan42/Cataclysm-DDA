@@ -387,47 +387,6 @@
     ]
   },
   {
-    "id": "tac_fullhelmet",
-    "type": "ITEM",
-    "subtypes": [ "ARMOR" ],
-    "category": "armor",
-    "name": { "str": "tactical full helmet" },
-    "description": "An all-encompassing black helmet that covers your entire face and neck, providing excellent protection from all sorts of damage.",
-    "weight": "1594 g",
-    "volume": "2250 ml",
-    "price": "250 USD",
-    "price_postapoc": "25 USD",
-    "to_hit": { "grip": "none", "length": "hand", "surface": "any", "balance": "clumsy" },
-    "material": [ "kevlar_rigid", "plastic" ],
-    "symbol": "[",
-    "looks_like": "helmet_motor",
-    "color": "dark_gray",
-    "armor": [
-      { "covers": [ "head" ], "coverage": 100, "encumbrance_modifiers": [ "RESTRICTS_NECK", "WELL_SUPPORTED" ] },
-      { "covers": [ "eyes" ], "rigid_layer_only": true, "coverage": 100, "encumbrance": 20 },
-      { "covers": [ "mouth" ], "rigid_layer_only": true, "coverage": 100, "encumbrance": 15 }
-    ],
-    "warmth": 25,
-    "material_thickness": 8,
-    "environmental_protection": 2,
-    "techniques": [ "WBLOCK_1" ],
-    "flags": [ "VARSIZE", "WATERPROOF", "STURDY", "SUN_GLASSES", "PADDED", "MODULE_HOLDER" ],
-    "pocket_data": [
-      {
-        "pocket_type": "CONTAINER",
-        "ablative": true,
-        "volume_encumber_modifier": 0,
-        "max_contains_volume": "2 L",
-        "max_contains_weight": "2 kg",
-        "moves": 250,
-        "description": "Pocket for a front night vision attachment.",
-        "flag_restriction": [ "HELMET_FRONT_ATTACHMENT" ],
-        "inherits_flags": false
-      }
-    ],
-    "melee_damage": { "bash": 1 }
-  },
-  {
     "id": "tac_helmet",
     "type": "ITEM",
     "subtypes": [ "ARMOR" ],
@@ -441,7 +400,7 @@
     "to_hit": { "grip": "none", "length": "hand", "surface": "any", "balance": "clumsy" },
     "material": [ "kevlar_rigid", "plastic" ],
     "symbol": "[",
-    "looks_like": "tac_fullhelmet",
+    "looks_like": "helmet_army",
     "color": "dark_gray",
     "warmth": 20,
     "material_thickness": 8,
@@ -2216,6 +2175,93 @@
     "extend": { "flags": [ "UNDERSIZE", "PREFIX_XS" ] }
   },
   {
+    "id": "helmet_sallet",
+    "type": "ITEM",
+    "subtypes": [ "ARMOR" ],
+    "category": "armor",
+    "name": { "str": "sallet helm" },
+    "description": "A popular German helmet of the late medieval era, the sallet covers the head and eyes.  Activate it to toggle the visor.",
+    "weight": "1800 g",
+    "volume": "2050 ml",
+    "price": "350 USD",
+    "price_postapoc": "45 USD",
+    "use_action": {
+      "type": "transform",
+      "msg": "You raise the helm's visor.",
+      "target": "helmet_sallet_raised",
+      "menu_text": "Raise visor"
+    },
+    "material": [ "steel", "leather" ],
+    "symbol": "s",
+    "looks_like": "helmet_barbute",
+    "color": "light_gray",
+    "armor": [
+      { "covers": [ "head" ], "coverage": 90, "encumbrance": 20 },
+      { "covers": [ "eyes" ], "coverage": 60, "encumbrance": 20 }
+    ],
+    "warmth": 15,
+    "material_thickness": 4,
+    "environmental_protection": 1,
+    "techniques": [ "WBLOCK_1" ],
+    "flags": [ "VARSIZE", "STURDY" ],
+    "melee_damage": { "bash": 8 }
+  },
+  {
+    "id": "helmet_sallet_raised",
+    "type": "ITEM",
+    "subtypes": [ "ARMOR" ],
+    "category": "armor",
+    "copy-from": "helmet_sallet",
+    "name": { "str": "sallet helm (raised)", "str_pl": "sallet helms (raised)" },
+    "use_action": { "type": "transform", "msg": "You lower the helm's visor.", "target": "helmet_sallet", "menu_text": "Lower visor" },
+    "looks_like": "helmet_barbute",
+    "armor": [ { "covers": [ "head" ], "coverage": 90, "encumbrance": 20 } ]
+  },
+  {
+    "id": "helmet_armet",
+    "type": "ITEM",
+    "subtypes": [ "ARMOR" ],
+    "category": "armor",
+    "name": { "str": "armet helm" },
+    "description": "An iconic knightly helm of the late Middle Ages.  When you think of a knight's helmet, it looks something like this.  Activate it to toggle the visor.",
+    "weight": "2300 g",
+    "volume": "2050 ml",
+    "price": "550 USD",
+    "price_postapoc": "55 USD",
+    "use_action": {
+      "type": "transform",
+      "msg": "You raise the helm's visor.",
+      "target": "helmet_armet_raised",
+      "menu_text": "Raise visor"
+    },
+    "material": [ "steel", "leather" ],
+    "symbol": "s",
+    "looks_like": "helmet_barbute",
+    "color": "light_gray",
+    "armor": [
+      { "covers": [ "head" ], "coverage": 100, "encumbrance": 40 },
+      { "covers": [ "eyes" ], "coverage": 70, "encumbrance": 20 },
+      { "covers": [ "mouth" ], "coverage": 85, "encumbrance": 30 }
+    ],
+    "warmth": 15,
+    "material_thickness": 5,
+    "environmental_protection": 1,
+    "techniques": [ "WBLOCK_1" ],
+    "flags": [ "VARSIZE", "STURDY" ],
+    "melee_damage": { "bash": 8 }
+  },
+  {
+    "id": "helmet_armet_raised",
+    "type": "ITEM",
+    "subtypes": [ "ARMOR" ],
+    "category": "armor",
+    "copy-from": "helmet_armet",
+    "name": { "str": "armet helm (raised)", "str_pl": "armet helms (raised)" },
+    "use_action": { "type": "transform", "msg": "You lower the helm's visor.", "target": "helmet_armet", "menu_text": "Lower visor" },
+    "looks_like": "helmet_barbute",
+    "armor": [ { "covers": [ "head" ], "coverage": 100, "encumbrance": 45 } ]
+  },
+  {
     "id": "lc_lighthelm_close",
     "type": "ITEM",
     "subtypes": [ "ARMOR" ],
@@ -2230,7 +2276,7 @@
       "type": "transform",
       "msg": "You raise the helm's visor.",
       "target": "lc_lighthelm_close_raised",
-      "menu_text": "Raise"
+      "menu_text": "Raise visor"
     },
     "material": [ "lc_steel" ],
     "symbol": "o",
@@ -2280,7 +2326,12 @@
     "subtypes": [ "ARMOR" ],
     "name": { "str": "mild steel light close helm (raised)", "str_pl": "mild steel light close helms (raised)" },
     "description": "A type of helmet that was developed in the late 15th century.  Evolving from the sallet and armet, it includes a bevor to protect the neck.  Activate it to lower the visor.",
-    "use_action": { "type": "transform", "msg": "You lower the helm's visor.", "target": "lc_lighthelm_close", "menu_text": "Lower" },
+    "use_action": {
+      "type": "transform",
+      "msg": "You lower the helm's visor.",
+      "target": "lc_lighthelm_close",
+      "menu_text": "Lower visor"
+    },
     "looks_like": "helmet_barbute",
     "armor": [
       {
@@ -2304,7 +2355,7 @@
       "type": "transform",
       "msg": "You raise the helm's visor.",
       "target": "xl_lc_lighthelm_close_raised",
-      "menu_text": "Raise"
+      "menu_text": "Raise visor"
     },
     "proportional": { "weight": 1.125, "volume": 1.13, "price": 1.25 },
     "extend": { "flags": [ "OVERSIZE", "PREFIX_XL" ] }
@@ -2315,7 +2366,12 @@
     "subtypes": [ "ARMOR" ],
     "name": { "str": "mild steel light close helm (raised)", "str_pl": "mild steel light close helms (raised)" },
     "copy-from": "lc_lighthelm_close_raised",
-    "use_action": { "type": "transform", "msg": "You lower the helm's visor.", "target": "xl_lc_lighthelm_close", "menu_text": "Lower" },
+    "use_action": {
+      "type": "transform",
+      "msg": "You lower the helm's visor.",
+      "target": "xl_lc_lighthelm_close",
+      "menu_text": "Lower visor"
+    },
     "proportional": { "weight": 1.125, "volume": 1.13, "price": 1.25 },
     "extend": { "flags": [ "OVERSIZE", "PREFIX_XL" ] }
   },
@@ -2329,7 +2385,7 @@
       "type": "transform",
       "msg": "You raise the helm's visor.",
       "target": "mc_lighthelm_close_raised",
-      "menu_text": "Raise"
+      "menu_text": "Raise visor"
     },
     "replace_materials": { "lc_steel": "mc_steel" }
   },
@@ -2339,7 +2395,12 @@
     "type": "ITEM",
     "subtypes": [ "ARMOR" ],
     "name": { "str": "medium steel light close helm (raised)", "str_pl": "medium steel light close helms (raised)" },
-    "use_action": { "type": "transform", "msg": "You lower the helm's visor.", "target": "mc_lighthelm_close", "menu_text": "Lower" },
+    "use_action": {
+      "type": "transform",
+      "msg": "You lower the helm's visor.",
+      "target": "mc_lighthelm_close",
+      "menu_text": "Lower visor"
+    },
     "replace_materials": { "lc_steel": "mc_steel" }
   },
   {
@@ -2352,7 +2413,7 @@
       "type": "transform",
       "msg": "You raise the helm's visor.",
       "target": "xl_mc_lighthelm_close_raised",
-      "menu_text": "Raise"
+      "menu_text": "Raise visor"
     },
     "proportional": { "weight": 1.125, "volume": 1.13, "price": 1.25 },
     "extend": { "flags": [ "OVERSIZE", "PREFIX_XL" ] }
@@ -2363,7 +2424,12 @@
     "subtypes": [ "ARMOR" ],
     "name": { "str": "medium steel light close helm (raised)", "str_pl": "medium steel light close helms (raised)" },
     "copy-from": "mc_lighthelm_close_raised",
-    "use_action": { "type": "transform", "msg": "You lower the helm's visor.", "target": "xl_mc_lighthelm_close", "menu_text": "Lower" },
+    "use_action": {
+      "type": "transform",
+      "msg": "You lower the helm's visor.",
+      "target": "xl_mc_lighthelm_close",
+      "menu_text": "Lower visor"
+    },
     "proportional": { "weight": 1.125, "volume": 1.13, "price": 1.25 },
     "extend": { "flags": [ "OVERSIZE", "PREFIX_XL" ] }
   },
@@ -2377,7 +2443,7 @@
       "type": "transform",
       "msg": "You raise the helm's visor.",
       "target": "hc_lighthelm_close_raised",
-      "menu_text": "Raise"
+      "menu_text": "Raise visor"
     },
     "replace_materials": { "lc_steel": "hc_steel" }
   },
@@ -2387,7 +2453,12 @@
     "type": "ITEM",
     "subtypes": [ "ARMOR" ],
     "name": { "str": "high steel light close helm (raised)", "str_pl": "high steel light close helms (raised)" },
-    "use_action": { "type": "transform", "msg": "You lower the helm's visor.", "target": "hc_lighthelm_close", "menu_text": "Lower" },
+    "use_action": {
+      "type": "transform",
+      "msg": "You lower the helm's visor.",
+      "target": "hc_lighthelm_close",
+      "menu_text": "Lower visor"
+    },
     "replace_materials": { "lc_steel": "hc_steel" }
   },
   {
@@ -2400,7 +2471,7 @@
       "type": "transform",
       "msg": "You raise the helm's visor.",
       "target": "xl_hc_lighthelm_close_raised",
-      "menu_text": "Raise"
+      "menu_text": "Raise visor"
     },
     "proportional": { "weight": 1.125, "volume": 1.13, "price": 1.25 },
     "extend": { "flags": [ "OVERSIZE", "PREFIX_XL" ] }
@@ -2411,7 +2482,12 @@
     "subtypes": [ "ARMOR" ],
     "name": { "str": "high steel light close helm (raised)", "str_pl": "high steel light close helms (raised)" },
     "copy-from": "hc_lighthelm_close_raised",
-    "use_action": { "type": "transform", "msg": "You lower the helm's visor.", "target": "xl_hc_lighthelm_close", "menu_text": "Lower" },
+    "use_action": {
+      "type": "transform",
+      "msg": "You lower the helm's visor.",
+      "target": "xl_hc_lighthelm_close",
+      "menu_text": "Lower visor"
+    },
     "proportional": { "weight": 1.125, "volume": 1.13, "price": 1.25 },
     "extend": { "flags": [ "OVERSIZE", "PREFIX_XL" ] }
   },
@@ -2425,7 +2501,7 @@
       "type": "transform",
       "msg": "You raise the helm's visor.",
       "target": "ch_lighthelm_close_raised",
-      "menu_text": "Raise"
+      "menu_text": "Raise visor"
     },
     "replace_materials": { "lc_steel": "ch_steel" }
   },
@@ -2435,7 +2511,12 @@
     "type": "ITEM",
     "subtypes": [ "ARMOR" ],
     "name": { "str": "hardened steel light close helm (raised)", "str_pl": "hardened steel light close helms (raised)" },
-    "use_action": { "type": "transform", "msg": "You lower the helm's visor.", "target": "ch_lighthelm_close", "menu_text": "Lower" },
+    "use_action": {
+      "type": "transform",
+      "msg": "You lower the helm's visor.",
+      "target": "ch_lighthelm_close",
+      "menu_text": "Lower visor"
+    },
     "replace_materials": { "lc_steel": "ch_steel" }
   },
   {
@@ -2448,7 +2529,7 @@
       "type": "transform",
       "msg": "You raise the helm's visor.",
       "target": "xl_ch_lighthelm_close_raised",
-      "menu_text": "Raise"
+      "menu_text": "Raise visor"
     },
     "proportional": { "weight": 1.125, "volume": 1.13, "price": 1.25 },
     "extend": { "flags": [ "OVERSIZE", "PREFIX_XL" ] }
@@ -2459,7 +2540,12 @@
     "subtypes": [ "ARMOR" ],
     "name": { "str": "hardened steel light close helm (raised)", "str_pl": "hardened steel light close helms (raised)" },
     "copy-from": "ch_lighthelm_close_raised",
-    "use_action": { "type": "transform", "msg": "You lower the helm's visor.", "target": "xl_ch_lighthelm_close", "menu_text": "Lower" },
+    "use_action": {
+      "type": "transform",
+      "msg": "You lower the helm's visor.",
+      "target": "xl_ch_lighthelm_close",
+      "menu_text": "Lower visor"
+    },
     "proportional": { "weight": 1.125, "volume": 1.13, "price": 1.25 },
     "extend": { "flags": [ "OVERSIZE", "PREFIX_XL" ] }
   },
@@ -2473,7 +2559,7 @@
       "type": "transform",
       "msg": "You raise the helm's visor.",
       "target": "qt_lighthelm_close_raised",
-      "menu_text": "Raise"
+      "menu_text": "Raise visor"
     },
     "replace_materials": { "lc_steel": "qt_steel" }
   },
@@ -2483,7 +2569,12 @@
     "type": "ITEM",
     "subtypes": [ "ARMOR" ],
     "name": { "str": "tempered steel light close helm (raised)", "str_pl": "tempered steel light close helms (raised)" },
-    "use_action": { "type": "transform", "msg": "You lower the helm's visor.", "target": "qt_lighthelm_close", "menu_text": "Lower" },
+    "use_action": {
+      "type": "transform",
+      "msg": "You lower the helm's visor.",
+      "target": "qt_lighthelm_close",
+      "menu_text": "Lower visor"
+    },
     "replace_materials": { "lc_steel": "qt_steel" }
   },
   {
@@ -2496,7 +2587,7 @@
       "type": "transform",
       "msg": "You raise the helm's visor.",
       "target": "xl_qt_lighthelm_close_raised",
-      "menu_text": "Raise"
+      "menu_text": "Raise visor"
     },
     "proportional": { "weight": 1.125, "volume": 1.13, "price": 1.25 },
     "extend": { "flags": [ "OVERSIZE", "PREFIX_XL" ] }
@@ -2507,7 +2598,12 @@
     "subtypes": [ "ARMOR" ],
     "name": { "str": "tempered steel light close helm (raised)", "str_pl": "tempered steel light close helms (raised)" },
     "copy-from": "qt_lighthelm_close_raised",
-    "use_action": { "type": "transform", "msg": "You lower the helm's visor.", "target": "xl_qt_lighthelm_close", "menu_text": "Lower" },
+    "use_action": {
+      "type": "transform",
+      "msg": "You lower the helm's visor.",
+      "target": "xl_qt_lighthelm_close",
+      "menu_text": "Lower visor"
+    },
     "proportional": { "weight": 1.125, "volume": 1.13, "price": 1.25 },
     "extend": { "flags": [ "OVERSIZE", "PREFIX_XL" ] }
   },
@@ -2522,7 +2618,12 @@
     "volume": "3 L",
     "price": "740 USD",
     "price_postapoc": "74 USD",
-    "use_action": { "type": "transform", "msg": "You raise the helm's visor.", "target": "lc_helm_close_raised", "menu_text": "Raise" },
+    "use_action": {
+      "type": "transform",
+      "msg": "You raise the helm's visor.",
+      "target": "lc_helm_close_raised",
+      "menu_text": "Raise visor"
+    },
     "material": [ "lc_steel" ],
     "symbol": "o",
     "looks_like": "helmet_sallet",
@@ -2571,7 +2672,7 @@
     "subtypes": [ "ARMOR" ],
     "name": { "str": "mild steel close helm (raised)", "str_pl": "mild steel close helms (raised)" },
     "description": "A type of helmet that was developed in the late 15th century.  Evolving from the sallet and armet, it includes a bevor to protect the neck.  Activate it to lower the visor.",
-    "use_action": { "type": "transform", "msg": "You lower the helm's visor.", "target": "lc_helm_close", "menu_text": "Lower" },
+    "use_action": { "type": "transform", "msg": "You lower the helm's visor.", "target": "lc_helm_close", "menu_text": "Lower visor" },
     "looks_like": "helmet_barbute",
     "armor": [
       {
@@ -2591,7 +2692,12 @@
     "subtypes": [ "ARMOR" ],
     "name": { "str": "mild steel close helm" },
     "copy-from": "lc_helm_close",
-    "use_action": { "type": "transform", "msg": "You raise the helm's visor.", "target": "xl_lc_helm_close_raised", "menu_text": "Raise" },
+    "use_action": {
+      "type": "transform",
+      "msg": "You raise the helm's visor.",
+      "target": "xl_lc_helm_close_raised",
+      "menu_text": "Raise visor"
+    },
     "proportional": { "weight": 1.125, "volume": 1.13, "price": 1.25 },
     "extend": { "flags": [ "OVERSIZE", "PREFIX_XL" ] }
   },
@@ -2601,7 +2707,7 @@
     "subtypes": [ "ARMOR" ],
     "name": { "str": "mild steel close helm (raised)", "str_pl": "mild steel close helms (raised)" },
     "copy-from": "lc_helm_close_raised",
-    "use_action": { "type": "transform", "msg": "You lower the helm's visor.", "target": "xl_lc_helm_close", "menu_text": "Lower" },
+    "use_action": { "type": "transform", "msg": "You lower the helm's visor.", "target": "xl_lc_helm_close", "menu_text": "Lower visor" },
     "proportional": { "weight": 1.125, "volume": 1.13, "price": 1.25 },
     "extend": { "flags": [ "OVERSIZE", "PREFIX_XL" ] }
   },
@@ -2611,7 +2717,12 @@
     "type": "ITEM",
     "subtypes": [ "ARMOR" ],
     "name": { "str": "medium steel close helm" },
-    "use_action": { "type": "transform", "msg": "You raise the helm's visor.", "target": "mc_helm_close_raised", "menu_text": "Raise" },
+    "use_action": {
+      "type": "transform",
+      "msg": "You raise the helm's visor.",
+      "target": "mc_helm_close_raised",
+      "menu_text": "Raise visor"
+    },
     "replace_materials": { "lc_steel": "mc_steel" }
   },
   {
@@ -2620,7 +2731,7 @@
     "type": "ITEM",
     "subtypes": [ "ARMOR" ],
     "name": { "str": "medium steel close helm (raised)", "str_pl": "medium steel close helms (raised)" },
-    "use_action": { "type": "transform", "msg": "You lower the helm's visor.", "target": "mc_helm_close", "menu_text": "Lower" },
+    "use_action": { "type": "transform", "msg": "You lower the helm's visor.", "target": "mc_helm_close", "menu_text": "Lower visor" },
     "replace_materials": { "lc_steel": "mc_steel" }
   },
   {
@@ -2629,7 +2740,12 @@
     "subtypes": [ "ARMOR" ],
     "name": { "str": "medium steel close helm" },
     "copy-from": "mc_helm_close",
-    "use_action": { "type": "transform", "msg": "You raise the helm's visor.", "target": "xl_mc_helm_close_raised", "menu_text": "Raise" },
+    "use_action": {
+      "type": "transform",
+      "msg": "You raise the helm's visor.",
+      "target": "xl_mc_helm_close_raised",
+      "menu_text": "Raise visor"
+    },
     "proportional": { "weight": 1.125, "volume": 1.13, "price": 1.25 },
     "extend": { "flags": [ "OVERSIZE", "PREFIX_XL" ] }
   },
@@ -2639,7 +2755,7 @@
     "subtypes": [ "ARMOR" ],
     "name": { "str": "medium steel close helm (raised)", "str_pl": "medium steel close helms (raised)" },
     "copy-from": "mc_helm_close_raised",
-    "use_action": { "type": "transform", "msg": "You lower the helm's visor.", "target": "xl_mc_helm_close", "menu_text": "Lower" },
+    "use_action": { "type": "transform", "msg": "You lower the helm's visor.", "target": "xl_mc_helm_close", "menu_text": "Lower visor" },
     "proportional": { "weight": 1.125, "volume": 1.13, "price": 1.25 },
     "extend": { "flags": [ "OVERSIZE", "PREFIX_XL" ] }
   },
@@ -2649,7 +2765,12 @@
     "type": "ITEM",
     "subtypes": [ "ARMOR" ],
     "name": { "str": "high steel close helm" },
-    "use_action": { "type": "transform", "msg": "You raise the helm's visor.", "target": "mc_helm_close_raised", "menu_text": "Raise" },
+    "use_action": {
+      "type": "transform",
+      "msg": "You raise the helm's visor.",
+      "target": "mc_helm_close_raised",
+      "menu_text": "Raise visor"
+    },
     "replace_materials": { "lc_steel": "hc_steel" }
   },
   {
@@ -2658,7 +2779,7 @@
     "type": "ITEM",
     "subtypes": [ "ARMOR" ],
     "name": { "str": "high steel close helm (raised)", "str_pl": "high steel close helms (raised)" },
-    "use_action": { "type": "transform", "msg": "You lower the helm's visor.", "target": "hc_helm_close", "menu_text": "Lower" },
+    "use_action": { "type": "transform", "msg": "You lower the helm's visor.", "target": "hc_helm_close", "menu_text": "Lower visor" },
     "replace_materials": { "lc_steel": "hc_steel" }
   },
   {
@@ -2667,7 +2788,12 @@
     "subtypes": [ "ARMOR" ],
     "name": { "str": "high steel close helm" },
     "copy-from": "hc_helm_close",
-    "use_action": { "type": "transform", "msg": "You raise the helm's visor.", "target": "xl_hc_helm_close_raised", "menu_text": "Raise" },
+    "use_action": {
+      "type": "transform",
+      "msg": "You raise the helm's visor.",
+      "target": "xl_hc_helm_close_raised",
+      "menu_text": "Raise visor"
+    },
     "proportional": { "weight": 1.125, "volume": 1.13, "price": 1.25 },
     "extend": { "flags": [ "OVERSIZE", "PREFIX_XL" ] }
   },
@@ -2677,7 +2803,7 @@
     "subtypes": [ "ARMOR" ],
     "name": { "str": "high steel close helm (raised)", "str_pl": "high steel close helms (raised)" },
     "copy-from": "hc_helm_close_raised",
-    "use_action": { "type": "transform", "msg": "You lower the helm's visor.", "target": "xl_hc_helm_close", "menu_text": "Lower" },
+    "use_action": { "type": "transform", "msg": "You lower the helm's visor.", "target": "xl_hc_helm_close", "menu_text": "Lower visor" },
     "proportional": { "weight": 1.125, "volume": 1.13, "price": 1.25 },
     "extend": { "flags": [ "OVERSIZE", "PREFIX_XL" ] }
   },
@@ -2687,7 +2813,12 @@
     "type": "ITEM",
     "subtypes": [ "ARMOR" ],
     "name": { "str": "hardened steel close helm" },
-    "use_action": { "type": "transform", "msg": "You raise the helm's visor.", "target": "ch_helm_close_raised", "menu_text": "Raise" },
+    "use_action": {
+      "type": "transform",
+      "msg": "You raise the helm's visor.",
+      "target": "ch_helm_close_raised",
+      "menu_text": "Raise visor"
+    },
     "replace_materials": { "lc_steel": "ch_steel" }
   },
   {
@@ -2696,7 +2827,7 @@
     "type": "ITEM",
     "subtypes": [ "ARMOR" ],
     "name": { "str": "hardened steel close helm (raised)", "str_pl": "hardened steel close helms (raised)" },
-    "use_action": { "type": "transform", "msg": "You lower the helm's visor.", "target": "ch_helm_close", "menu_text": "Lower" },
+    "use_action": { "type": "transform", "msg": "You lower the helm's visor.", "target": "ch_helm_close", "menu_text": "Lower visor" },
     "replace_materials": { "lc_steel": "ch_steel" }
   },
   {
@@ -2705,7 +2836,12 @@
     "subtypes": [ "ARMOR" ],
     "name": { "str": "hardened steel close helm" },
     "copy-from": "ch_helm_close",
-    "use_action": { "type": "transform", "msg": "You raise the helm's visor.", "target": "xl_ch_helm_close_raised", "menu_text": "Raise" },
+    "use_action": {
+      "type": "transform",
+      "msg": "You raise the helm's visor.",
+      "target": "xl_ch_helm_close_raised",
+      "menu_text": "Raise visor"
+    },
     "proportional": { "weight": 1.125, "volume": 1.13, "price": 1.25 },
     "extend": { "flags": [ "OVERSIZE", "PREFIX_XL" ] }
   },
@@ -2715,7 +2851,7 @@
     "subtypes": [ "ARMOR" ],
     "name": { "str": "hardened steel close helm (raised)", "str_pl": "hardened steel close helms (raised)" },
     "copy-from": "ch_helm_close_raised",
-    "use_action": { "type": "transform", "msg": "You lower the helm's visor.", "target": "xl_ch_helm_close", "menu_text": "Lower" },
+    "use_action": { "type": "transform", "msg": "You lower the helm's visor.", "target": "xl_ch_helm_close", "menu_text": "Lower visor" },
     "proportional": { "weight": 1.125, "volume": 1.13, "price": 1.25 },
     "extend": { "flags": [ "OVERSIZE", "PREFIX_XL" ] }
   },
@@ -2725,7 +2861,12 @@
     "type": "ITEM",
     "subtypes": [ "ARMOR" ],
     "name": { "str": "tempered steel close helm" },
-    "use_action": { "type": "transform", "msg": "You raise the helm's visor.", "target": "qt_helm_close_raised", "menu_text": "Raise" },
+    "use_action": {
+      "type": "transform",
+      "msg": "You raise the helm's visor.",
+      "target": "qt_helm_close_raised",
+      "menu_text": "Raise visor"
+    },
     "replace_materials": { "lc_steel": "qt_steel" }
   },
   {
@@ -2734,7 +2875,7 @@
     "type": "ITEM",
     "subtypes": [ "ARMOR" ],
     "name": { "str": "tempered steel close helm (raised)", "str_pl": "tempered steel close helms (raised)" },
-    "use_action": { "type": "transform", "msg": "You lower the helm's visor.", "target": "qt_helm_close", "menu_text": "Lower" },
+    "use_action": { "type": "transform", "msg": "You lower the helm's visor.", "target": "qt_helm_close", "menu_text": "Lower visor" },
     "replace_materials": { "lc_steel": "qt_steel" }
   },
   {
@@ -2743,7 +2884,12 @@
     "subtypes": [ "ARMOR" ],
     "name": { "str": "tempered steel close helm" },
     "copy-from": "qt_helm_close",
-    "use_action": { "type": "transform", "msg": "You raise the helm's visor.", "target": "xl_qt_helm_close_raised", "menu_text": "Raise" },
+    "use_action": {
+      "type": "transform",
+      "msg": "You raise the helm's visor.",
+      "target": "xl_qt_helm_close_raised",
+      "menu_text": "Raise visor"
+    },
     "proportional": { "weight": 1.125, "volume": 1.13, "price": 1.25 },
     "extend": { "flags": [ "OVERSIZE", "PREFIX_XL" ] }
   },
@@ -2753,7 +2899,7 @@
     "subtypes": [ "ARMOR" ],
     "name": { "str": "tempered steel close helm (raised)", "str_pl": "tempered steel close helms (raised)" },
     "copy-from": "qt_helm_close_raised",
-    "use_action": { "type": "transform", "msg": "You lower the helm's visor.", "target": "xl_qt_helm_close", "menu_text": "Lower" },
+    "use_action": { "type": "transform", "msg": "You lower the helm's visor.", "target": "xl_qt_helm_close", "menu_text": "Lower visor" },
     "proportional": { "weight": 1.125, "volume": 1.13, "price": 1.25 },
     "extend": { "flags": [ "OVERSIZE", "PREFIX_XL" ] }
   },
@@ -2772,7 +2918,7 @@
       "type": "transform",
       "msg": "You raise the helm's visor.",
       "target": "lc_heavyhelm_close_raised",
-      "menu_text": "Raise"
+      "menu_text": "Raise visor"
     },
     "material": [ "lc_steel" ],
     "symbol": "o",
@@ -2821,7 +2967,12 @@
     "type": "ITEM",
     "subtypes": [ "ARMOR" ],
     "name": { "str": "mild steel heavy close helm (raised)", "str_pl": "mild steel heavy close helms (raised)" },
-    "use_action": { "type": "transform", "msg": "You lower the helm's visor.", "target": "lc_heavyhelm_close", "menu_text": "Lower" },
+    "use_action": {
+      "type": "transform",
+      "msg": "You lower the helm's visor.",
+      "target": "lc_heavyhelm_close",
+      "menu_text": "Lower visor"
+    },
     "looks_like": "helmet_barbute",
     "armor": [
       {
@@ -2845,7 +2996,7 @@
       "type": "transform",
       "msg": "You raise the helm's visor.",
       "target": "xl_lc_heavyhelm_close_raised",
-      "menu_text": "Raise"
+      "menu_text": "Raise visor"
     },
     "proportional": { "weight": 1.125, "volume": 1.13, "price": 1.25 },
     "extend": { "flags": [ "OVERSIZE", "PREFIX_XL" ] }
@@ -2856,7 +3007,12 @@
     "subtypes": [ "ARMOR" ],
     "name": { "str": "mild steel heavy close helm (raised)", "str_pl": "mild steel heavy close helms (raised)" },
     "copy-from": "lc_heavyhelm_close_raised",
-    "use_action": { "type": "transform", "msg": "You lower the helm's visor.", "target": "xl_lc_heavyhelm_close", "menu_text": "Lower" },
+    "use_action": {
+      "type": "transform",
+      "msg": "You lower the helm's visor.",
+      "target": "xl_lc_heavyhelm_close",
+      "menu_text": "Lower visor"
+    },
     "proportional": { "weight": 1.125, "volume": 1.13, "price": 1.25 },
     "extend": { "flags": [ "OVERSIZE", "PREFIX_XL" ] }
   },
@@ -2870,7 +3026,7 @@
       "type": "transform",
       "msg": "You raise the helm's visor.",
       "target": "mc_heavyhelm_close_raised",
-      "menu_text": "Raise"
+      "menu_text": "Raise visor"
     },
     "replace_materials": { "lc_steel": "mc_steel" }
   },
@@ -2880,7 +3036,12 @@
     "type": "ITEM",
     "subtypes": [ "ARMOR" ],
     "name": { "str": "medium steel heavy close helm (raised)", "str_pl": "medium steel heavy close helms (raised)" },
-    "use_action": { "type": "transform", "msg": "You lower the helm's visor.", "target": "mc_heavyhelm_close", "menu_text": "Lower" },
+    "use_action": {
+      "type": "transform",
+      "msg": "You lower the helm's visor.",
+      "target": "mc_heavyhelm_close",
+      "menu_text": "Lower visor"
+    },
     "replace_materials": { "lc_steel": "mc_steel" }
   },
   {
@@ -2893,7 +3054,7 @@
       "type": "transform",
       "msg": "You raise the helm's visor.",
       "target": "xl_mc_heavyhelm_close_raised",
-      "menu_text": "Raise"
+      "menu_text": "Raise visor"
     },
     "proportional": { "weight": 1.125, "volume": 1.13, "price": 1.25 },
     "extend": { "flags": [ "OVERSIZE", "PREFIX_XL" ] }
@@ -2904,7 +3065,12 @@
     "subtypes": [ "ARMOR" ],
     "name": { "str": "medium steel heavy close helm (raised)", "str_pl": "medium steel heavy close helms (raised)" },
     "copy-from": "mc_heavyhelm_close_raised",
-    "use_action": { "type": "transform", "msg": "You lower the helm's visor.", "target": "xl_mc_heavyhelm_close", "menu_text": "Lower" },
+    "use_action": {
+      "type": "transform",
+      "msg": "You lower the helm's visor.",
+      "target": "xl_mc_heavyhelm_close",
+      "menu_text": "Lower visor"
+    },
     "proportional": { "weight": 1.125, "volume": 1.13, "price": 1.25 },
     "extend": { "flags": [ "OVERSIZE", "PREFIX_XL" ] }
   },
@@ -2918,7 +3084,7 @@
       "type": "transform",
       "msg": "You raise the helm's visor.",
       "target": "hc_heavyhelm_close_raised",
-      "menu_text": "Raise"
+      "menu_text": "Raise visor"
     },
     "replace_materials": { "lc_steel": "hc_steel" }
   },
@@ -2928,7 +3094,12 @@
     "type": "ITEM",
     "subtypes": [ "ARMOR" ],
     "name": { "str": "high steel heavy close helm (raised)", "str_pl": "high steel heavy close helms (raised)" },
-    "use_action": { "type": "transform", "msg": "You lower the helm's visor.", "target": "hc_heavyhelm_close", "menu_text": "Lower" },
+    "use_action": {
+      "type": "transform",
+      "msg": "You lower the helm's visor.",
+      "target": "hc_heavyhelm_close",
+      "menu_text": "Lower visor"
+    },
     "replace_materials": { "lc_steel": "hc_steel" }
   },
   {
@@ -2941,7 +3112,7 @@
       "type": "transform",
       "msg": "You raise the helm's visor.",
       "target": "xl_hc_heavyhelm_close_raised",
-      "menu_text": "Raise"
+      "menu_text": "Raise visor"
     },
     "proportional": { "weight": 1.125, "volume": 1.13, "price": 1.25 },
     "extend": { "flags": [ "OVERSIZE", "PREFIX_XL" ] }
@@ -2952,7 +3123,12 @@
     "subtypes": [ "ARMOR" ],
     "name": { "str": "high steel heavy close helm (raised)", "str_pl": "high steel heavy close helms (raised)" },
     "copy-from": "hc_heavyhelm_close_raised",
-    "use_action": { "type": "transform", "msg": "You lower the helm's visor.", "target": "xl_hc_heavyhelm_close", "menu_text": "Lower" },
+    "use_action": {
+      "type": "transform",
+      "msg": "You lower the helm's visor.",
+      "target": "xl_hc_heavyhelm_close",
+      "menu_text": "Lower visor"
+    },
     "proportional": { "weight": 1.125, "volume": 1.13, "price": 1.25 },
     "extend": { "flags": [ "OVERSIZE", "PREFIX_XL" ] }
   },
@@ -2966,7 +3142,7 @@
       "type": "transform",
       "msg": "You raise the helm's visor.",
       "target": "hc_heavyhelm_close_raised",
-      "menu_text": "Raise"
+      "menu_text": "Raise visor"
     },
     "replace_materials": { "lc_steel": "ch_steel" }
   },
@@ -2976,7 +3152,12 @@
     "type": "ITEM",
     "subtypes": [ "ARMOR" ],
     "name": { "str": "hardened steel heavy close helm (raised)", "str_pl": "hardened steel heavy close helms (raised)" },
-    "use_action": { "type": "transform", "msg": "You lower the helm's visor.", "target": "ch_heavyhelm_close", "menu_text": "Lower" },
+    "use_action": {
+      "type": "transform",
+      "msg": "You lower the helm's visor.",
+      "target": "ch_heavyhelm_close",
+      "menu_text": "Lower visor"
+    },
     "replace_materials": { "lc_steel": "ch_steel" }
   },
   {
@@ -2989,7 +3170,7 @@
       "type": "transform",
       "msg": "You raise the helm's visor.",
       "target": "xl_ch_heavyhelm_close_raised",
-      "menu_text": "Raise"
+      "menu_text": "Raise visor"
     },
     "proportional": { "weight": 1.125, "volume": 1.13, "price": 1.25 },
     "extend": { "flags": [ "OVERSIZE", "PREFIX_XL" ] }
@@ -3000,7 +3181,12 @@
     "subtypes": [ "ARMOR" ],
     "name": { "str": "hardened steel heavy close helm (raised)", "str_pl": "hardened steel heavy close helms (raised)" },
     "copy-from": "ch_heavyhelm_close_raised",
-    "use_action": { "type": "transform", "msg": "You lower the helm's visor.", "target": "xl_ch_heavyhelm_close", "menu_text": "Lower" },
+    "use_action": {
+      "type": "transform",
+      "msg": "You lower the helm's visor.",
+      "target": "xl_ch_heavyhelm_close",
+      "menu_text": "Lower visor"
+    },
     "proportional": { "weight": 1.125, "volume": 1.13, "price": 1.25 },
     "extend": { "flags": [ "OVERSIZE", "PREFIX_XL" ] }
   },
@@ -3014,7 +3200,7 @@
       "type": "transform",
       "msg": "You raise the helm's visor.",
       "target": "qt_heavyhelm_close_raised",
-      "menu_text": "Raise"
+      "menu_text": "Raise visor"
     },
     "replace_materials": { "lc_steel": "qt_steel" }
   },
@@ -3024,7 +3210,12 @@
     "type": "ITEM",
     "subtypes": [ "ARMOR" ],
     "name": { "str": "tempered steel heavy close helm (raised)", "str_pl": "tempered steel heavy close helms (raised)" },
-    "use_action": { "type": "transform", "msg": "You lower the helm's visor.", "target": "qt_heavyhelm_close", "menu_text": "Lower" },
+    "use_action": {
+      "type": "transform",
+      "msg": "You lower the helm's visor.",
+      "target": "qt_heavyhelm_close",
+      "menu_text": "Lower visor"
+    },
     "replace_materials": { "lc_steel": "qt_steel" }
   },
   {
@@ -3037,7 +3228,7 @@
       "type": "transform",
       "msg": "You raise the helm's visor.",
       "target": "xl_qt_heavyhelm_close_raised",
-      "menu_text": "Raise"
+      "menu_text": "Raise visor"
     },
     "proportional": { "weight": 1.125, "volume": 1.13, "price": 1.25 },
     "extend": { "flags": [ "OVERSIZE", "PREFIX_XL" ] }
@@ -3048,7 +3239,12 @@
     "subtypes": [ "ARMOR" ],
     "name": { "str": "tempered steel heavy close helm (raised)", "str_pl": "tempered steel heavy close helms (raised)" },
     "copy-from": "qt_heavyhelm_close_raised",
-    "use_action": { "type": "transform", "msg": "You lower the helm's visor.", "target": "xl_qt_heavyhelm_close", "menu_text": "Lower" },
+    "use_action": {
+      "type": "transform",
+      "msg": "You lower the helm's visor.",
+      "target": "xl_qt_heavyhelm_close",
+      "menu_text": "Lower visor"
+    },
     "proportional": { "weight": 1.125, "volume": 1.13, "price": 1.25 },
     "extend": { "flags": [ "OVERSIZE", "PREFIX_XL" ] }
   },
@@ -3385,7 +3581,7 @@
     "volume": "3500 ml",
     "price": "400 USD",
     "price_postapoc": "35 USD",
-    "material": [ "qt_steel", "nylon" ],
+    "material": [ { "type": "qt_steel", "portion": 3 }, { "type": "nylon", "portion": 1 } ],
     "symbol": "[",
     "looks_like": "helmet_barbute",
     "color": "white",
@@ -3411,5 +3607,81 @@
       }
     ],
     "melee_damage": { "bash": 3 }
+  },
+  {
+    "id": "helmet_sci_fi",
+    "type": "ITEM",
+    "subtypes": [ "ARMOR" ],
+    "//": "found in the inner cabins alongside ruana_sci_fi.  complement to cape_sci_fi, which is found as loot from nether spider",
+    "category": "armor",
+    "name": { "str": "lunar veil" },
+    "description": "A wide-brimmed helm anchoring a veil of faintly latticed cloth.  The metallic fibers diffuse light in soft gradients, dimming near the crescent-moon eye-slit.",
+    "weight": "4100 g",
+    "volume": "2450 ml",
+    "price_postapoc": "150 USD",
+    "symbol": "n",
+    "color": "blue",
+    "use_action": {
+      "type": "transform",
+      "menu_text": "Lower the veil",
+      "target": "helmet_sci_fi_lowered",
+      "msg": "You lower the veil and bundle it about your throat."
+    },
+    "armor": [
+      {
+        "covers": [ "head" ],
+        "specifically_covers": [ "head_crown", "head_forehead" ],
+        "encumbrance": 10,
+        "coverage": 100,
+        "material": [ { "type": "nanotubes", "covered_by_mat": 100, "thickness": 9 } ]
+      },
+      {
+        "covers": [ "head" ],
+        "specifically_covers": [ "head_nape", "head_throat", "head_ear_r", "head_ear_l" ],
+        "encumbrance": 5,
+        "coverage": 100,
+        "material": [ { "type": "nanotubes", "covered_by_mat": 100, "thickness": 2.5 } ]
+      },
+      {
+        "covers": [ "mouth" ],
+        "encumbrance": 5,
+        "coverage": 100,
+        "material": [ { "type": "nanotubes", "covered_by_mat": 100, "thickness": 2.5 } ]
+      }
+    ],
+    "warmth": 20,
+    "flags": [ "OVERSIZE", "UNBREAKABLE", "SUN_GLASSES", "PADDED" ]
+  },
+  {
+    "id": "helmet_sci_fi_lowered",
+    "type": "ITEM",
+    "subtypes": [ "ARMOR" ],
+    "category": "armor",
+    "name": { "str": "lunar veil (lowered)", "str_pl": "lunar veils (lowered)" },
+    "description": "A wide-brimmed helm; the veil of faintly latticed cloth gathered into a crinkled scarf.  The metallic fibers diffuse light in soft gradients.",
+    "weight": "3100 g",
+    "volume": "2450 ml",
+    "price_postapoc": "150 USD",
+    "symbol": "n",
+    "color": "blue",
+    "use_action": { "type": "transform", "menu_text": "Raise the veil", "target": "helmet_sci_fi", "msg": "You raise the veil." },
+    "armor": [
+      {
+        "covers": [ "head" ],
+        "specifically_covers": [ "head_crown", "head_forehead" ],
+        "encumbrance": 10,
+        "coverage": 100,
+        "material": [ { "type": "nanotubes", "covered_by_mat": 100, "thickness": 9 } ]
+      },
+      {
+        "covers": [ "head" ],
+        "specifically_covers": [ "head_nape", "head_throat" ],
+        "encumbrance": 10,
+        "coverage": 50,
+        "material": [ { "type": "nanotubes", "covered_by_mat": 100, "thickness": 5 } ]
+      }
+    ],
+    "warmth": 20,
+    "flags": [ "OVERSIZE", "UNBREAKABLE", "SUN_GLASSES", "PADDED" ]
   }
 ]

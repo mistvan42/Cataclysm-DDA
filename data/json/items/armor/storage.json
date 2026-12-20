@@ -515,7 +515,7 @@
     "volume": "15 L",
     "price": "90 USD",
     "price_postapoc": "12 USD 50 cent",
-    "material": [ "leather" ],
+    "material": [ "nylon" ],
     "symbol": "[",
     "looks_like": "backpack",
     "color": "green",
@@ -1755,8 +1755,8 @@
     "type": "ITEM",
     "subtypes": [ "ARMOR" ],
     "copy-from": "armrig",
-    "name": { "str": "small leg purse" },
-    "description": "A small purse that can be worn on the upper leg using buckled straps, easier to use than on the arm.  For those who want to wear a dress without pockets while carrying their phone and money.  Use it to adjust it to fit your arm.",
+    "name": { "str": "small leg pouch", "str_pl": "small leg pouches" },
+    "description": "A small pouch that can be worn on the upper leg using buckled straps, easier to use than on the arm.  For those who want to wear a dress without pockets while carrying their phone and money.  Use it to adjust it to fit your arm.",
     "pocket_data": [
       {
         "pocket_type": "CONTAINER",
@@ -1778,7 +1778,7 @@
     ],
     "use_action": {
       "type": "transform",
-      "msg": "You adjust your %s to wear it on your arm.",
+      "msg": "You adjust your purse to wear it on your arm.",
       "target": "armrig",
       "menu_text": "Adjust on the arm"
     }
@@ -1787,7 +1787,7 @@
     "id": "armrig",
     "type": "ITEM",
     "subtypes": [ "ARMOR" ],
-    "name": { "str": "armband pouch", "str_pl": "armband pouches" },
+    "name": { "str": "small armband pouch", "str_pl": "small armband pouches" },
     "description": "A small pouch that can be worn on the upper arm using buckled straps.  This is a favored item among sports & camping enthusiasts.  Use it to adjust it to fit your leg.",
     "weight": "205 g",
     "volume": "550 ml",
@@ -1811,7 +1811,7 @@
     "flags": [ "OVERSIZE", "WATER_FRIENDLY", "BELTED" ],
     "armor": [
       {
-        "encumbrance": 0,
+        "encumbrance": 1,
         "volume_encumber_modifier": 0.35,
         "coverage": 50,
         "covers": [ "arm_l", "arm_r" ],
@@ -1820,7 +1820,7 @@
     ],
     "use_action": {
       "type": "transform",
-      "msg": "You adjust your %s to wear it on your leg.",
+      "msg": "You adjust your purse to wear it on your leg.",
       "target": "leg_small_bag",
       "menu_text": "Adjust on the leg"
     }
@@ -2024,6 +2024,14 @@
         "max_item_length": "50 cm",
         "magazine_well": "5 L",
         "moves": 300
+      },
+      {
+        "pocket_type": "CONTAINER",
+        "max_contains_volume": "7 L",
+        "max_contains_weight": "10 kg",
+        "max_item_length": "30 cm",
+        "moves": 300,
+        "description": "Front pocket."
       },
       {
         "//": "hydration pouch storage",
@@ -2362,7 +2370,20 @@
       { "covers": [ "arm_l", "arm_r" ], "coverage": 4, "encumbrance": 1, "volume_encumber_modifier": 0.7 },
       { "covers": [ "hand_l", "hand_r" ], "coverage": 4, "encumbrance": 1, "volume_encumber_modifier": 0.7 }
     ],
-    "pocket_data": [ { "pocket_type": "CONTAINER", "max_contains_volume": "5 L", "max_contains_weight": "3 kg", "moves": 150 } ],
+    "pocket_data": [
+      {
+        "pocket_type": "CONTAINER",
+        "max_contains_volume": "8 L",
+        "max_contains_weight": "3 kg",
+        "max_item_length": "60 cm",
+        "moves": 150,
+        "watertight": true,
+        "transparent": true,
+        "open_container": true,
+        "ripoff": 3,
+        "activity_noise": { "volume": 4, "chance": 10 }
+      }
+    ],
     "material_thickness": 0.01,
     "flags": [ "OVERSIZE", "BELTED", "RESTRICT_HANDS", "WATER_FRIENDLY" ]
   },
@@ -2666,7 +2687,7 @@
     "id": "suitcase_l",
     "type": "ITEM",
     "subtypes": [ "ARMOR" ],
-    "name": { "str": "suitcase" },
+    "name": { "str": "large suitcase" },
     "//": "You drag it along with you, so it taking a hit is Rare.",
     "description": "A huge wheeled suitcase used mainly for transporting clothes and other possessions during trips, provides a decent amount of storage but hauling it around is neither fast nor comfortable.",
     "weight": "5000 g",

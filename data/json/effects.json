@@ -69,6 +69,16 @@
     ]
   },
   {
+    "type": "effect_type",
+    "id": "effect_robot_anchored",
+    "name": [ "Anchored" ],
+    "desc": [ "You are anchored in place and cannot move." ],
+    "rating": "bad",
+    "show_in_info": true,
+    "remove_message": "You can move again.",
+    "flags": [ "CANNOT_MOVE" ]
+  },
+  {
     "//": "This effect is automatically applied in C++.",
     "type": "effect_type",
     "id": "critter_well_fed",
@@ -336,6 +346,7 @@
     "desc": [ { "str": "Don't worry, you shouldn't get this.", "//~": "NO_I18N" } ],
     "max_duration": 120,
     "base_mods": { "hurt_amount": [ 10 ], "hurt_min": [ 1 ], "hurt_chance": [ 2 ] },
+    "immune_flags": [ "VENOM_IMMUNE" ],
     "//": "10+0,5/s dmg, from max duration avg 70 (range 10-130)"
   },
   {
@@ -345,6 +356,7 @@
     "desc": [ { "str": "Don't worry, you really shouldn't get this.", "//~": "NO_I18N" } ],
     "max_duration": 120,
     "base_mods": { "hurt_amount": [ 20 ], "hurt_min": [ 4 ], "hurt_chance": [ 2 ], "speed_mod": [ -50 ] },
+    "immune_flags": [ "VENOM_IMMUNE" ],
     "//": "20+2/s dmg, from max duration avg 260 (range 20-480)"
   },
   {
@@ -698,6 +710,17 @@
   },
   {
     "type": "effect_type",
+    "id": "overburdened",
+    "name": [ "Overburdened" ],
+    "desc": [ "You strain to move with all you're carrying." ],
+    "//COMMENT": "This has no apply message because there's an existing application message in Pickup::do_pickup().",
+    "//COMMENT2": "You're carrying too much and are overburdened!",
+    "rating": "bad",
+    "show_in_info": true,
+    "flags": [ "DISABLE_FLIGHT" ]
+  },
+  {
+    "type": "effect_type",
     "id": "assisted",
     "name": [ "Assisted" ],
     "max_intensity": 1000,
@@ -737,9 +760,9 @@
   },
   {
     "type": "effect_type",
-    "id": "winded_leg_l",
-    "name": [ "Winded (Left Leg)" ],
-    "desc": [ "You're short of breath.  Your left leg has impaired function until you recover." ],
+    "id": "winded_leg",
+    "name": [ "Winded" ],
+    "desc": [ "You're short of breath.  Your leg has impaired function until you recover." ],
     "rating": "bad",
     "max_duration": "30 s",
     "base_mods": { "speed_mod": [ -5 ], "pain_min": [ 1 ], "pain_chance": [ 10 ], "pain_max_val": [ 20 ] },
@@ -754,26 +777,9 @@
   },
   {
     "type": "effect_type",
-    "id": "winded_leg_r",
-    "name": [ "Winded (Right Leg)" ],
-    "desc": [ "You're short of breath.  Your right leg has impaired function until you recover." ],
-    "rating": "bad",
-    "max_duration": "30 s",
-    "base_mods": { "speed_mod": [ -5 ], "pain_min": [ 1 ], "pain_chance": [ 10 ], "pain_max_val": [ 20 ] },
-    "limb_score_mods": [
-      { "limb_score": "block", "modifier": 0.9 },
-      { "limb_score": "swim", "modifier": 0.7 },
-      { "limb_score": "move_speed", "modifier": 0.8 },
-      { "limb_score": "footing", "modifier": 0.8 },
-      { "limb_score": "balance", "modifier": 0.8 }
-    ],
-    "flags": [ "EFFECT_LIMB_SCORE_MOD" ]
-  },
-  {
-    "type": "effect_type",
-    "id": "winded_arm_l",
-    "name": [ "Winded (Left Arm)" ],
-    "desc": [ "You're short of breath.  Your left arm has impaired function until you recover." ],
+    "id": "winded_arm",
+    "name": [ "Winded" ],
+    "desc": [ "You're short of breath.  Your arm has impaired function until you recover." ],
     "rating": "bad",
     "max_duration": "30 s",
     "base_mods": {
@@ -795,19 +801,44 @@
   },
   {
     "type": "effect_type",
-    "id": "winded_arm_r",
-    "name": [ "Winded (Right Arm)" ],
-    "desc": [ "You're short of breath.  Your right arm has impaired function until you recover." ],
+    "id": "winded_crab_leg",
+    "name": [ "Winded" ],
+    "desc": [ "You're short of breath.  One of your crab legs has impaired function until you recover." ],
     "rating": "bad",
     "max_duration": "30 s",
-    "base_mods": {
-      "dex_mod": [ -1 ],
-      "str_mod": [ -1 ],
-      "speed_mod": [ -5 ],
-      "pain_min": [ 1 ],
-      "pain_chance": [ 10 ],
-      "pain_max_val": [ 20 ]
-    },
+    "base_mods": { "speed_mod": [ -3 ], "pain_min": [ 1 ], "pain_chance": [ 10 ], "pain_max_val": [ 20 ] },
+    "limb_score_mods": [
+      { "limb_score": "block", "modifier": 0.95 },
+      { "limb_score": "move_speed", "modifier": 0.9 },
+      { "limb_score": "footing", "modifier": 0.85 },
+      { "limb_score": "balance", "modifier": 0.9 }
+    ],
+    "flags": [ "EFFECT_LIMB_SCORE_MOD" ]
+  },
+  {
+    "type": "effect_type",
+    "id": "winded_tentacle",
+    "name": [ "Winded" ],
+    "desc": [ "You're short of breath.  One of your tentacles has impaired function until you recover." ],
+    "rating": "bad",
+    "max_duration": "30 s",
+    "base_mods": { "speed_mod": [ -3 ], "pain_min": [ 1 ], "pain_chance": [ 10 ], "pain_max_val": [ 20 ] },
+    "limb_score_mods": [
+      { "limb_score": "block", "modifier": 0.95 },
+      { "limb_score": "move_speed", "modifier": 0.9 },
+      { "limb_score": "footing", "modifier": 0.85 },
+      { "limb_score": "balance", "modifier": 0.9 }
+    ],
+    "flags": [ "EFFECT_LIMB_SCORE_MOD" ]
+  },
+  {
+    "type": "effect_type",
+    "id": "no_power_leg",
+    "name": [ "Low Power" ],
+    "desc": [ "You're low on power.  Your leg is operating in emergency mode and has limited function." ],
+    "rating": "bad",
+    "max_duration": "30 s",
+    "base_mods": { "speed_mod": [ -5 ] },
     "limb_score_mods": [
       { "limb_score": "block", "modifier": 0.5 },
       { "limb_score": "swim", "modifier": 0.5 },
@@ -815,7 +846,54 @@
       { "limb_score": "footing", "modifier": 0.5 },
       { "limb_score": "balance", "modifier": 0.5 }
     ],
-    "flags": [ "EFFECT_LIMB_SCORE_MOD", "EFFECT_LIMB_DISABLE_CONDITIONAL_FLAGS" ]
+    "flags": [ "EFFECT_LIMB_SCORE_MOD" ]
+  },
+  {
+    "type": "effect_type",
+    "id": "no_power_arm",
+    "name": [ "Low Power" ],
+    "desc": [ "You're low on power.  Your arm is operating in emergency mode and has limited function." ],
+    "rating": "bad",
+    "max_duration": "10 s",
+    "base_mods": { "dex_mod": [ -1 ], "str_mod": [ -1 ], "speed_mod": [ -5 ] },
+    "limb_score_mods": [
+      { "limb_score": "lift", "modifier": 0.5 },
+      { "limb_score": "block", "modifier": 0.5 },
+      { "limb_score": "swim", "modifier": 0.5 },
+      { "limb_score": "manip", "modifier": 0.5 },
+      { "limb_score": "grip", "modifier": 0.5 }
+    ],
+    "flags": [ "EFFECT_LIMB_SCORE_MOD" ]
+  },
+  {
+    "type": "effect_type",
+    "id": "no_power_eyes",
+    "name": [ "Low Power" ],
+    "desc": [ "You're low on power.  Your eyes are operating in emergency mode and have limited function." ],
+    "rating": "bad",
+    "max_duration": "10 s",
+    "base_mods": { "per_mod": [ -2 ] },
+    "limb_score_mods": [
+      { "limb_score": "vision", "modifier": 0.5 },
+      { "limb_score": "night_vis", "modifier": 0.5 },
+      { "limb_score": "reaction", "modifier": 0.5 }
+    ],
+    "flags": [ "EFFECT_LIMB_SCORE_MOD" ]
+  },
+  {
+    "type": "effect_type",
+    "id": "no_power_tank_treads",
+    "name": [ "Low Power (Bionic Treads)" ],
+    "desc": [ "You're low on power.  Your bionic treads are operating in emergency mode and have limited function." ],
+    "rating": "bad",
+    "max_duration": "30 s",
+    "base_mods": { "speed_mod": [ -10 ] },
+    "limb_score_mods": [
+      { "limb_score": "block", "modifier": 0.0 },
+      { "limb_score": "swim", "modifier": 0.01 },
+      { "limb_score": "move_speed", "modifier": 0.1 }
+    ],
+    "flags": [ "EFFECT_LIMB_SCORE_MOD" ]
   },
   {
     "type": "effect_type",
@@ -1019,7 +1097,7 @@
     "desc": [ "You have been poisoned!" ],
     "miss_messages": [ [ "You feel bad inside.", 1 ] ],
     "rating": "bad",
-    "immune_bp_flags": [ "BIONIC_LIMB" ],
+    "immune_bp_flags": [ "BIONIC_LIMB", "NON_FLESH_LIMB" ],
     "resist_traits": [ "POISRESIST" ],
     "resist_effects": [ "prophylactic_antivenom" ],
     "pain_sizing": true,
@@ -1029,6 +1107,9 @@
       "per_mod": [ -2, -1 ],
       "dex_mod": [ -1, -1 ],
       "str_mod": [ -2, 0 ],
+      "health_amount": [ -2, -1 ],
+      "health_min": [ -1 ],
+      "health_chance": [ 150, 900 ],
       "pain_min": [ 1 ],
       "pain_chance": [ 150, 900 ],
       "hurt_min": [ 1 ],
@@ -1066,7 +1147,7 @@
     "desc": [ "You have been badly poisoned!" ],
     "miss_messages": [ [ "You feel bad inside.", 2 ] ],
     "rating": "bad",
-    "immune_bp_flags": [ "BIONIC_LIMB" ],
+    "immune_bp_flags": [ "BIONIC_LIMB", "NON_FLESH_LIMB" ],
     "resist_traits": [ "POISRESIST" ],
     "resist_effects": [ "prophylactic_antivenom" ],
     "pain_sizing": true,
@@ -1077,6 +1158,9 @@
       "dex_mod": [ -2 ],
       "str_mod": [ -3, -1 ],
       "speed_mod": [ -10 ],
+      "health_amount": [ -4, -1 ],
+      "health_min": [ -2 ],
+      "health_chance": [ 100, 500 ],
       "pain_min": [ 2 ],
       "pain_chance": [ 100, 500 ],
       "hurt_min": [ 1 ],
@@ -1101,6 +1185,9 @@
       "per_mod": [ -2, -1 ],
       "dex_mod": [ -1, -1 ],
       "str_mod": [ -2, 0 ],
+      "health_amount": [ -3 ],
+      "health_min": [ -1 ],
+      "health_chance": [ 150, 900 ],
       "pain_min": [ 2 ],
       "pain_chance": [ 150, 900 ],
       "hurt_min": [ 2 ],
@@ -1122,7 +1209,7 @@
     "remove_message": "The burning pain subsides, but the damage is done.",
     "show_intensity": false,
     "rating": "bad",
-    "immune_bp_flags": [ "BIONIC_LIMB" ],
+    "immune_bp_flags": [ "BIONIC_LIMB", "NON_FLESH_LIMB" ],
     "resist_traits": [ "POISRESIST" ],
     "blood_analysis_description": "Necrotizing Venom",
     "resist_effects": [ "prophylactic_antivenom" ],
@@ -1135,6 +1222,10 @@
     "max_duration": 2250,
     "//": "30 m to max, 7,5 m overhead, dmg chance scales from 1/13 to 1/3, Pain from 1/20 to 1/5",
     "base_mods": {
+      "health_amount": [ -5 ],
+      "health_min": [ -1 ],
+      "health_chance": [ 20, 100 ],
+      "health_tick": [ 15, 60 ],
       "pain_amount": [ 5, 2 ],
       "pain_min": [ 0, -4 ],
       "pain_chance": [ 20, 100 ],
@@ -1156,7 +1247,7 @@
     "rating": "bad",
     "resist_traits": [ "POISRESIST" ],
     "blood_analysis_description": "Systemic Inflammatory Agents",
-    "immune_bp_flags": [ "BIONIC_LIMB" ],
+    "immune_bp_flags": [ "BIONIC_LIMB", "NON_FLESH_LIMB" ],
     "speed_name": "Poisoned",
     "resist_effects": [ "prophylactic_antivenom" ],
     "max_intensity": 125,
@@ -1173,6 +1264,8 @@
       "stamina_min": [ -5 ],
       "stamina_chance": [ 4.5, 10 ],
       "speed_mod": [ -10, 0 ],
+      "health_min": [ -1 ],
+      "health_chance": [ 300, 1800 ],
       "vomit_chance": [ 15, 150 ],
       "vomit_tick": [ 1200 ]
     },
@@ -1210,8 +1303,8 @@
     "int_decay_tick": 90,
     "int_decay_remove": true,
     "resist_traits": [ "ELFA_NV" ],
-    "immune_bp_flags": [ "BIONIC_LIMB" ],
-    "base_mods": { "per_mod": [ -3, 0 ] },
+    "immune_bp_flags": [ "BIONIC_LIMB", "NON_FLESH_LIMB" ],
+    "base_mods": { "per_mod": [ -3, 0 ], "health_amount": [ -3 ], "health_min": [ -1 ], "health_chance": [ 300, 1800 ] },
     "scaling_mods": { "per_mod": [ -2, -1 ] },
     "limb_score_mods": [
       { "limb_score": "vision", "modifier": 0.75, "resist_modifier": 1.0, "scaling": -0.25, "resist_scaling": -0.1 },
@@ -1232,7 +1325,15 @@
     "int_decay_tick": 100,
     "int_decay_remove": true,
     "resist_traits": [ "PAINRESIST" ],
-    "base_mods": { "pain_amount": [ 10, 2 ], "pain_min": [ 5, 1 ], "pain_chance": [ 10, 20 ], "pain_tick": [ 5 ] },
+    "base_mods": {
+      "health_amount": [ -3 ],
+      "health_min": [ -1 ],
+      "health_chance": [ 150, 900 ],
+      "pain_amount": [ 10, 2 ],
+      "pain_min": [ 5, 1 ],
+      "pain_chance": [ 10, 20 ],
+      "pain_tick": [ 5 ]
+    },
     "scaling_mods": { "pain_min": [ 5, 1 ], "pain_chance": [ -1, 0 ] }
   },
   {
@@ -1249,6 +1350,9 @@
       "dex_mod": [ -1 ],
       "str_mod": [ -3, -1 ],
       "speed_mod": [ -20 ],
+      "health_amount": [ -10 ],
+      "health_min": [ -1 ],
+      "health_chance": [ 300, 900 ],
       "pain_min": [ 1 ],
       "pain_chance": [ 300, 900 ],
       "vomit_chance": [ 600, 1200 ]
@@ -1284,11 +1388,17 @@
     "rating": "bad",
     "max_intensity": 20,
     "resist_traits": [ "POISRESIST" ],
-    "immune_bp_flags": [ "BIONIC_LIMB" ],
+    "immune_bp_flags": [ "BIONIC_LIMB", "NON_FLESH_LIMB" ],
     "resist_effects": [ "prophylactic_antivenom" ],
     "int_add_val": 1,
     "int_decay_tick": 600,
-    "base_mods": { "dex_mod": [ -0.34, -0.17 ], "speed_mod": [ -5, -3 ] },
+    "base_mods": {
+      "dex_mod": [ -0.34, -0.17 ],
+      "speed_mod": [ -5, -3 ],
+      "health_amount": [ -3 ],
+      "health_min": [ -1 ],
+      "health_chance": [ 200, 750 ]
+    },
     "scaling_mods": { "dex_mod": [ -0.34, -0.17 ], "speed_mod": [ -5, -3 ] },
     "limb_score_mods": [
       {
@@ -2162,6 +2272,27 @@
   },
   {
     "type": "effect_type",
+    "id": "mutagen_interstice",
+    "name": [ "Interstitial Mutation", "Interstitial Transformation", "Interstitial Metamorphosis" ],
+    "desc": [ "You consumed some interdimensional contaminant.", "Who said that?", "You see all the colors of space." ],
+    "max_intensity": 3,
+    "resist_traits": [ "THRESH_INTERSTICE" ],
+    "base_mods": {
+      "hurt_min": [ 1 ],
+      "hurt_max": [ 2 ],
+      "hurt_chance": [ -22 ],
+      "hurt_tick": [ 200 ],
+      "pain_min": [ 1 ],
+      "pain_max": [ 2 ],
+      "pain_chance": [ 50 ],
+      "pain_tick": [ 75 ]
+    },
+    "scaling_mods": { "per_mod": [ 2.5 ], "int_mod": [ 1 ], "hurt_chance": [ 21, 0 ], "pain_chance": [ -15 ] },
+    "rating": "bad",
+    "blood_analysis_description": "Interdimensional Contamination"
+  },
+  {
+    "type": "effect_type",
     "id": "beartrap",
     "name": [ "Stuck in a Beartrap" ],
     "desc": [ "You can't move until you get free!" ],
@@ -2283,6 +2414,7 @@
     "max_intensity": 4,
     "int_decay_tick": 40,
     "scaling_mods": { "str_mod": [ -1 ], "dex_mod": [ -1 ], "cough_chance": [ 10 ] },
+    "immune_flags": [ "INHALED_TOXIN_IMMUNE" ],
     "limb_score_mods": [
       { "limb_score": "breathing", "resist_modifier": 1, "scaling": -0.25 },
       { "limb_score": "reaction", "resist_modifier": 1, "scaling": -0.1 },
@@ -2304,6 +2436,7 @@
     "harmful_cough": true,
     "max_duration": "30 m",
     "resist_effects": [ "steroid_eye" ],
+    "immune_flags": [ "INHALED_TOXIN_IMMUNE" ],
     "base_mods": { "str_mod": [ -2 ], "dex_mod": [ -2 ], "per_mod": [ -5, -2 ], "speed_mod": [ -10 ], "cough_chance": [ 5 ] },
     "limb_score_mods": [
       { "limb_score": "vision", "modifier": 0.5, "resist_modifier": 0.75 },
@@ -2793,19 +2926,36 @@
   {
     "type": "effect_type",
     "id": "fungus",
+    "name": [ "Bumpy skin", "Itchy skin", "Sloughing flesh", "Crumbling self", "Reformation" ],
+    "desc": [
+      "Your skin has little bumps.",
+      "Your skin is pale and the ground inches closer.",
+      "Your skin is pale and the ground inches closer.  You can taste rot on your breath, and you feel like reaching the sky.",
+      "Your skin is pale and covered in gross sores.  It feels like you're being pushed out from the inside.",
+      "You are on the path to something greater than you will ever be."
+    ],
+    "death_msg": "You succumb to your reformation.",
     "apply_memorial_log": "Contracted a fungal infection.",
     "remove_memorial_log": "Cured the fungal infection.",
-    "miss_messages": [ [ "You feel sick inside.", 1 ] ],
-    "speed_name": "Itchy skin",
-    "remove_message": "The itching in your skin fades away.",
-    "rating": "bad",
-    "max_intensity": 3,
-    "int_dur_factor": "6 h",
-    "max_duration": "18 h",
+    "chance_kill": [ [ -1, 1 ], [ -1, 1 ], [ -1, 1 ], [ 1, 100000 ] ],
+    "chance_kill_resist": [ [ -1, 1 ], [ -1, 1 ], [ -1, 1 ], [ 1, 2000000 ] ],
+    "death_event": "dies_of_infection",
     "resist_traits": [ "POISRESIST" ],
     "resist_effects": [ "antifungal" ],
-    "base_mods": { "speed_mod": [ -10 ], "str_mod": [ -1 ], "dex_mod": [ -1 ] },
-    "blood_analysis_description": "Fungal Infection"
+    "max_intensity": 5,
+    "rating": "bad",
+    "show_intensity": false,
+    "harmful_cough": true,
+    "base_mods": {
+      "cough_chance": [ -10, -10 ],
+      "cough_chance_bot": [ 1000, 10000 ],
+      "pain_chance": [ -10, -10 ],
+      "pain_chance_bot": [ 1000, 10000 ],
+      "pain_min": [ 1, 0 ],
+      "pain_max": [ 5, 1 ]
+    },
+    "blood_analysis_description": "Fungal Infection",
+    "scaling_mods": { "cough_chance": [ 5.5, 3.5 ], "cough_chance_bot": [ 1, 5 ], "pain_chance": [ 5.5, 3.5 ], "pain_chance_bot": [ 1, 5 ] }
   },
   {
     "type": "effect_type",
@@ -2817,6 +2967,7 @@
     "miss_messages": [ [ "The world spins.", 2 ] ],
     "harmful_cough": true,
     "max_duration": "40 m",
+    "immune_flags": [ "INHALED_TOXIN_IMMUNE" ],
     "base_mods": {
       "str_mod": [ -1 ],
       "dex_mod": [ -2 ],
@@ -2855,6 +3006,7 @@
       "cough_chance": [ 50 ],
       "vomit_chance": [ 4000 ]
     },
+    "immune_flags": [ "INHALED_TOXIN_IMMUNE" ],
     "limb_score_mods": [
       { "limb_score": "vision", "modifier": 0.45 },
       { "limb_score": "night_vis", "modifier": 0.6 },
@@ -2972,6 +3124,14 @@
   },
   {
     "type": "effect_type",
+    "id": "bloody_feet",
+    "name": [ "Bloody Feet" ],
+    "desc": [ "Your feet are covered in blood!" ],
+    "remove_message": "Your feet are no longer bloody.",
+    "rating": "neutral"
+  },
+  {
+    "type": "effect_type",
     "id": "bleed",
     "name": [
       "Minor Bleeding",
@@ -3067,6 +3227,39 @@
     "max_duration": 2400,
     "scaling_mods": { "str_mod": [ -0.1 ], "per_mod": [ -0.1 ] },
     "show_in_info": true
+  },
+  {
+    "type": "effect_type",
+    "id": "lung_collapse",
+    "name": [ "Lung Collapse" ],
+    "desc": [ "You have difficulties breathing!" ],
+    "rating": "bad",
+    "max_intensity": 2,
+    "//": "intensity 1 - one of two lungs is collapsed; intensity 2 - both lungs are collapsed",
+    "base_mods": { "hurt_amount": [ 1 ], "hurt_tick": [ 4 ] },
+    "enchantments": [
+      {
+        "condition": "ALWAYS",
+        "values": [ { "value": "SPEED", "multiply": { "math": [ "u_effect_intensity('lung_collapse') * -0.25" ] } } ]
+      }
+    ],
+    "chance_kill": [ [ 0, 1 ], [ 1, 120 ] ],
+    "show_in_info": true
+  },
+  {
+    "type": "effect_type",
+    "id": "revived_marker",
+    "//COMMENT": "Hardcoded dummy effect to track a monster as revived. Applied and checked in C++ only.",
+    "name": [ "Revived" ],
+    "desc": [ "" ],
+    "show_in_info": false
+  },
+  {
+    "type": "effect_type",
+    "id": "berserk",
+    "//COMMENT": "Hardcoded effect to track a pc as berserk. Applied and checked in C++ only.",
+    "name": [ "RAGE" ],
+    "desc": [ "Uncontrollably raging.  You cannot flee from hostiles." ]
   },
   {
     "type": "effect_type",
@@ -3194,7 +3387,7 @@
     "desc": [ "Your %s is frostnipped and has gone numb.", "Your %s is frostbitten!  Its tissues are frozen from the cold!" ],
     "part_descs": true,
     "speed_name": "Frostbite",
-    "immune_bp_flags": [ "BIONIC_LIMB" ],
+    "immune_bp_flags": [ "BIONIC_LIMB", "NON_FLESH_LIMB" ],
     "dur_add_perc": 0,
     "max_intensity": 2,
     "scaling_mods": { "speed_mod": [ -5 ] },
@@ -3213,7 +3406,7 @@
     "id": "frostbite_recovery",
     "name": [ "Defrosting" ],
     "desc": [ "Your %s is starting to feel the damage cold has wrought." ],
-    "immune_bp_flags": [ "BIONIC_LIMB" ],
+    "immune_bp_flags": [ "BIONIC_LIMB", "NON_FLESH_LIMB" ],
     "part_descs": true,
     "base_mods": { "pain_max_val": [ 40 ], "pain_chance": [ 2 ], "pain_min": [ 1 ] }
   },
@@ -3225,7 +3418,7 @@
     "main_parts_only": true,
     "part_descs": true,
     "miss_messages": [ [ "Your blisters distract you", 1 ] ],
-    "immune_bp_flags": [ "BIONIC_LIMB" ],
+    "immune_bp_flags": [ "BIONIC_LIMB", "NON_FLESH_LIMB" ],
     "base_mods": {
       "dex_mod": [ -1 ],
       "str_mod": [ -1 ],
@@ -3240,7 +3433,7 @@
   {
     "type": "effect_type",
     "id": "dermatik",
-    "immune_bp_flags": [ "BIONIC_LIMB" ],
+    "immune_bp_flags": [ "BIONIC_LIMB", "NON_FLESH_LIMB" ],
     "blood_analysis_description": "Insect Parasite",
     "vitamins": [
       { "vitamin": "dermatik_larva_size", "rate": [ [ 1, 1 ] ], "tick": [ "1 m" ] },
@@ -3266,11 +3459,11 @@
   {
     "type": "effect_type",
     "id": "dermatik_visible",
-    "name": [ "Wriggling Skin", "Crawling Lump", "Distended Flesh" ],
+    "name": [ "Wriggling Skin", "Fed Upon", "Faint" ],
     "desc": [
-      "You can feel something wriggling beneath the skin…",
-      "There's a small lump under your skin, it shifts and writhes with a life of its own…",
-      "An area of your flesh bulges unnaturally, stretched by the presence of something inside.  It feels like it's desperately trying to push its way out…"
+      "Maggots the size of eggs roil beneath your skin.",
+      "Rippling bulges traverse your stomach.  If you strain your ears, you can hear the larvae slurping at your intestines.",
+      "Thick, black bruises run from where the dermatik stung you to the center of your chest.  You think you hear the pupae gnawing at your ribcage, and it sounds like rest.  Perhaps you should sit and listen to it for a while."
     ],
     "rating": "bad",
     "max_intensity": 3,
@@ -3288,7 +3481,7 @@
     "resist_effects": [ "took_flumed", "took_antihistamine" ],
     "main_parts_only": true,
     "show_in_info": true,
-    "immune_bp_flags": [ "BIONIC_LIMB" ],
+    "immune_bp_flags": [ "BIONIC_LIMB", "NON_FLESH_LIMB" ],
     "max_intensity": 3,
     "base_mods": { "str_mod": [ -0.34 ], "int_mod": [ -1 ] },
     "scaling_mods": { "str_mod": [ -0.34 ], "int_mod": [ -1 ] }
@@ -3323,14 +3516,8 @@
     "rating": "bad",
     "resist_effects": [ "took_flumed" ],
     "immune_flags": [ "NO_DISEASE" ],
-    "base_mods": {
-      "thirst_tick": [ 3600 ],
-      "thirst_min": [ 1 ],
-      "sleepiness_tick": [ 600 ],
-      "sleepiness_min": [ 1 ],
-      "str_mod": [ -1, 0 ],
-      "cough_chance": [ 600, 0 ]
-    }
+    "base_mods": { "thirst_tick": [ 3600 ], "thirst_min": [ 1 ], "str_mod": [ -1, 0 ], "cough_chance": [ 600, 0 ] },
+    "enchantments": [ { "values": [ { "value": "SLEEPINESS", "multiply": 0.025 }, { "value": "SLEEPINESS_REGEN", "multiply": -0.025 } ] } ]
   },
   {
     "//": "For player, indistinguishable from pre_cold, but separate here to allow for separate resistances from flu shot/antibodies.",
@@ -3345,14 +3532,8 @@
     "rating": "bad",
     "resist_effects": [ "took_flumed" ],
     "immune_flags": [ "NO_DISEASE" ],
-    "base_mods": {
-      "thirst_tick": [ 3600 ],
-      "thirst_min": [ 1 ],
-      "sleepiness_tick": [ 600 ],
-      "sleepiness_min": [ 1 ],
-      "str_mod": [ -1, 0 ],
-      "cough_chance": [ 600, 0 ]
-    }
+    "base_mods": { "thirst_tick": [ 3600 ], "thirst_min": [ 1 ], "str_mod": [ -1, 0 ], "cough_chance": [ 600, 0 ] },
+    "enchantments": [ { "values": [ { "value": "SLEEPINESS", "multiply": 0.05 }, { "value": "SLEEPINESS_REGEN", "multiply": -0.05 } ] } ]
   },
   {
     "type": "effect_type",
@@ -3369,14 +3550,21 @@
     "base_mods": {
       "thirst_tick": [ 1800 ],
       "thirst_min": [ 1 ],
-      "sleepiness_tick": [ 300 ],
-      "sleepiness_min": [ 1 ],
       "str_mod": [ -3, -1 ],
       "dex_mod": [ -1, 0 ],
       "per_mod": [ -1, 0 ],
       "int_mod": [ -2, -1 ],
       "cough_chance": [ 300, 0 ]
     },
+    "enchantments": [
+      {
+        "values": [
+          { "value": "SLEEPINESS", "multiply": 0.05 },
+          { "value": "SLEEPINESS_REGEN", "multiply": -0.05 },
+          { "value": "SLEEPY", "add": -5 }
+        ]
+      }
+    ],
     "blood_analysis_description": "Viral Infection"
   },
   {
@@ -3396,8 +3584,6 @@
     "base_mods": {
       "thirst_tick": [ 1800 ],
       "thirst_min": [ 1 ],
-      "sleepiness_tick": [ 300 ],
-      "sleepiness_min": [ 1 ],
       "str_mod": [ -4, -2 ],
       "dex_mod": [ -2, 0 ],
       "per_mod": [ -1, 0 ],
@@ -3407,6 +3593,15 @@
       "cough_chance": [ 300, 0 ],
       "vomit_chance": [ 3600, 7200 ]
     },
+    "enchantments": [
+      {
+        "values": [
+          { "value": "SLEEPINESS", "multiply": 0.15 },
+          { "value": "SLEEPINESS_REGEN", "multiply": -0.15 },
+          { "value": "SLEEPY", "add": -10 }
+        ]
+      }
+    ],
     "blood_analysis_description": "Viral Infection"
   },
   {
@@ -3538,10 +3733,8 @@
       "venom_dmg",
       "venom_weaken",
       "winded",
-      "winded_leg_l",
-      "winded_leg_r",
-      "winded_arm_l",
-      "winded_arm_r"
+      "winded_leg",
+      "winded_arm"
     ],
     "base_mods": { "str_mod": [ -1 ], "dex_mod": [ -2 ], "per_mod": [ -2 ], "int_mod": [ -1 ] },
     "scaling_mods": { "str_mod": [ 2 ], "dex_mod": [ 3 ], "per_mod": [ 3 ], "int_mod": [ 1 ] },
@@ -3557,7 +3750,7 @@
     "rating": "good",
     "max_intensity": 2,
     "int_dur_factor": "50 s",
-    "removes_effects": [ "winded", "winded_leg_l", "winded_leg_r", "winded_arm_l", "winded_arm_r" ],
+    "removes_effects": [ "winded", "winded_leg", "winded_arm" ],
     "base_mods": { "speed_mod": [ -5 ], "dex_mod": [ -2 ], "per_mod": [ -1 ], "int_mod": [ -2 ] },
     "scaling_mods": {
       "speed_mod": [ 15 ],
@@ -3581,7 +3774,7 @@
     "miss_messages": [ [ "Your comedown throws you off.", 1 ] ],
     "max_intensity": 2,
     "int_dur_factor": "150 s",
-    "removes_effects": [ "winded", "winded_leg_l", "winded_leg_r", "winded_arm_l", "winded_arm_r" ],
+    "removes_effects": [ "winded", "winded_leg", "winded_arm" ],
     "base_mods": {
       "speed_mod": [ -10 ],
       "str_mod": [ -2 ],
@@ -3649,7 +3842,8 @@
       "sleepiness_tick": [ 9 ],
       "stamina_min": [ 8 ]
     },
-    "blood_analysis_description": "Methamphetamines"
+    "blood_analysis_description": "Methamphetamines",
+    "flags": [ "CANNOT_SLEEP" ]
   },
   {
     "type": "effect_type",
@@ -3661,6 +3855,7 @@
     ],
     "max_intensity": 2,
     "int_dur_factor": "10 m",
+    "immune_flags": [ "INHALED_TOXIN_IMMUNE" ],
     "scaling_mods": { "vomit_chance": [ 500 ] },
     "blood_analysis_description": "Nicotine"
   },
@@ -3683,6 +3878,7 @@
     "apply_message": "You feel lightheaded.",
     "miss_messages": [ [ "That critter's jumping around like a jitterbug!  It needs to mellow out.", 1 ] ],
     "base_mods": { "per_mod": [ -1 ] },
+    "immune_flags": [ "INHALED_TOXIN_IMMUNE" ],
     "enchantments": [ { "values": [ { "value": "VOMIT_MUL", "multiply": -0.9 } ] } ],
     "blood_analysis_description": "Intoxicant: THC"
   },
@@ -3858,6 +4054,7 @@
     "remove_message": "The slackness leaves your muscles.",
     "rating": "bad",
     "base_mods": { "str_mod": [ -3 ], "dex_mod": [ -3 ], "int_mod": [ -2 ], "per_mod": [ -4 ] },
+    "immune_flags": [ "INHALED_TOXIN_IMMUNE" ],
     "limb_score_mods": [
       { "limb_score": "reaction", "modifier": 0.5 },
       { "limb_score": "move_speed", "modifier": 0.75 },
@@ -3927,7 +4124,7 @@
     "apply_message": "Your skin starts burning around some of your scratches.  Some aspirin might relieve the effects.",
     "remove_message": "The fever breaks.",
     "rating": "bad",
-    "immune_bp_flags": [ "BIONIC_LIMB" ],
+    "immune_bp_flags": [ "BIONIC_LIMB", "NON_FLESH_LIMB" ],
     "resist_effects": [ "aspirin" ],
     "base_mods": {
       "stamina_min": [ -50 ],
@@ -4428,6 +4625,7 @@
     "id": "mending",
     "name": [ "Started Recovery", "Recovering", "Mostly Recovered" ],
     "desc": [ "This damaged limb is slowly regaining its functions." ],
+    "immune_bp_flags": [ "BIONIC_LIMB" ],
     "//": "Duration is 10 days, but the actual time taken is probabilistic.",
     "max_duration": "10 d",
     "int_dur_factor": "60 h",
@@ -4438,7 +4636,7 @@
     "type": "effect_type",
     "id": "disabled",
     "name": [ { "ctxt": "physically", "str": "Disabled" } ],
-    "desc": [ "This limb is damaged beyond use and may require a splint to recover." ],
+    "desc": [ "This limb is damaged beyond use and may require a splint or some other intervention to recover." ],
     "//": "This sounds weird. We need <bp_affected> tag or something",
     "apply_message": "Your limb breaks!",
     "remove_message": "The broken limb has mended.",
@@ -4613,8 +4811,8 @@
     "desc": [ "You are under the effects of a stomach soother." ],
     "int_add_val": 1,
     "max_intensity": 3,
-    "base_mods": { "vomit_tick": [ 60 ], "health_chance": [ 1500 ], "health_min": [ 1 ] },
-    "scaling_mods": { "health_min": [ -1.5 ], "health_min_val": [ -2 ], "vomit_tick": [ 120 ] },
+    "base_mods": { "vomit_tick": [ 60 ] },
+    "scaling_mods": { "vomit_tick": [ 120 ] },
     "max_duration": 14400,
     "dur_add_perc": 70
   },
@@ -4771,6 +4969,7 @@
     "miss_messages": [ [ "You feel groggy in this sweltering, foul air.", 2 ] ],
     "harmful_cough": false,
     "base_mods": { "cough_chance": [ -1002 ] },
+    "immune_flags": [ "INHALED_TOXIN_IMMUNE" ],
     "scaling_mods": {
       "str_mod": [ -0.25 ],
       "per_mod": [ -0.5 ],
@@ -4902,7 +5101,7 @@
   {
     "type": "effect_type",
     "id": "hunger_full",
-    "name": [ "Full" ],
+    "name": [ { "ctxt": "hunger state", "str": "Full" } ],
     "desc": [ "You feel quite full, and a bit sluggish." ],
     "apply_message": "You feel quite full, and a bit sluggish.",
     "rating": "bad",
@@ -4955,7 +5154,7 @@
     "id": "weakened_inertia",
     "type": "effect_type",
     "name": [ "Weakened Inertia" ],
-    "desc": [ "Your body moves strangely easily, as if it weighted less." ],
+    "desc": [ "Your body moves strangely easily, as if it weighed less." ],
     "apply_message": "Your inertia itself is damaged, but the outcome seems suspiciously beneficial.",
     "remove_message": "Reality reasserts itself and your inertia returns to normal.",
     "rating": "good",
@@ -5038,6 +5237,18 @@
     "enchantments": [ { "values": [ { "value": "SPEED", "add": { "global_val": "portal_dungeon_slow_strength", "default": -1 } } ] } ]
   },
   {
+    "id": "effect_portal_storm_dungeon_time_tracker",
+    "//": "Hidden effect, tracks how long you've been in the portal storm dungeon.  Increments by 1 every minute",
+    "type": "effect_type",
+    "name": [ "" ],
+    "desc": [ "" ],
+    "show_intensity": false,
+    "max_intensity": 250000,
+    "int_add_val": 1,
+    "int_decay_step": 1,
+    "int_decay_tick": 60
+  },
+  {
     "type": "effect_type",
     "id": "nvg_green",
     "name": [ "Night Vision Goggles (Green)" ],
@@ -5055,6 +5266,7 @@
     "miss_messages": [ [ "Your lungs burn from the glowing gas.", 1 ] ],
     "harmful_cough": true,
     "max_duration": "10 m",
+    "immune_flags": [ "INHALED_TOXIN_IMMUNE" ],
     "base_mods": { "str_mod": [ -1 ], "dex_mod": [ -1 ], "cough_chance": [ 10 ] },
     "show_in_info": true
   },
@@ -5306,6 +5518,12 @@
   },
   {
     "type": "effect_type",
+    "id": "a_turncoat_to_the_end",
+    "name": [ "Turncoat or fool?" ],
+    "//": "Used to display the special end screen if you died on the Hub 01 surgical table."
+  },
+  {
+    "type": "effect_type",
     "//": "Horrible hack to apply vision flag. Set in C++ basecamp::start_crafting()",
     "id": "HACK_camp_vision_for_npc",
     "name": [ "" ],
@@ -5544,5 +5762,337 @@
     "desc": [ "" ],
     "limb_score_mods": [ { "limb_score": "breathing", "modifier": 0.9 } ],
     "flags": [ "EFFECT_LIMB_SCORE_MOD" ]
+  },
+  {
+    "type": "effect_type",
+    "id": "effect_claw_manipulation_penalty",
+    "//": "Hidden effect, provides the limb score penalty from Claws",
+    "name": [ "" ],
+    "desc": [ "" ],
+    "limb_score_mods": [ { "limb_score": "manip", "modifier": 0.95 } ],
+    "flags": [ "EFFECT_LIMB_SCORE_MOD" ]
+  },
+  {
+    "type": "effect_type",
+    "id": "effect_claw_st_manipulation_penalty",
+    "//": "Hidden effect, provides the limb score penalty from Stainless Claws",
+    "name": [ "" ],
+    "desc": [ "" ],
+    "limb_score_mods": [ { "limb_score": "manip", "modifier": 0.9 } ],
+    "flags": [ "EFFECT_LIMB_SCORE_MOD" ]
+  },
+  {
+    "type": "effect_type",
+    "id": "effect_shorter_fingers_manipulation_penalty",
+    "//": "Hidden effect, provides the limb score penalty from Stubby Fingers",
+    "name": [ "" ],
+    "desc": [ "" ],
+    "limb_score_mods": [ { "limb_score": "manip", "modifier": 0.95 } ],
+    "flags": [ "EFFECT_LIMB_SCORE_MOD" ]
+  },
+  {
+    "type": "effect_type",
+    "id": "effect_insect_wings_muscle_veh_boost",
+    "//": "Hidden effect, provides the muscle vehicle boost from active insect wings",
+    "name": [ "" ],
+    "desc": [ "" ],
+    "flags": [ "MUSCLE_VEH_BOOST" ]
+  },
+  {
+    "type": "effect_type",
+    "id": "effect_dextrous_paws_no_practice_manipulation_penalty",
+    "//": "Hidden effect, provides the limb score penalty from Little or Dextrous Paws when you haven't practiced",
+    "name": [ "Clumsy Fingers" ],
+    "desc": [ "You're still getting used to these new paws.  Maybe you need some practice." ],
+    "limb_score_mods": [ { "limb_score": "manip", "modifier": 0.75 } ],
+    "flags": [ "EFFECT_LIMB_SCORE_MOD" ]
+  },
+  {
+    "type": "effect_type",
+    "id": "monster_locked_on",
+    "//": "Applied to monsters after they first establish line-of-sight to the avatar.",
+    "name": [ "" ],
+    "desc": [ "" ],
+    "max_duration": "2 minutes"
+  },
+  {
+    "id": "effect_monster_no_double_cast",
+    "type": "effect_type",
+    "//": "Hidden effect, used for cooldown manipulations",
+    "max_intensity": 100,
+    "name": [ "" ],
+    "desc": [ "" ]
+  },
+  {
+    "id": "nauseating_smell",
+    "type": "effect_type",
+    "name": [ "Nauseating Stench" ],
+    "desc": [ "Something smells unbelievably foul." ],
+    "apply_message": "You are assaulted by one of the most vile smells you've ever smelled.",
+    "remove_message": "The last traces of the foul stench leave your nostrils.",
+    "rating": "bad",
+    "max_duration": 120,
+    "immune_flags": [ "INHALED_TOXIN_IMMUNE" ],
+    "base_mods": { "str_mod": [ -1 ], "dex_mod": [ -1 ], "cough_chance": [ 8 ], "vomit_chance": [ 15 ], "vomit_tick": [ 10 ] }
+  },
+  {
+    "type": "effect_type",
+    "id": "nl_phase_goo",
+    "name": [ "Out of phase" ],
+    "desc": [
+      "Your body is partially out of phase with reality.  You move much more slowly, but you might be able to phase through some obstacles with ease."
+    ],
+    "apply_message": "You're coated in out-of-phase goo!",
+    "remove_message": "Your body returns to its normal phase.",
+    "rating": "bad",
+    "max_intensity": 1,
+    "enchantments": [
+      {
+        "values": [
+          { "value": "MOVE_COST", "multiply": 0.75 },
+          { "value": "MOVECOST_OBSTACLE_MOD", "multiply": -1 },
+          { "value": "PHASE_DISTANCE", "add": 1 }
+        ]
+      }
+    ],
+    "show_in_info": true
+  },
+  {
+    "id": "effect_scarlet_atmopshere",
+    "type": "effect_type",
+    "//": "A nitrogen-rich atmosphere with trace amounts of Bromine, Phosgene, and Nitrogen dioxide.  Also some uknown chemical that, in sufficient quantities, causes death of blood cells when inhaled.  Insidious killer.",
+    "name": [ "Scarlet Atmosphere" ],
+    "desc": [ "You've been breathing in an alien atmosphere.  Breathing is difficult." ],
+    "remove_message": "Your head clears.",
+    "rating": "bad",
+    "blood_analysis_description": "HNO3, HNO2, HBr, HBrO",
+    "max_intensity": 125,
+    "max_effective_intensity": 100,
+    "max_duration": 18000,
+    "int_dur_factor": 144,
+    "dur_add_perc": 500,
+    "harmful_cough": false,
+    "immune_flags": [ "INHALED_TOXIN_IMMUNE" ],
+    "base_mods": {
+      "stamina_amount": [ -200 ],
+      "stamina_min": [ -100 ],
+      "stamina_chance": [ 10 ],
+      "health_min": [ -1 ],
+      "health_chance": [ 3000 ],
+      "cough_chance": [ 150 ]
+    },
+    "scaling_mods": { "stamina_min": [ -1 ], "stamina_amount": [ -2 ], "stamina_chance": [ 0 ] },
+    "limb_score_mods": [ { "limb_score": "balance", "modifier": 0.8 }, { "limb_score": "reaction", "modifier": 0.8 } ],
+    "flags": [ "EFFECT_LIMB_SCORE_MOD" ]
+  },
+  {
+    "id": "effect_scarlet_water",
+    "type": "effect_type",
+    "//": "A nitrogen-rich atmosphere of the scarlet sea makes this water midly acidic, with trace amounts of dissolved Bromide.",
+    "name": [ "Drank Acrid Water" ],
+    "desc": [ "That yellowish water isn't sitting right with you." ],
+    "remove_message": "The acrid taste in your mouth subsides, and your head clears.",
+    "miss_messages": [ [ "Your guts feel awful.", 1 ] ],
+    "rating": "bad",
+    "blood_analysis_description": "Bromide",
+    "resist_traits": [ "POISRESIST" ],
+    "max_intensity": 5,
+    "base_mods": {
+      "per_mod": [ -1, 0 ],
+      "dex_mod": [ -1, 0 ],
+      "str_mod": [ -1, 0 ],
+      "speed_mod": [ -20, 0 ],
+      "health_min": [ -2, -1 ],
+      "health_chance": [ 300, 900 ],
+      "vomit_chance": [ 2400, 7200 ],
+      "vomit_tick": [ 1200 ]
+    },
+    "scaling_mods": { "vomit_tick": [ -225 ], "per_mod": [ -0.5 ], "dex_mod": [ -0.5 ], "str_mod": [ -0.5 ] },
+    "limb_score_mods": [ { "limb_score": "balance", "modifier": 0.8 }, { "limb_score": "reaction", "modifier": 0.8 } ],
+    "flags": [ "EFFECT_LIMB_SCORE_MOD" ]
+  },
+  {
+    "type": "effect_type",
+    "id": "scarlet_storm_lungs",
+    "name": [ "Strange Lung Irritation" ],
+    "blood_analysis_description": "Trace: HNO3, HNO2, HBr, HBrO",
+    "desc": [ "You've been breathing strange mist and fog, and it doesn't feel quite right." ],
+    "remove_message": "You suddenly feel like you can breath again.",
+    "max_intensity": 125,
+    "max_effective_intensity": 100,
+    "max_duration": 18000,
+    "int_dur_factor": 144,
+    "dur_add_perc": 500,
+    "immune_flags": [ "INHALED_TOXIN_IMMUNE" ],
+    "base_mods": {
+      "stamina_amount": [ -50 ],
+      "stamina_min": [ -25 ],
+      "stamina_chance": [ 75 ],
+      "health_min": [ -1 ],
+      "health_chance": [ 6000 ],
+      "cough_chance": [ 150 ]
+    },
+    "limb_score_mods": [ { "limb_score": "breathing", "resist_modifier": 1, "scaling": -0.005 } ],
+    "flags": [ "EFFECT_LIMB_SCORE_MOD" ],
+    "show_in_info": true
+  },
+  {
+    "id": "effect_temporary_levitation",
+    "type": "effect_type",
+    "//": "Hidden effect, keeps you from falling in the portal dungeon briefly and also prevents infinite trap teleporting",
+    "name": [ "" ],
+    "desc": [ "" ],
+    "flags": [ "LEVITATION" ]
+  },
+  {
+    "id": "effect_portal_dungeon_multi_trigger_limiter",
+    "type": "effect_type",
+    "//": "Hidden effect, prevents infinite trap teleporting in the portal dungeon",
+    "name": [ "" ],
+    "desc": [ "" ]
+  },
+  {
+    "id": "effect_portal_storm_dungeon_time_tracker",
+    "type": "effect_type",
+    "//": "Hidden effect, tracks how long you've been in the portal storm dungeon",
+    "name": [ "" ],
+    "desc": [ "" ],
+    "int_decay_step": 1,
+    "int_decay_tick": 120
+  },
+  {
+    "type": "effect_type",
+    "id": "effect_zero_manip",
+    "//": "Hidden effect, sets manip to 0 so you drop what you're holding",
+    "name": [ "" ],
+    "desc": [ "" ],
+    "limb_score_mods": [ { "limb_score": "manip", "modifier": 0 } ],
+    "flags": [ "EFFECT_LIMB_SCORE_MOD" ]
+  },
+  {
+    "type": "effect_type",
+    "id": "effect_mon_feral_serum_user_armus",
+    "name": [ "" ],
+    "desc": [ "" ],
+    "rating": "mixed",
+    "enchantments": [
+      {
+        "incoming_damage_mod": [
+          { "type": "bash", "multiply": -0.75 },
+          { "type": "cut", "multiply": -0.666 },
+          { "type": "stab", "multiply": -0.5 },
+          { "type": "bullet", "multiply": -0.2 }
+        ]
+      }
+    ]
+  },
+  {
+    "type": "effect_type",
+    "id": "bio_creeyncaggii_bonus_human",
+    "name": [ "Deja Vu" ],
+    "desc": [
+      "Your arms and fingers twitch with muscle memory you don't recall having.  How long have you been fighting the undead?"
+    ],
+    "rating": "good",
+    "base_mods": { "hit_mod": [ 1.1 ], "dodge_mod": [ 1.1 ] },
+    "enchantments": [ { "condition": "ALWAYS", "values": [ { "value": "WEAPON_DISPERSION", "add": -0.05 } ] } ]
+  },
+  {
+    "type": "effect_type",
+    "id": "bio_creeyncaggii_bonus_cyberframe",
+    "name": [ "Memento Mortuorum" ],
+    "desc": [ "Your cyberframe moves with memories you don't recall - digital dreams of forgotten battles with the Enemy." ],
+    "rating": "good",
+    "base_mods": { "hit_mod": [ 1.25 ], "dodge_mod": [ 1.25 ] },
+    "enchantments": [ { "condition": "ALWAYS", "values": [ { "value": "WEAPON_DISPERSION", "add": -0.25 } ] } ]
+  },
+  {
+    "type": "effect_type",
+    "id": "effect_skeleton_hulk_charge_up",
+    "name": [ "Winded up" ],
+    "desc": [ "The monsters arm is winded up, as if it got ready to cleave you." ],
+    "remove_message": "messages",
+    "rating": "good",
+    "max_intensity": 1,
+    "int_add_val": 1,
+    "show_in_info": true
+  },
+  {
+    "type": "effect_type",
+    "id": "effect_skeleton_hulk_charge_removal",
+    "name": [ "" ],
+    "desc": [ "" ],
+    "removes_effects": [ "effect_skeleton_hulk_charge_up" ],
+    "remove_message": "message"
+  },
+  {
+    "type": "effect_type",
+    "id": "effect_mom_sensed_minds",
+    "//": "Used in Mind Over Matter-only dialogue choices, so the same option doesn't keep showing up after you've already done it once",
+    "name": [ "" ],
+    "desc": [ "" ]
+  },
+  {
+    "id": "crowned_speaking",
+    "type": "effect_type",
+    "name": [ "Inhuman Migraine" ],
+    "desc": [
+      "Some alien mind reached out and touched yours with the finesse and gentleness of a sledgehammer.  Your head throbs like it'll explode, and it's hard to think."
+    ],
+    "apply_message": "You feel a sudden, violent sensation of vertigo as your head is flooded with noise.",
+    "rating": "bad",
+    "max_duration": "1 m",
+    "base_mods": {
+      "vomit_chance": [ 250 ],
+      "int_mod": [ -4, -2 ],
+      "pain_min": [ 10 ],
+      "pain_max": [ 20 ],
+      "pain_max_val": [ 50 ],
+      "pain_amount": [ 2, 5 ],
+      "pain_chance": [ 5 ]
+    }
+  },
+  {
+    "type": "effect_type",
+    "id": "ra21e_healing",
+    "name": [ "RA21E active" ],
+    "desc": [ "The cellular repair compounds are actively healing your wounds." ],
+    "rating": "good",
+    "max_duration": "120 minutes"
+  },
+  {
+    "type": "effect_type",
+    "id": "ra21e_overdose",
+    "name": [ "RA21E overdose", "Severe RA21E overdose" ],
+    "desc": [
+      "Severe cardiovascular strain and feverish tremors are sapping your strength.",
+      "Your whole body is screaming in pain from the chemical overload!"
+    ],
+    "rating": "bad",
+    "show_intensity": true,
+    "max_intensity": 2,
+    "int_decay_step": -1,
+    "int_decay_tick": 14400,
+    "base_mods": {
+      "speed_mod": [ -10 ],
+      "str_mod": [ -2 ],
+      "dex_mod": [ -1 ],
+      "stamina_min": [ -50 ],
+      "stamina_chance": [ 30 ],
+      "pain_min": [ 1 ],
+      "pain_chance": [ 60 ],
+      "pain_max_val": [ 15 ],
+      "stim_min": [ 1 ],
+      "stim_tick": [ 300 ]
+    },
+    "scaling_mods": {
+      "speed_mod": [ -10 ],
+      "str_mod": [ -1 ],
+      "dex_mod": [ -2 ],
+      "stamina_min": [ -100 ],
+      "pain_min": [ 2 ],
+      "pain_max_val": [ 30 ],
+      "stim_tick": [ -150 ]
+    }
   }
 ]

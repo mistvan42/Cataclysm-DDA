@@ -4,6 +4,8 @@
 
 #include <string>
 
+struct input_event;
+
 /**
  * MCATAP Input — keystroke injection from agent to game.
  *
@@ -21,8 +23,12 @@ bool inject_key( const std::string &key );
 /// Check if there are queued keystrokes waiting to be consumed.
 bool has_queued_input();
 
-/// Get and remove the next queued key code. Returns -1 if none.
-int pop_queued_key();
+/// Remove the next queued key and return it as the event a real keypress would produce.
+/// Must only be called while input is queued.
+input_event pop_queued_input_event();
+
+/// True, once per owed poll, while the screen is still catching up with the last key.
+bool consume_idle_poll();
 
 } // namespace mcatap_input
 

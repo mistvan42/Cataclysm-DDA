@@ -37,7 +37,6 @@
 #include "flag.h"
 #include "game.h"
 #include "game_constants.h"
-#include "inventory.h"
 #include "item.h"
 #include "item_location.h"
 #include "lightmap.h"
@@ -60,6 +59,7 @@
 #include "stomach.h"
 #include "talker.h"
 #include "teleport.h"
+#include "temp_crafting_inventory.h"
 #include "text_snippets.h"
 #include "translation.h"
 #include "translations.h"
@@ -71,6 +71,7 @@
 static const addiction_id addiction_alcohol( "alcohol" );
 static const addiction_id addiction_nicotine( "nicotine" );
 
+static const bionic_id bio_creeyncaggii( "bio_creeyncaggii" );
 static const bionic_id bio_dis_acid( "bio_dis_acid" );
 static const bionic_id bio_dis_shock( "bio_dis_shock" );
 static const bionic_id bio_geiger( "bio_geiger" );
@@ -97,6 +98,7 @@ static const efftype_id effect_mending( "mending" );
 static const efftype_id effect_narcosis( "narcosis" );
 static const efftype_id effect_nausea( "nausea" );
 static const efftype_id effect_onfire( "onfire" );
+static const efftype_id effect_overburdened( "overburdened" );
 static const efftype_id effect_shakes( "shakes" );
 static const efftype_id effect_sleep( "sleep" );
 static const efftype_id effect_sunscreen( "sunscreen" );
@@ -326,7 +328,8 @@ void suffer::while_underwater( Character &you )
     if( !you.has_flag( json_flag_GILLS ) ) {
         you.oxygen--;
     }
-    if( you.oxygen < 12 && you.worn_with_flag( flag_REBREATHER ) ) {
+    if( you.oxygen < 12 && ( you.worn_with_flag( flag_REBREATHER ) ||
+                             ( you.worn_with_flag( flag_SCBA_ON ) && you.has_item_with_flag( flag_SCBA_TANK_ON ) ) ) ) {
         you.oxygen += 12;
     }
     if( you.oxygen <= 5 ) {
@@ -455,11 +458,18 @@ void suffer::from_addictions( Character &you )
 
 void suffer::while_awake( Character &you, const int current_stim )
 {
+    // The purpose of reapplying the effects for 2 turns is to prevent the application message from appearing every turn.
     if( you.weight_carried() > you.max_pickup_capacity() ) {
         if( you.has_effect( effect_downed ) ) {
             you.add_effect( effect_downed, 1_turns, false, 0, true );
         } else {
             you.add_effect( effect_downed, 2_turns, false, 0, true );
+        }
+    } else if( you.weight_carried() > you.weight_capacity() ) {
+        if( you.has_effect( effect_overburdened ) ) {
+            you.add_effect( effect_overburdened, 1_turns, false, 0, true );
+        } else {
+            you.add_effect( effect_overburdened, 2_turns, false, 0, true );
         }
     }
 
@@ -561,7 +571,7 @@ void suffer::from_chemimbalance( Character &you )
         you.mod_thirst( 5 * rng( 1, 3 ) );
     }
     if( one_turn_in( 6_hours ) ) {
-        you.add_msg_if_player( m_good, _( "You feel sleepy all of a sudden." ) );
+        you.add_msg_if_player( m_bad, _( "You feel sleepy all of a sudden." ) );
         you.mod_sleepiness( 10 * rng( 2, 4 ) );
     }
     if( one_turn_in( 8_hours ) ) {
@@ -618,7 +628,7 @@ void suffer::from_asthma( Character &you, const int current_stim )
 
     map &here = get_map();
     if( you.in_sleep_state() && !you.has_effect( effect_narcosis ) ) {
-        inventory map_inv;
+        temp_crafting_inventory map_inv;
         map_inv.form_from_map( you.pos_bub(), 2, &you );
         // check if an inhaler is somewhere near
         bool nearby_use = auto_use || oxygenator || map_inv.has_charges( itype_inhaler, 1 ) ||
@@ -903,13 +913,13 @@ void suffer::from_sunburn( Character &you, bool severe )
             exposure = 1.0;
         } else if( !you.has_flag( json_flag_SUNBURN_SUPERNATURAL ) && ( ( you.get_wielded_item() &&
                    you.get_wielded_item()->has_flag( flag_RAIN_PROTECT ) )
-                   || ( ( bp == body_part_hand_l || bp == body_part_hand_r )
+                   || ( bp->has_type( bp_type::hand )
                         && you.worn_with_flag( flag_POCKETS )
                         && you.can_use_pockets() )
-                   || ( bp == body_part_head
+                   || ( bp->has_type( bp_type::head )
                         && you.worn_with_flag( flag_HOOD )
                         && you.can_use_hood() )
-                   || ( bp == body_part_mouth
+                   || ( bp ->has_type( bp_type::mouth )
                         && you.worn_with_flag( flag_COLLAR )
                         && you.can_use_collar() ) ) ) {
             // Eyes suffer even in the presence of the checks in this branch!
@@ -1270,6 +1280,16 @@ void suffer::from_bad_bionics( Character &you )
             you.add_msg_if_player( m_bad, _( "Emergency!  User's lungs are not powered!" ) );
         }
     }
+    if( you.has_bionic( bio_creeyncaggii ) && !you.has_active_bionic( bio_creeyncaggii ) &&
+        !you.has_effect( effect_narcosis ) ) {
+        if( you.get_power_level() >= bio_creeyncaggii->power_trigger ) {
+            std::optional<bionic *> bio_opt = you.find_bionic_by_type( bio_creeyncaggii );
+            you.activate_bionic( **bio_opt );
+        } else {
+            you.mod_stamina( -2000 );
+            you.add_msg_if_player( m_bad, _( "Your bionic heart beats slowly and loudly, without power!" ) );
+        }
+    }
     if( you.has_bionic( bio_dis_shock ) && you.get_power_level() > bio_dis_shock->power_trigger &&
         one_turn_in( 2_hours ) &&
         !you.has_effect( effect_narcosis ) ) {
@@ -1561,14 +1581,20 @@ void suffer::without_sleep( Character &you, const int sleep_deprivation )
 
 void suffer::from_tourniquet( Character &you )
 {
+    if( !one_turn_in( 30_seconds ) ) {
+        return;
+    }
+
     // shortcut for the most common scenario.
     if( !you.worn_with_flag( flag_TOURNIQUET ) ) {
         return;
     }
+
     for( const bodypart_id &bp : you.get_all_body_parts( get_body_part_flags::only_main ) ) {
-        if( you.worn_with_flag( flag_TOURNIQUET, bp ) && one_turn_in( 30_seconds ) ) {
-            you.mod_pain( 1 );
-            you.apply_damage( nullptr, bp, 1, true );
+
+        if( you.has_tourniquet_worn( bp.id() ) ) {
+            you.mod_pain( 1, bp );
+            // todo: reduce limb score of bodypart over time
             you.add_msg_player_or_npc( m_bad, _( "Your tourniquet hurts you." ),
                                        _( "<npcname> is hurting from the tourniquet." ) );
         }
@@ -1806,11 +1832,6 @@ bool Character::irradiate( float rads, bool bypass )
             }
 
             it->irradiation += delta;
-
-            // If in inventory (not worn), don't print anything.
-            if( inv->has_item( *it ) ) {
-                continue;
-            }
 
             // If the color hasn't changed, don't print anything.
             const std::string &col_before = rad_badge_color( before ).first;

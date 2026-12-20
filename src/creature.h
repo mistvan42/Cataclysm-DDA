@@ -18,6 +18,7 @@
 
 #include "bodypart.h"
 #include "calendar.h"
+#include "cata_lazy.h"
 #include "character_id.h"
 #include "compatibility.h"
 #include "coordinates.h"
@@ -28,6 +29,7 @@
 #include "global_vars.h"
 #include "math_parser_diag_value.h"
 #include "pimpl.h"
+#include "safe_reference.h"
 #include "string_formatter.h"
 #include "translation.h"
 #include "type_id.h"
@@ -252,6 +254,8 @@ using terminating_effect = struct terminating_effect_t {
     bodypart_id bp;
 };
 
+enum class melee_hit_quality { glancing, good, solid };
+
 class Creature : public viewer
 {
     public:
@@ -261,8 +265,8 @@ class Creature : public viewer
 
         // Like disp_name, but without any "the"
         virtual std::string get_name() const = 0;
-        virtual std::string disp_name( bool possessive = false,
-                                       bool capitalize_first = false ) const = 0; // displayname for Creature
+        virtual std::string disp_name( bool capitalize_first = false ) const =
+            0; // displayname for Creature
         virtual std::string skin_name() const = 0; // name of outer layer, e.g. "armor plates"
 
         virtual std::vector<std::string> get_grammatical_genders() const;
@@ -347,6 +351,9 @@ class Creature : public viewer
         virtual void reset();
         /** Adds an appropriate blood splatter. */
         virtual void bleed( map &here ) const;
+        /** Bloody footprints */
+        void leave_bloody_footprint( const tripoint_abs_ms &old_pos ) const;
+        void check_bloody_feet( const tripoint_abs_ms &old_pos );
         /** Empty function. Should always be overwritten by the appropriate player/NPC/monster version. */
         virtual void die( map *here, Creature *killer ) = 0;
 
@@ -458,9 +465,29 @@ class Creature : public viewer
         float get_crit_factor( const bodypart_id &bp ) const;
 
         int size_melee_penalty() const;
+
+        // defense
+        float last_dodge = 0.0f;
+        float last_block = 0.0f;
+        int last_hit_spread = 0;
+        virtual float block_roll( const Creature * ) {
+            return 0.0f;
+        }
         // begins a melee attack against the creature
-        // returns hit - dodge (>=0 = hit, <0 = miss)
-        virtual int deal_melee_attack( Creature *source, int hitroll );
+        // returns hit - dodge - block
+        int deal_melee_attack( Creature *source, int hitroll, bool allow_block = true );
+
+        // damage multiplier represnting partial dodge (hitroll-dodge).
+        // 0=complete miss, 1=square hit
+        static float melee_damage_mult( int hit_spread );
+        static bool melee_attack_hit( int hit_spread );
+
+        // For messaging after partial dodge
+        static melee_hit_quality melee_hit_quality_of( int hit_spread );
+        static std::string hit_quality_label( int hit_spread );
+
+        // For deflections
+        bodypart_id deflect_hit_part( const bodypart_id &bp, bool can_attack_high ) const;
 
         // Distance == 1 and on the same z-level or with a clear shot up/down.
         // If allow_zlev is false, don't allow attacking up/down at all.
@@ -718,7 +745,7 @@ class Creature : public viewer
         virtual bool has_trait( const trait_id &flag ) const;
 
         // not-quite-stats, maybe group these with stats later
-        virtual int mod_pain( int npain );
+        virtual int mod_pain( int npain, bodypart_id bp = bodypart_id() );
         virtual void mod_pain_noresist( int npain );
         virtual void set_pain( int npain );
         virtual int get_pain() const;
@@ -807,6 +834,7 @@ class Creature : public viewer
 
         /** The creature's position in absolute coordinates */
         tripoint_abs_ms location;
+        lazy<safe_reference_anchor> anchor;
     protected:
         // Sets the creature's position without any side-effects.
         void set_pos_bub_only( const map &here, const tripoint_bub_ms &p );
@@ -814,6 +842,7 @@ class Creature : public viewer
     public:
         // Sets the creature's position without any side-effects.
         void set_pos_abs_only( const tripoint_abs_ms &loc );
+        safe_reference<Creature> get_safe_reference();
     protected:
         // Invoked when the creature's position changes.
         virtual void on_move( const tripoint_abs_ms &old_pos );
@@ -834,6 +863,10 @@ class Creature : public viewer
         std::vector<bodypart_id> get_all_body_parts_of_type(
             bp_type part_type,
             get_body_part_flags flags = get_body_part_flags::none ) const;
+        // Used when game, at this moment, have only one bodytype of this type on character,
+        // but in the future may have more than one active at once
+        // debugmsg inside should signal that code that uses this needs to be updated
+        bodypart_id get_only_body_part_of_type( bp_type part_type ) const;
         bodypart_id get_random_body_part_of_type( bp_type part_type ) const;
         bodypart_id get_root_body_part() const;
         /* Returns all body parts with the given flag */
@@ -981,7 +1014,10 @@ class Creature : public viewer
         /** Returns a set of points we do not want to path through. */
         virtual std::function<bool( const tripoint_bub_ms & )> get_path_avoid() const = 0;
 
+        // ture if creature is completely submerged in water
         bool underwater;
+        // returns true if creature swims (doesn't cover water walking or underwater walking)
+        bool is_swimming;
         void draw( const catacurses::window &w, const point_bub_ms &origin, bool inverted ) const;
         void draw( const catacurses::window &w, const tripoint_bub_ms &origin, bool inverted ) const;
         /**
@@ -990,7 +1026,7 @@ class Creature : public viewer
          * @param vStart vertical start to print, that means the first line to print.
          * @param vLines number of lines to print at most (printing less is fine).
          * @param column horizontal start to print (column), horizontal end is
-         * one character before  the right border of the window (to keep the border).
+         * one character before the right border of the window (to keep the border).
          * @return The line just behind the last printed line, that means multiple calls
          * to this can be stacked, the return value is acceptable as vStart for the next
          * call without creating empty lines or overwriting lines.
@@ -1107,50 +1143,48 @@ class Creature : public viewer
                                     const translation &/*npc_msg*/ ) const;
         template<typename ...Args>
         void add_msg_player_or_npc( const char *const player_msg, const char *const npc_msg,
-                                    Args &&... args ) const {
-            return add_msg_player_or_npc( string_format( player_msg, std::forward<Args>( args )... ),
-                                          string_format( npc_msg, std::forward<Args>( args )... ) );
+                                    const Args &... args ) const {
+            return add_msg_player_or_npc( string_format( player_msg, args... ),
+                                          string_format( npc_msg, args... ) );
         }
         template<typename ...Args>
         void add_msg_player_or_npc( const std::string &player_msg, const std::string &npc_msg,
-                                    Args &&... args ) const {
-            return add_msg_player_or_npc( string_format( player_msg, std::forward<Args>( args )... ),
-                                          string_format( npc_msg, std::forward<Args>( args )... ) );
+                                    const Args &... args ) const {
+            return add_msg_player_or_npc( string_format( player_msg, args... ),
+                                          string_format( npc_msg, args... ) );
         }
         template<typename ...Args>
         void add_msg_player_or_npc( const translation &player_msg, const translation &npc_msg,
-                                    Args &&... args ) const {
-            return add_msg_player_or_npc( string_format( player_msg.translated(),
-                                          std::forward<Args>( args )... ),
-                                          string_format( npc_msg.translated(), std::forward<Args>( args )... ) );
+                                    const Args &... args ) const {
+            return add_msg_player_or_npc( string_format( player_msg.translated(), args... ),
+                                          string_format( npc_msg.translated(), args... ) );
         }
         template<typename ...Args>
         void add_msg_player_or_npc( const game_message_params &params, const char *const player_msg,
-                                    const char *const npc_msg, Args &&... args ) const {
+                                    const char *const npc_msg, const Args &... args ) const {
             if( params.type == m_debug && !debug_mode ) {
                 return;
             }
-            return add_msg_player_or_npc( params, string_format( player_msg, std::forward<Args>( args )... ),
-                                          string_format( npc_msg, std::forward<Args>( args )... ) );
+            return add_msg_player_or_npc( params, string_format( player_msg, args... ),
+                                          string_format( npc_msg, args... ) );
         }
         template<typename ...Args>
         void add_msg_player_or_npc( const game_message_params &params, const std::string &player_msg,
-                                    const std::string &npc_msg, Args &&... args ) const {
+                                    const std::string &npc_msg, const Args &... args ) const {
             if( params.type == m_debug && !debug_mode ) {
                 return;
             }
-            return add_msg_player_or_npc( params, string_format( player_msg, std::forward<Args>( args )... ),
-                                          string_format( npc_msg, std::forward<Args>( args )... ) );
+            return add_msg_player_or_npc( params, string_format( player_msg, args... ),
+                                          string_format( npc_msg, args... ) );
         }
         template<typename ...Args>
         void add_msg_player_or_npc( const game_message_params &params, const translation &player_msg,
-                                    const translation &npc_msg, Args &&... args ) const {
+                                    const translation &npc_msg, const Args &... args ) const {
             if( params.type == m_debug && !debug_mode ) {
                 return;
             }
-            return add_msg_player_or_npc( params, string_format( player_msg.translated(),
-                                          std::forward<Args>( args )... ),
-                                          string_format( npc_msg.translated(), std::forward<Args>( args )... ) );
+            return add_msg_player_or_npc( params, string_format( player_msg.translated(), args... ),
+                                          string_format( npc_msg.translated(), args... ) );
         }
 
         virtual void add_msg_player_or_say( const std::string &/*player_msg*/,
@@ -1165,50 +1199,48 @@ class Creature : public viewer
                                     const translation &/*npc_speech*/ ) const;
         template<typename ...Args>
         void add_msg_player_or_say( const char *const player_msg, const char *const npc_speech,
-                                    Args &&... args ) const {
-            return add_msg_player_or_say( string_format( player_msg, std::forward<Args>( args )... ),
-                                          string_format( npc_speech, std::forward<Args>( args )... ) );
+                                    const Args &... args ) const {
+            return add_msg_player_or_say( string_format( player_msg, args... ),
+                                          string_format( npc_speech, args... ) );
         }
         template<typename ...Args>
         void add_msg_player_or_say( const std::string &player_msg, const std::string &npc_speech,
-                                    Args &&... args ) const {
-            return add_msg_player_or_say( string_format( player_msg, std::forward<Args>( args )... ),
-                                          string_format( npc_speech, std::forward<Args>( args )... ) );
+                                    const Args &... args ) const {
+            return add_msg_player_or_say( string_format( player_msg, args... ),
+                                          string_format( npc_speech, args... ) );
         }
         template<typename ...Args>
         void add_msg_player_or_say( const translation &player_msg, const translation &npc_speech,
-                                    Args &&... args ) const {
-            return add_msg_player_or_say( string_format( player_msg.translated(),
-                                          std::forward<Args>( args )... ),
-                                          string_format( npc_speech.translated(), std::forward<Args>( args )... ) );
+                                    const Args &... args ) const {
+            return add_msg_player_or_say( string_format( player_msg.translated(), args... ),
+                                          string_format( npc_speech.translated(), args... ) );
         }
         template<typename ...Args>
         void add_msg_player_or_say( const game_message_params &params, const char *const player_msg,
-                                    const char *const npc_speech, Args &&... args ) const {
+                                    const char *const npc_speech, const Args &... args ) const {
             if( params.type == m_debug && !debug_mode ) {
                 return;
             }
-            return add_msg_player_or_say( params, string_format( player_msg, std::forward<Args>( args )... ),
-                                          string_format( npc_speech, std::forward<Args>( args )... ) );
+            return add_msg_player_or_say( params, string_format( player_msg, args... ),
+                                          string_format( npc_speech, args... ) );
         }
         template<typename ...Args>
         void add_msg_player_or_say( const game_message_params &params, const std::string &player_msg,
-                                    const std::string &npc_speech, Args &&... args ) const {
+                                    const std::string &npc_speech, const Args &... args ) const {
             if( params.type == m_debug && !debug_mode ) {
                 return;
             }
-            return add_msg_player_or_say( params, string_format( player_msg, std::forward<Args>( args )... ),
-                                          string_format( npc_speech, std::forward<Args>( args )... ) );
+            return add_msg_player_or_say( params, string_format( player_msg, args... ),
+                                          string_format( npc_speech, args... ) );
         }
         template<typename ...Args>
         void add_msg_player_or_say( const game_message_params &params, const translation &player_msg,
-                                    const translation &npc_speech, Args &&... args ) const {
+                                    const translation &npc_speech, const Args &... args ) const {
             if( params.type == m_debug && !debug_mode ) {
                 return;
             }
-            return add_msg_player_or_say( params, string_format( player_msg.translated(),
-                                          std::forward<Args>( args )... ),
-                                          string_format( npc_speech.translated(), std::forward<Args>( args )... ) );
+            return add_msg_player_or_say( params, string_format( player_msg.translated(), args... ),
+                                          string_format( npc_speech.translated(), args... ) );
         }
 
         virtual std::vector<std::string> extended_description() const = 0;
@@ -1234,7 +1266,9 @@ class Creature : public viewer
 
         void migrate_effects();
     protected:
-        // How many moves do we have to work with
+        /*
+        * moves are spent and replenished during game::do_turn()
+        */
         int moves;
         Creature *killer; // whoever killed us. this should be NULL unless we are dead
         void set_killer( Creature *killer );
@@ -1266,7 +1300,12 @@ class Creature : public viewer
         int num_dodges_bonus = 0;
 
         std::map<damage_type_id, float> armor_bonus;
-        int speed_base = 0; // only speed needs a base, the rest are assumed at 0 and calculated off skills
+
+        /*
+        * speed is measured in moves and replenishes Creature::moves in game::do_turn()
+        * only speed needs a base, the other bonuses are assumed at 0 and calculated off skills
+        */
+        int speed_base = 0;
 
         int speed_bonus = 0;
         float dodge_bonus = 0.0f;

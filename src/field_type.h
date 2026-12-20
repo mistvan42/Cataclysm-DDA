@@ -13,6 +13,8 @@
 #include <utility>
 #include <vector>
 
+#include "lightmap.h"
+
 #include "calendar.h"
 #include "catacharset.h"
 #include "color.h"
@@ -71,6 +73,7 @@ struct field_effect {
     bodypart_str_id bp;
     field_immunity_data immunity_data;
     bool is_environmental = true;
+    bool immune_inside  = false;
     bool immune_in_vehicle  = false;
     bool immune_inside_vehicle  = false;
     bool immune_outside_vehicle = false;
@@ -116,6 +119,7 @@ struct field_intensity_level {
     int monster_spawn_radius = 0;
     mongroup_id monster_spawn_group;
     float light_emitted = 0.0f;
+    light_color_rgb light_color{};
     float local_light_override = -1.0f;
     float translucency = 0.0f;
     int concentration = 0;
@@ -131,6 +135,10 @@ extern const field_type_str_id fd_acid;
 extern const field_type_str_id fd_acid_vent;
 extern const field_type_str_id fd_bile;
 extern const field_type_str_id fd_blood;
+extern const field_type_str_id fd_blood_footprint_n;
+extern const field_type_str_id fd_blood_footprint_w;
+extern const field_type_str_id fd_blood_footprint_s;
+extern const field_type_str_id fd_blood_footprint_e;
 extern const field_type_str_id fd_blood_insect;
 extern const field_type_str_id fd_blood_invertebrate;
 extern const field_type_str_id fd_blood_veggy;
@@ -188,8 +196,6 @@ struct field_type {
         std::vector<std::pair<field_type_str_id, mod_id>> src;
         bool was_loaded = false;
 
-        int legacy_enum_id = -1;
-
         std::vector<field_intensity_level> intensity_levels;
 
         time_duration underwater_age_speedup = 0_turns;
@@ -213,6 +219,7 @@ struct field_type {
         field_immunity_data immunity_data;
 
         std::set<mtype_id> immune_mtypes;
+        std::set<mtype_id> block_mtypes;
 
         int priority = 0;
         time_duration half_life = 0_turns;
@@ -220,7 +227,6 @@ struct field_type {
         bool accelerated_decay = false;
         bool display_items = true;
         bool display_field = false;
-        bool legacy_make_rubble = false;
         bool linear_half_life = false;
         bool indestructible = false;
         field_type_str_id wandering_field;
@@ -278,7 +284,6 @@ void reset();
 void load_immunity( const JsonObject &jid, field_immunity_data &fd );
 
 const std::vector<field_type> &get_all();
-field_type get_field_type_by_legacy_enum( int legacy_enum_id );
 
 } // namespace field_types
 

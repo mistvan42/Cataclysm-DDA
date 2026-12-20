@@ -198,6 +198,15 @@
     "auto_needs": true
   },
   {
+    "id": "ACT_MULTIPLE_DISSECT",
+    "type": "activity_type",
+    "activity_level": "LIGHT_EXERCISE",
+    "verb": "dissecting",
+    "based_on": "neither",
+    "multi_activity": true,
+    "auto_needs": true
+  },
+  {
     "id": "ACT_MULTIPLE_CHOP_TREES",
     "type": "activity_type",
     "activity_level": "EXTRA_EXERCISE",
@@ -255,6 +264,17 @@
     "activity_level": "MODERATE_EXERCISE",
     "verb": "crafting",
     "based_on": "neither",
+    "refuel_fires": true,
+    "auto_needs": true
+  },
+  {
+    "id": "ACT_CRAFT_WAIT",
+    "type": "activity_type",
+    "activity_level": "NO_EXERCISE",
+    "verb": "waiting for craft step",
+    "rooted": true,
+    "based_on": "time",
+    "can_resume": false,
     "refuel_fires": true,
     "auto_needs": true
   },
@@ -542,6 +562,22 @@
     "based_on": "speed"
   },
   {
+    "id": "ACT_OPEN_TILE",
+    "type": "activity_type",
+    "activity_level": "NO_EXERCISE",
+    "verb": "opening",
+    "based_on": "time",
+    "mute_npc_completion": true
+  },
+  {
+    "id": "ACT_CLOSE_TILE",
+    "type": "activity_type",
+    "activity_level": "NO_EXERCISE",
+    "verb": "closing",
+    "based_on": "time",
+    "mute_npc_completion": true
+  },
+  {
     "id": "ACT_FILL_LIQUID",
     "type": "activity_type",
     "activity_level": "NO_EXERCISE",
@@ -556,7 +592,7 @@
     "activity_level": "LIGHT_EXERCISE",
     "verb": "milking an animal",
     "rooted": true,
-    "based_on": "time",
+    "based_on": "neither",
     "can_resume": false
   },
   {
@@ -843,6 +879,8 @@
     "type": "activity_type",
     "activity_level": "NO_EXERCISE",
     "verb": "trying to fall asleep",
+    "//COMMENT": "This blocks rendering for performance reasons. Also because you're asleep, and can't see anything. Duh.",
+    "render_blocked": true,
     "rooted": true,
     "based_on": "speed",
     "can_resume": false
@@ -972,6 +1010,15 @@
     "can_resume": false
   },
   {
+    "id": "ACT_CAMP_MEAL",
+    "type": "activity_type",
+    "activity_level": "NO_EXERCISE",
+    "verb": "eating",
+    "ignored_distractions": [ "hunger", "thirst" ],
+    "based_on": "time",
+    "can_resume": false
+  },
+  {
     "id": "ACT_CONSUME",
     "type": "activity_type",
     "activity_level": "NO_EXERCISE",
@@ -1022,6 +1069,18 @@
     "verb": "moving",
     "based_on": "time",
     "can_resume": false
+  },
+  {
+    "id": "ACT_TARGET_PRACTICE",
+    "type": "activity_type",
+    "activity_level": "LIGHT_EXERCISE",
+    "verb": "practicing marksmanship",
+    "based_on": "neither",
+    "can_resume": false,
+    "interruptable": true,
+    "interruptable_with_kb": true,
+    "refuel_fires": true,
+    "auto_needs": true
   },
   {
     "id": "ACT_TENT_PLACE",

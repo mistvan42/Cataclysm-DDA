@@ -1,7 +1,7 @@
 [
   {
     "type": "mapgen",
-    "om_terrain": [ "s_library" ],
+    "om_terrain": "s_library",
     "weight": 500,
     "object": {
       "fill_ter": "t_floor",
@@ -11,7 +11,7 @@
         "..pp----pp#%dy|L[[| dd#.",
         "..pp----pp#dh |  [| h%#.",
         ".#:::**:::#||+|+|||+||#.",
-        ".#[h      %           o.",
+        ".#[h      %          §o.",
         ".#[h      ccc%ccc%ccc #.",
         ".#[h                  #.",
         ".#||||||              #.",
@@ -26,18 +26,18 @@
         ".o     +  U  OW  QQ  M#.",
         ".#+|+|+|  U  TI  QQ  Q#.",
         ".# | | |  U  TI  QQ  Q#.",
-        ".#t|t|t|             [#.",
+        ".#t|t|t|§            [#.",
         ".########o##o###o###o##.",
         ".....4..................",
         "........................"
       ],
       "palettes": [ "standard_building_shared_palette", "library_palette" ],
-      "place_nested": [ { "chunks": [ [ "null", 199 ], [ "fire_field", 1 ] ], "x": [ 10, 20 ], "y": [ 9, 19 ] } ]
+      "nested": { "§": { "chunks": [ "fire_extinguisher" ] } }
     }
   },
   {
     "type": "mapgen",
-    "om_terrain": [ "s_library" ],
+    "om_terrain": "s_library",
     "weight": 1000,
     "//": "vandalized variant.",
     "object": {
@@ -48,7 +48,7 @@
         "..pp----pp#%dy|L[[| dd#.",
         "..pp----pp#dh |  [| h%#.",
         ".#:::**:::#||+|+|||+||#.",
-        ".#[h      %           o.",
+        ".#[h      %          §o.",
         ".#[h      ccc%ccc%ccc #.",
         ".#[h                  #.",
         ".#||||||              #.",
@@ -63,14 +63,14 @@
         ".o     +  U  OW  QQ  M#.",
         ".#+|+|+|  U  TI  QQ  Q#.",
         ".# | | |  U  TI  QQ  Q#.",
-        ".#t|t|t|             [#.",
+        ".#t|t|t|§            [#.",
         ".########o##o###o###o##.",
         ".....4..................",
         "........................"
       ],
       "palettes": [ "standard_building_shared_palette", "standard_building_vandalized_palette", "vandalized_library_palette" ],
       "place_rubble": [ { "x": [ 4, 21 ], "y": [ 5, 21 ], "repeat": [ 30, 100 ] } ],
-      "place_nested": [ { "chunks": [ [ "null", 80 ], [ "fire_field", 20 ] ], "x": [ 10, 20 ], "y": [ 9, 19 ] } ]
+      "nested": { "§": { "chunks": [ "fire_extinguisher" ] } }
     }
   },
   {
@@ -129,7 +129,7 @@
   },
   {
     "type": "mapgen",
-    "om_terrain": [ "s_library_1" ],
+    "om_terrain": "s_library_1",
     "weight": 500,
     "object": {
       "fill_ter": "t_floor",
@@ -160,13 +160,12 @@
         "..........######o####..."
       ],
       "palettes": [ "standard_building_shared_palette", "library_palette" ],
-      "place_nested": [ { "chunks": [ [ "null", 199 ], [ "fire_field", 1 ] ], "x": [ 3, 22 ], "y": [ 10, 14 ] } ],
       "place_monsters": [ { "monster": "GROUP_MAYBE_ZOMBIE", "x": [ 16, 21 ], "y": [ 5, 7 ], "density": 1 } ]
     }
   },
   {
     "type": "mapgen",
-    "om_terrain": [ "s_library_1" ],
+    "om_terrain": "s_library_1",
     "weight": 1000,
     "//": "vandalized variant.",
     "object": {
@@ -199,7 +198,6 @@
       ],
       "palettes": [ "standard_building_shared_palette", "standard_building_vandalized_palette", "vandalized_library_palette" ],
       "place_rubble": [ { "x": [ 4, 21 ], "y": [ 5, 21 ], "repeat": [ 30, 100 ] } ],
-      "place_nested": [ { "chunks": [ [ "null", 80 ], [ "fire_field", 20 ] ], "x": [ 3, 22 ], "y": [ 10, 14 ] } ],
       "place_monsters": [ { "monster": "GROUP_MAYBE_ZOMBIE", "x": [ 16, 21 ], "y": [ 5, 7 ], "density": 1 } ]
     }
   },
@@ -262,7 +260,7 @@
   },
   {
     "type": "mapgen",
-    "om_terrain": [ "s_library_2" ],
+    "om_terrain": "s_library_2",
     "weight": 1000,
     "object": {
       "fill_ter": "t_floor",
@@ -294,14 +292,13 @@
       ],
       "palettes": [ "standard_building_shared_palette", "library_palette" ],
       "nested": { "G": { "chunks": [ "roof_6x6_garden_1" ] } },
-      "place_nested": [ { "chunks": [ [ "null", 199 ], [ "fire_field", 1 ] ], "x": [ 5, 9 ], "y": [ 4, 16 ] } ],
       "terrain": { "G": "t_grass" },
       "place_monsters": [ { "monster": "GROUP_ZOMBIE", "x": [ 0, 0 ], "y": [ 23, 23 ], "chance": 2, "repeat": [ 2, 3 ] } ]
     }
   },
   {
     "type": "mapgen",
-    "om_terrain": [ "s_library_2" ],
+    "om_terrain": "s_library_2",
     "weight": 2000,
     "//": "vandalized variant.",
     "object": {
@@ -335,7 +332,6 @@
       "palettes": [ "standard_building_shared_palette", "standard_building_vandalized_palette", "vandalized_library_palette" ],
       "place_rubble": [ { "x": [ 4, 21 ], "y": [ 5, 21 ], "repeat": [ 30, 100 ] } ],
       "nested": { "G": { "chunks": [ "roof_6x6_garden_1" ] } },
-      "place_nested": [ { "chunks": [ [ "null", 199 ], [ "fire_field", 1 ] ], "x": [ 5, 9 ], "y": [ 4, 16 ] } ],
       "terrain": { "G": "t_grass" },
       "place_monsters": [ { "monster": "GROUP_ZOMBIE", "x": [ 0, 0 ], "y": [ 23, 23 ], "chance": 2, "repeat": [ 2, 3 ] } ]
     }
@@ -399,7 +395,7 @@
   },
   {
     "type": "mapgen",
-    "om_terrain": [ "s_library_3" ],
+    "om_terrain": "s_library_3",
     "weight": 500,
     "object": {
       "fill_ter": "t_floor",
@@ -429,13 +425,12 @@
         "........................",
         "........................"
       ],
-      "palettes": [ "standard_building_shared_palette", "library_palette" ],
-      "place_nested": [ { "chunks": [ [ "null", 199 ], [ "fire_field", 1 ] ], "x": [ 10, 20 ], "y": [ 9, 19 ] } ]
+      "palettes": [ "standard_building_shared_palette", "library_palette" ]
     }
   },
   {
     "type": "mapgen",
-    "om_terrain": [ "s_library_3" ],
+    "om_terrain": "s_library_3",
     "weight": 1000,
     "//": "vandalized variant.",
     "object": {
@@ -466,8 +461,7 @@
         "........................",
         "........................"
       ],
-      "palettes": [ "standard_building_shared_palette", "standard_building_vandalized_palette", "vandalized_library_palette" ],
-      "place_nested": [ { "chunks": [ [ "null", 80 ], [ "fire_field", 20 ] ], "x": [ 10, 20 ], "y": [ 9, 19 ] } ]
+      "palettes": [ "standard_building_shared_palette", "standard_building_vandalized_palette", "vandalized_library_palette" ]
     }
   },
   {

@@ -49,6 +49,13 @@
     "description": "Items in this zone are marked for disassembly."
   },
   {
+    "id": "DISSECT",
+    "type": "LOOT_ZONE",
+    "name": "Work: Dissect Corpses",
+    "display_field": "fd_dissection_work_zone",
+    "description": "Corpses in this zone are marked for dissection."
+  },
+  {
     "id": "FARM_PLOT",
     "type": "LOOT_ZONE",
     "name": "Work: Farm Plot",
@@ -103,6 +110,14 @@
     "name": "NPC Investigation Area",
     "display_field": "fd_npc_investigation_area_zone",
     "description": "Friendly NPCs will investigate unseen sounds only if they come from inside this area."
+  },
+  {
+    "id": "NPC_NO_GO",
+    "type": "LOOT_ZONE",
+    "name": "NPC No-Go Area",
+    "hidden": true,
+    "display_field": "fd_npc_no_go_zone",
+    "description": "NPCs of this faction will not seek needs-driven targets inside this zone."
   },
   {
     "id": "NPC_RETREAT",

@@ -1,7 +1,7 @@
 [
   {
     "type": "mapgen",
-    "om_terrain": [ "barber_shop" ],
+    "om_terrain": "barber_shop",
     "object": {
       "fill_ter": { "param": "linoleum_color", "fallback": "t_linoleum_white" },
       "rows": [
@@ -11,7 +11,7 @@
         ".....##   V:V   ##......",
         ".....#@$  A:A  $@#......",
         ".....#@$  A:A  $@#......",
-        ".....#    V:V   ##......",
+        ".....#§   V:V   ##......",
         ".....#DMD      $@#......",
         ".....#    f f  $@#......",
         ".....#||||| |||###^.....",
@@ -19,12 +19,12 @@
         ".....#K ||| * L#__......",
         ".....#D *X| |###__......",
         ".....#K ||| t#g___......",
-        ".....#D *X|  #g___......",
+        ".....#D *X| §#g___......",
         ".....#|||||*|#____......",
         ".....#F     f#____......",
         ".....#p cTc  #____......",
         ".....#C cTc t#____......",
-        ".....#S      *____......",
+        ".....#S  §   *____......",
         ".....#########____......",
         "........................",
         "........................",
@@ -93,12 +93,13 @@
       "place_monster": [
         { "monster": "mon_zombie", "x": 7, "y": 13, "chance": 10 },
         { "monster": "mon_zombie", "x": 8, "y": 18, "chance": 10 }
-      ]
+      ],
+      "nested": { "§": { "chunks": [ "fire_extinguisher" ] } }
     }
   },
   {
     "type": "mapgen",
-    "om_terrain": [ "barber_shop_roof" ],
+    "om_terrain": "barber_shop_roof",
     "object": {
       "fill_ter": "t_flat_roof",
       "rows": [

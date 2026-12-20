@@ -193,6 +193,11 @@
   },
   {
     "type": "overmap_location",
+    "id": "nether",
+    "terrains": [ "nether_glass_impassable", "nether_glass", "nether_glass_deep", "nether_glass_imperial_road" ]
+  },
+  {
+    "type": "overmap_location",
     "id": "string_dimension_field_core",
     "terrains": [ "string_dimension_field_core" ]
   },
@@ -200,5 +205,15 @@
     "type": "overmap_location",
     "id": "string_dimension_plane_core",
     "terrains": [ "string_dimension_plane_core" ]
+  },
+  {
+    "type": "overmap_location",
+    "id": "portal_storm_dungeon",
+    "terrains": [ "default_portal_storm_dungeon_overmap" ]
+  },
+  {
+    "type": "overmap_location",
+    "id": "gozu_hell",
+    "terrains": [ "gozu_hell_terrain" ]
   }
 ]

@@ -4,6 +4,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <iosfwd>
 #include <list>
 #include <map>
@@ -19,11 +20,11 @@
 #include "auto_pickup.h"
 #include "calendar.h"
 #include "character.h"
+#include "colony.h"
 #include "color.h"
 #include "compatibility.h"
 #include "coordinates.h"
 #include "dialogue_chatbin.h"
-#include "inventory.h"
 #include "item.h"
 #include "item_location.h"
 #include "line.h"
@@ -31,20 +32,26 @@
 #include "map_scale_constants.h"
 #include "memory_fast.h"
 #include "mission_companion.h"
+#include "npc_arbitration.h"
 #include "npc_attack.h"
 #include "npc_opinion.h"
+#include "npc_sleep.h"
+#include "npc_trip.h"
 #include "pimpl.h"
+#include "player_activity.h"
 #include "point.h"
 #include "ret_val.h"
 #include "sounds.h"
 #include "string_formatter.h"
 #include "translation.h"
 #include "type_id.h"
+#include "units.h"
 
 class Creature;
 class JsonObject;
 class JsonOut;
 class JsonValue;
+class activity_actor;
 class cata_path;
 class character_id;
 class const_talker;
@@ -65,15 +72,15 @@ struct faction_price_rule;
 
 constexpr int NPC_PERSONALITY_MIN = -10;
 constexpr int NPC_PERSONALITY_MAX = 10;
+// Normally 16-55, but potential violence towards *underage* NPCs is a more problematic than towards adults
+// Note: npcs with ages defined in json files are not limited to these values.
+constexpr int NPC_RAND_AGE_MIN = 18;
+constexpr int NPC_RAND_AGE_MAX = 55;
 constexpr float NPC_DANGER_VERY_LOW = 5.0f;
 constexpr float NPC_MONSTER_DANGER_MAX = 150.0f;
 constexpr float NPC_CHARACTER_DANGER_MAX = 250.0f;
 constexpr float NPC_COWARDICE_MODIFIER = 0.25f;
 
-namespace catacurses
-{
-class window;
-}  // namespace catacurses
 class gun_mode;
 struct overmap_location;
 struct pathfinding_settings;
@@ -141,6 +148,7 @@ class job_data
     private:
         std::map<activity_id, int> task_priorities = {
             { activity_id( "ACT_MULTIPLE_BUTCHER" ), 0 },
+            { activity_id( "ACT_MULTIPLE_DISSECT" ), 0 },
             { activity_id( "ACT_MULTIPLE_CONSTRUCTION" ), 0 },
             { activity_id( "ACT_VEHICLE_REPAIR" ), 0 },
             { activity_id( "ACT_VEHICLE_DECONSTRUCTION" ), 0 },
@@ -170,15 +178,13 @@ enum npc_mission : int {
     NPC_MISSION_LEGACY_1,
     NPC_MISSION_SHELTER, // Stay in shelter, introduce player to game
     NPC_MISSION_SHOPKEEP, // Stay still unless combat or something and sell stuff
-
-    NPC_MISSION_LEGACY_2,
-    NPC_MISSION_LEGACY_3,
-
     NPC_MISSION_GUARD_ALLY, // Assigns an allied NPC to guard a position
     NPC_MISSION_GUARD, // Assigns a non-allied NPC to remain in place
     NPC_MISSION_GUARD_PATROL, // Assigns a non-allied NPC to guard and investigate
     NPC_MISSION_ACTIVITY, // Perform a player_activity until it is complete
-    NPC_MISSION_TRAVELLING
+    NPC_MISSION_TRAVELLING,
+    NPC_MISSION_CAMP_RESIDENT, // Attached to camp, works jobs + has free time
+    NPC_MISSION_LAST
 };
 
 struct npc_companion_mission {
@@ -193,6 +199,9 @@ std::string npc_class_name_str( const npc_class_id & );
 
 enum npc_action : int;
 
+// Legacy need ranking used by decide_needs() and set_omt_destination().
+// The behavior tree (npc_behavior.json) is the intended replacement
+// for immediate survival needs (warmth, food, water). See #28681.
 enum npc_need {
     need_none,
     need_ammo, need_weapon, need_gun,
@@ -553,8 +562,112 @@ struct npc_short_term_cache {
     std::vector<weak_ptr_fast<Creature>> friends;
     std::vector<sphere> dangerous_explosives;
     std::map<direction, float> threat_map;
+    // BT goal commitment: persists across turns until completed or
+    // overridden by a higher-priority goal. Empty = no commitment.
+    npc_intention intention;
+    // last resolved walk, keyed on turn, position and spec only: map, reach or rule changes
+    // within the turn don't invalidate it
+    mutable npc_trip last_trip;
+    npc_retained_trip retained_trip;
+    // diagnostic count of route() calls made while resolving self-care walks
+    mutable int trip_route_calls = 0;
+    // last sleep search found no spot the NPC may use; holds sleep back until it
+    // expires or anything it was judged on changes
+    struct rest_cooldown {
+        time_point until = calendar::turn_zero;
+        bool leader_asleep = false;
+        bool leader_resting = false;
+        npc_reach_snapshot reach;
+        std::optional<tripoint_abs_ms> goto_target;
+        tripoint_abs_ms pos;
+        float next_floor = 0.0f;
+    };
+    rest_cooldown no_rest_option;
+    // one settling decision per turn, shared by the lying_down effect and review_rest();
+    // keyed on the turn only, so whoever starts a new settle resets it
+    struct rest_review_memo {
+        std::optional<time_point> turn;
+        std::optional<npc_challenger> interruption;
+    };
+    mutable rest_review_memo rest_review;
+    // latest turn a sound reached the NPC, and how many turns in a row
+    struct noise_memo {
+        time_point last = calendar::before_time_starts;
+        int streak = 0;
+    };
+    noise_memo noise_heard;
+
+    // Result of the last execute_need_goal call.
+    enum class need_result : int {
+        idle,        // no plan active
+        progressed,  // moved toward target or started activity
+        satisfied,   // need fulfilled (ate, drank, etc.)
+        holding,     // deliberate positional wait (e.g., indoors warming up)
+        blocked,     // transient failure, worth retrying
+        deferred,    // blocked by policy (danger), don't count as no-progress
+        impossible   // target gone or unreachable, clear/retarget
+    };
+
+    // Typed identifiers for executorized need goals.
+    enum class need_goal_id : int { eat_food, drink_water, regulate_temperature, go_to_sleep };
+
+    // Per-goal executor state. Tracks a concrete target so the executor
+    // does not rescan and dither every turn.
+    enum class need_source : int {
+        none, ground_item, harvestable, water_terrain,
+        ground_clothing, shelter,
+        camp_food, camp_water, // predicate-only, never sticky plan targets
+        sleep_spot, fire_spot
+    };
+
+    struct need_plan {
+        std::string goal;
+        need_source source_kind = need_source::none;
+        tripoint_abs_ms target;
+        need_result last_result = need_result::idle;
+        int no_progress_turns = 0;
+
+        bool active() const {
+            return !goal.empty();
+        }
+        void clear() {
+            *this = need_plan{};
+        }
+    };
+    need_plan food_plan;
+    need_plan water_plan;
+    // Targets that hit the no-progress timeout. Managed explicitly by
+    // the executor (populated on timeout, cleared on satisfaction or
+    // goal change). Separate from need_plan so plan.clear() does not
+    // interact with failure history.
+    std::set<tripoint_abs_ms> food_failed_targets;
+    std::set<tripoint_abs_ms> water_failed_targets;
+    need_plan temperature_plan;
+    std::set<tripoint_abs_ms> temperature_failed_targets;
+    need_plan sleep_plan;
+    std::set<tripoint_abs_ms> sleep_failed_targets;
+
+    // Counts turns spent in the planless indoor warmth hold fallback.
+    // Persists across commitment cycles so the predicate can stop
+    // returning running after the threshold is reached.
+    // Reset when a real warmth plan is acquired or warmth resolves.
+    int warmth_indoor_hold_turns = 0;
+
+    // Filter for consume_food / find_nearby_food / consume_food_from_camp.
+    enum class consume_filter : int { any, food_only, drink_only };
+
+    // Shared candidate between BT predicates and executor target acquisition.
+    struct need_candidate {
+        need_source source_kind = need_source::none;
+        tripoint_abs_ms target;
+        float score = 0.0f;
+    };
+
     // Cache of locations the NPC has searched recently in npc::find_item()
     lru_cache<tripoint_abs_ms, int> searched_tiles;
+    // diagnostics: number of move() decisions and need executor runs
+    int decisions = 0;
+    int executor_calls = 0;
     // returns the value of the distance between a friendly creature and the closest enemy to that
     // friendly creature.
     // returns nullopt if not applicable
@@ -752,6 +865,14 @@ enum talk_topic_enum {
 // Function for conversion of legacy topics, defined in savegame_legacy.cpp
 std::string convert_talk_topic( talk_topic_enum old_value );
 
+struct npc_suspended_task {
+    player_activity task;
+    std::list<player_activity> backlog;
+
+    void serialize( JsonOut &json ) const;
+    void deserialize( const JsonObject &data );
+};
+
 class npc_template;
 
 class npc : public Character
@@ -851,9 +972,8 @@ class npc : public Character
         nc_color basic_symbol_color() const override;
         int print_info( const catacurses::window &w, int line, int vLines, int column ) const override;
         std::string opinion_text() const;
-        int faction_display( const catacurses::window &fac_w, int width ) const;
         std::string describe_mission() const;
-        std::string display_name( bool possessive = false ) const;
+        std::string display_name() const;
         std::string name_and_activity() const;
         std::string name_and_maybe_activity() const override;
         /// Returns current status (Sleeping, Guarding, In Combat, etc.), or current activity
@@ -861,11 +981,13 @@ class npc : public Character
         /// Returns the current activity name (reading, disassembling, etc.), or "nothing"
         std::string get_current_activity() const;
 
+        void ensure_portrait_valid() override;
+
         // Interaction with the player
         void form_opinion( const Character &you );
         npc_opinion get_opinion_values( const Character &you ) const;
         std::string pick_talk_topic( const Character &u );
-        std::string const &get_specified_talk_topic( std::string const &topic_id );
+        std::string get_specified_talk_topic( std::string const &topic_id );
         float character_danger( const Character &u ) const;
         float vehicle_danger( int radius ) const;
         void pretend_fire( npc *source, int shots, item &gun ); // fake ranged attack for hallucination
@@ -907,6 +1029,10 @@ class npc : public Character
         bool is_leader() const;
         // Leading, following, or waiting for the player
         bool is_walking_with() const;
+        // FOLLOW/WAIT (not LEAD), mobile, vehicle-compatible with player.
+        bool can_follow_player_now() const;
+        // Spacing preference: follow_close on -> follow_distance(), off -> 6.
+        int desired_follow_radius() const;
         // In the same faction
         bool is_ally( const Character &p ) const override;
         // Is an ally of the player
@@ -939,11 +1065,20 @@ class npc : public Character
         time_point restock_time() const;
         std::string get_restock_interval() const;
         bool is_shopkeeper() const;
+        // Return the NPC who should actually handle trade for this NPC.
+        // Default: self. Intercom operators delegate to the supply clerk.
+        npc &get_trade_delegate();
+        const npc &get_trade_delegate() const;
+        // Reconcile shift-based schedule state. Wakes sleeping NPCs at
+        // shift start, floors sleepiness off-shift for !needs_food() NPCs.
+        // Called from npc_update_body() (in-bubble) and on_load() (off-bubble).
+        void reconcile_schedule();
+        // reconcile_schedule() plus coarse sleepiness correction for
+        // !needs_food() NPCs based on shift position. For on_load() only.
+        void reconcile_schedule_on_load();
         // Use and assessment of items
         // The minimum value to want to pick up an item
         int minimum_item_value() const;
-        // Find the worst value in our inventory
-        void update_worst_item_value();
         double value( const item &it ) const;
         double value( const item &it, double market_price ) const;
         faction_price_rule const *get_price_rules( item const &it ) const;
@@ -961,10 +1096,11 @@ class npc : public Character
         healing_options patient_assessment( const Character &c );
         healing_options has_healing_options();
         healing_options has_healing_options( healing_options try_to_fix );
-        item &get_healing_item( healing_options try_to_fix, bool first_best = false );
-        bool has_painkiller();
+        item_location get_healing_item( healing_options try_to_fix, bool first_best = false );
+        bool has_painkiller() const;
         bool took_painkiller() const;
         void use_painkiller();
+        item *most_appropriate_painkiller();
         void activate_item( item &it );
         bool has_identified( const itype_id & ) const override {
             return true;
@@ -1093,12 +1229,17 @@ class npc : public Character
         // Movement; the following are defined in npcmove.cpp
         void move(); // Picks an action & a target and calls execute_action
         void execute_action( npc_action action ); // Performs action
+        // Returns true if p is in an NPC_NO_GO zone for this NPC's faction.
+        bool is_no_go_position( const tripoint_abs_ms &p ) const;
+        // Returns true if p is a valid sleep target: not in NPC_NO_GO and
+        // reachable without bashing. Does not check occupancy.
+        bool is_valid_sleep_candidate( const tripoint_bub_ms &p ) const;
         void process_turn() override;
 
         using Character::invoke_item;
-        bool invoke_item( item *, const tripoint_bub_ms &pt, int pre_obtain_moves ) override;
-        bool invoke_item( item *used, const std::string &method ) override;
-        bool invoke_item( item * ) override;
+        bool invoke_item( item_location &, const tripoint_bub_ms &pt, int pre_obtain_moves ) override;
+        bool invoke_item( item_location &used, const std::string &method ) override;
+        bool invoke_item( item_location & ) override;
 
         /** rates how dangerous a target is */
         float evaluate_monster( const monster &target, int dist ) const;
@@ -1125,8 +1266,58 @@ class npc : public Character
 
         npc_action address_needs();
         npc_action address_needs( float danger );
+        bool wear_warmest_item();
+        bool take_shelter_nearby();
+        // Local resource acquisition: find helpers return scored candidates
+        // for callers to iterate best-first, skipping unpathable targets.
+        struct scored_item {
+            item_location loc;
+            float score;
+        };
+        struct scored_water_source {
+            tripoint_bub_ms pos;
+            int dist;
+        };
+        struct scored_shelter {
+            tripoint_bub_ms pos;
+            int dist;
+        };
+        std::vector<scored_water_source> find_nearby_water_sources() const;
+        using consume_filter = npc_short_term_cache::consume_filter;
+        using need_candidate = npc_short_term_cache::need_candidate;
+        // Shared query layer: both BT predicates and executor target
+        // acquisition use these, so policy (visibility, locks, zones,
+        // will_eat, rate_food) is defined in one place. Non-const because
+        // basecamp::allowed_access_by() takes non-const Character, find_fire_spot() is
+        // non-const
+        std::vector<need_candidate> find_food_candidates();
+        std::vector<need_candidate> find_water_candidates();
+        std::vector<need_candidate> find_temperature_candidates();
+        std::vector<scored_item> find_nearby_food( consume_filter filter = consume_filter::any );
+        std::vector<scored_item> find_nearby_warm_clothing();
+        std::vector<scored_shelter> find_nearby_shelters() const;
+        std::vector<scored_water_source> find_nearby_harvestable( bool food_only = false ) const;
+        bool drink_from_water_source( const tripoint_bub_ms &water_pos );
+        bool consume_food_at( item_location loc );
+        bool wear_item_at( item_location loc );
+        // one step of spec's walk; false when the NPC didn't move
+        // TODO: false also means a door was opened or a replacement trip needs judging;
+        // a moved/acted/reassess/blocked result would let callers tell them apart
+        bool move_to_and_verify( const npc_trip_spec &spec );
+        // nullopt when no end tile spec allows is reachable
+        std::optional<npc_trip> resolve_trip( const npc_trip_spec &spec ) const;
+        int trip_route_calls() const {
+            return ai_cache.trip_route_calls;
+        }
+        int decisions_made() const {
+            return ai_cache.decisions;
+        }
+        int executor_calls() const {
+            return ai_cache.executor_calls;
+        }
         npc_action address_player();
         npc_action long_term_goal_action();
+        // game comfort at p, which decides how soon the NPC falls asleep there
         int evaluate_sleep_spot( tripoint_bub_ms p );
         // Returns true if did something and we should end turn
         bool scan_new_items();
@@ -1191,12 +1382,16 @@ class npc : public Character
         bool find_job_to_perform();
         // Same as if the player pressed '.'
         void move_pause();
+        // hourly bionic and weapon checks a pause makes; true when wielding took the turn
+        bool pause_upkeep();
 
         void set_movement_mode( const move_mode_id &mode ) override;
 
         const pathfinding_settings &get_pathfinding_settings() const override;
         const pathfinding_settings &get_pathfinding_settings( bool no_bashing ) const;
         std::function<bool( const tripoint_bub_ms & )> get_path_avoid() const override;
+        // get_path_avoid()'s rule for one tile; ignore_creatures skips only the occupant check
+        bool path_avoids( const tripoint_bub_ms &p, bool ignore_creatures ) const;
 
         // Item discovery and fetching
 
@@ -1206,12 +1401,35 @@ class npc : public Character
         bool can_take_that( const item &it );
         // Consider hoarding
         bool wants_take_that( const item &it );
+        // what's taken from a source: an item or a charge of it with its contents, or liquid
+        // poured out of its container
+        enum class take_kind : int { whole, drink_extract };
         // Consider a life of crime
-        bool would_take_that( const item &it, const tripoint_bub_ms &p );
+        bool would_take_that( const item &it, const tripoint_bub_ms &p,
+                              take_kind take = take_kind::whole ) const;
+        // same for a vehicle's cargo
+        bool would_take_that( const vehicle &veh, const tripoint_bub_ms &p,
+                              take_kind take = take_kind::whole ) const;
+        // player's things go by trust and witnesses; what names the thing in the debug log
+        bool would_steal_from_player( const tripoint_bub_ms &p,
+                                      const std::function<std::string()> &what ) const;
+        // another faction's goods: only if it shares them or is hostile; a drink poured out also
+        // when it shares public goods
+        bool would_take_faction_goods( const faction_id &owner, take_kind take ) const;
         // Look around and pick an item
         void find_item();
         // Move to, or grab, our targeted item
         void pick_up_item();
+        /** Whether this NPC can empty an open container where it lies, then take it. */
+        bool can_empty_for_pickup( const item &it );
+        /** One step of emptying wanted_item where it lies; false if no step is possible. */
+        bool empty_before_pickup();
+        /** Whether a drink from a container on the ground may start or go on here. */
+        bool may_drink_here() const;
+        /** Trouble that ends a meal or a drink and bars starting one. */
+        bool in_harms_way() const;
+        /** Drops the activity for good and a fetch with it; the task it interrupted takes over. */
+        void abandon_activity();
         /** Picks up items and returns a list of them. */
         std::list<item> pick_up_item_map( const tripoint_bub_ms &where );
         std::list<item> pick_up_item_vehicle( vehicle &veh, int part_index );
@@ -1237,9 +1455,43 @@ class npc : public Character
         void look_for_player( const Character &sought );
         // Do we have an idea of where u are?
         bool saw_player_recently() const;
+        // need's item filter plus will_eat (diet and stomach room)
+        bool can_satisfy( const item &it, npc_short_term_cache::need_goal_id id ) const;
+        // stomach room left for the need's intake; a meal already in stomach ends it
+        bool intake_fits( npc_short_term_cache::need_goal_id id ) const;
+        // intake_fits() with the need at its act level
+        bool intake_useful( npc_short_term_cache::need_goal_id id ) const;
+        // access: reservation, no-go areas and zones, plus owners of the item, its containers and
+        // cargo vehicle
+        bool may_use_source( const item_location &loc, take_kind take ) const;
+        static take_kind take_kind_for( const item_location &loc );
+        // may_use_source() with the take_kind that loc implies
+        bool may_take( const item_location &loc ) const;
+        // access and diet for a meal or drink from loc, asked again when the meal ends
+        bool may_eat_from( const item_location &loc ) const;
+        // hunger and thirst as rate_food weighs them for filter's need
+        std::pair<int, int> consume_wants( consume_filter filter ) const;
         /** Returns true if food was consumed, false otherwise. */
-        bool consume_food();
-        bool consume_food_from_camp();
+        bool consume_food( consume_filter filter = consume_filter::any );
+        bool consume_food_from_camp( consume_filter filter = consume_filter::any );
+        // camp meal it didn't eat isn't served again for a while
+        void refuse_camp_meal();
+        // activity a need goal starts and owns
+        bool is_self_care_activity() const;
+        // task waits aside until the rest is over
+        void suspend_task_for_rest();
+        void resume_suspended_task();
+        void drop_suspended_task();
+        // one turn's drink from a source without container
+        units::volume sip_of_water() const;
+        // part of serving that fits now: all, part under the engorged line, or none
+        units::volume drinkable_part( const units::volume &serving ) const;
+        // eats loc through the consume activity: real time, interruptible
+        bool start_eating( const item_location &loc );
+        // false in harm's way or when the activity doesn't start
+        bool start_meal( const activity_actor &meal );
+        // true while a meal from an item or a camp's larder runs
+        bool is_eating() const;
         int get_thirst() const override;
 
         // Movement on the overmap scale
@@ -1300,6 +1552,10 @@ class npc : public Character
         npc_attitude get_previous_attitude();
         npc_mission get_previous_mission() const;
         void revert_after_activity();
+        // ends a player's task whose activity was cancelled, unless it is set aside or walked to
+        void end_cancelled_task();
+        // after a picked-up activity ends or is cancelled
+        void show_destination_task();
         // Craft related stuff
         void do_npc_craft( const std::optional<tripoint_bub_ms> &loc = std::nullopt,
                            const recipe_id &goto_recipe = recipe_id() );
@@ -1312,6 +1568,8 @@ class npc : public Character
         // A temp variable used to link to the correct mission
         std::vector<mission_type_id> miss_ids;
         std::optional<tripoint_abs_omt> assigned_camp = std::nullopt;
+        // AI throttle for camp job scanning. Transient, not serialized.
+        time_point last_job_scan = calendar::turn_zero;
 
         // accessors to ai_cache functions
         const std::vector<weak_ptr_fast<Creature>> &get_cached_friends() const;
@@ -1336,6 +1594,190 @@ class npc : public Character
 
         const npc_attack_rating &get_current_attack_evaluation() const {
             return ai_cache.current_attack_evaluation;
+        }
+
+        // Accessors for BT oracle predicates (character_oracle_t)
+        float get_ai_danger() const {
+            return ai_cache.danger;
+        }
+        // Test-only: inject danger for executor-level tests that bypass move().
+        // Not for general use -- regen_ai_cache() overwrites danger every turn.
+        void set_ai_danger( float d ) {
+            ai_cache.danger = d;
+        }
+        weak_ptr_fast<Creature> get_ai_target() const {
+            return ai_cache.target;
+        }
+        bool has_ai_sound_alerts() const {
+            return !ai_cache.sound_alerts.empty();
+        }
+        std::optional<tripoint_abs_ms> get_ai_guard_pos() const {
+            return ai_cache.guard_pos;
+        }
+        const std::string &get_committed_goal() const {
+            return ai_cache.intention.goal;
+        }
+        // commits without ending the old pursuit or recording an option
+        void set_committed_goal_for_test( const std::string &goal ) {
+            ai_cache.intention = { goal, calendar::turn, {}, npc_permission::allowed };
+        }
+        const npc_intention &get_intention() const {
+            return ai_cache.intention;
+        }
+        const std::optional<npc_suspended_task> &get_suspended_task() const {
+            return suspended_task;
+        }
+        // Clear the committed goal and any associated executor state
+        // (plan + failed_targets + side effects like effect_lying_down).
+        // Also cancels a self-care activity a need goal started, which bypasses BT
+        // re-evaluation in move().
+        void clear_committed_goal();
+        using need_result = npc_short_term_cache::need_result;
+        using need_plan = npc_short_term_cache::need_plan;
+        using need_source = npc_short_term_cache::need_source;
+        using need_goal_id = npc_short_term_cache::need_goal_id;
+
+        // Map goal string to typed ID.  Returns nullopt for non-executor goals.
+        static std::optional<need_goal_id> goal_id_for( std::string_view goal );
+        // Convenience: true if goal_id_for returns a value.
+        static bool is_executor_goal( std::string_view goal );
+
+        // Accessors keyed by typed ID.
+        need_plan &plan_for( need_goal_id id );
+        std::set<tripoint_abs_ms> &failed_targets_for( need_goal_id id );
+        // Clear both plan and failed_targets for the given goal.
+        void clear_need_state( need_goal_id id );
+        // Recompute the urgency score for an executor need using the
+        // same oracle functions the BT's score predicates use.
+        float current_need_urgency( need_goal_id id ) const;
+        const need_plan &plan_for( need_goal_id id ) const;
+        // call every turn an option is pursued; announces a new override
+        void record_selected_option( need_goal_id id, const npc_option_cost &cost );
+        // best water option for complaints; may differ from what the executor pursues
+        npc_need_view best_need_view( need_goal_id id );
+        // only outright allowed walk: needs never override here
+        bool may_walk_to( const npc_trip_spec &spec ) const;
+        // same for an activity that holds it here, such as a harvest
+        bool may_occupy_here() const;
+        // failed sleep search still holds; see arm_rest_cooldown()
+        bool rest_cooldown_active() const;
+        // what gets a settling NPC (lying down, not asleep yet) back up this turn, if anything
+        std::optional<npc_challenger> rest_interruption() const;
+        // each turn after npc_update_body(): gets a settler up, or records a new override
+        void review_rest();
+        // stop lying down without falling asleep
+        void stop_settling();
+        const npc_sleep_session &get_sleep_session() const {
+            return sleep_session;
+        }
+        // from lying_down effect: rolls on the settle cadence; true to stop lying down
+        bool sleep_settle_step();
+        bool sleep_stalled() const;
+        // rest cooldown or stay-awake grace holds sleep back
+        bool sleep_on_hold() const;
+        // sound reached the NPC this turn; woke: whether it woke the NPC
+        void note_noise( bool woke );
+        // true while repeated noise wakes hold sleep back and the noise goes on
+        bool noise_hold_active() const;
+        // woken by the player: a grace period, no rule change; false when narcosis keeps it under
+        bool wake_by_player();
+        void grant_stay_awake( const time_duration &dur, int sleepiness_floor );
+        void wake_up() override;
+        bool goal_is_idle( const std::string &goal ) const;
+        bool sees_hostile_within( int radius ) const;
+        std::optional<time_point> last_complaint( const std::string &issue ) const;
+        npc_interrupt_cost interrupt_cost( need_goal_id id ) const;
+        // also ends the lying down or activity the pursuit started
+        void end_need_pursuit( need_goal_id id );
+        // false while walking with the player
+        bool is_on_shift() const;
+        // on a belted seat or a bed of the vehicle the player sits in
+        bool in_vehicle_bed() const;
+        std::optional<npc_reach> obligation_reach() const;
+        npc_permission_verdict judge_option( const npc_option_cost &cost ) const;
+        npc_need_view need_view( need_goal_id id, const npc_option_cost &cost ) const;
+        // nullopt (unreachable) gives kind none
+        npc_need_view need_view( need_goal_id id, const std::optional<npc_option_cost> &cost ) const;
+        // with a reach the walk is routed and nullopt means no route; without one nothing
+        // is routed and nullopt only marks a stand_on spot nobody can stand on
+        std::optional<npc_option_cost> trip_cost( const npc_trip_spec &spec, bool responsive ) const;
+        std::optional<npc_option_cost> water_option_cost( const need_candidate &c ) const;
+        std::optional<npc_option_cost> food_option_cost( const need_candidate &c ) const;
+        std::optional<npc_option_cost> source_trip_cost( const need_candidate &c ) const;
+        std::optional<npc_option_cost> rest_option_cost( const tripoint_abs_ms &spot ) const;
+        npc_option_cost rest_option_best_case() const;
+
+        // Execute the concrete action for a needs-category goal.
+        // Owns target selection and progress tracking.
+        need_result execute_need_goal( std::string_view goal );
+        need_result execute_eat_food();
+        need_result execute_drink_water();
+        need_result execute_regulate_temperature();
+        need_result execute_go_to_sleep();
+        std::vector<npc_short_term_cache::need_candidate> find_sleep_candidates();
+        enum class fire_spot_check : int {
+            tile_fuel,      // the hearth holds fuel the NPC may burn
+            own_fuel,       // NPC places its own firewood in the hearth
+            not_a_hearth,
+            not_adjacent,
+            unusable_tile,  // water or takes no items
+            occupied,       // already burning, a creature, or a vehicle
+            no_go,
+            firewood_source, // the pile a fire is fed from, not a place to burn it
+            items_not_fuel, // the hearth holds something the NPC may not burn
+            no_fuel,
+            no_room         // its own firewood would not fit on the hearth
+        };
+        struct fire_spot_verdict {
+            fire_spot_check check = fire_spot_check::not_a_hearth;
+            // carried firewood to put in the hearth when check is own_fuel
+            item_location firewood;
+            bool usable() const {
+                return check == fire_spot_check::tile_fuel || check == fire_spot_check::own_fuel;
+            }
+        };
+        fire_spot_verdict check_fire_spot( const tripoint_bub_ms &p ) const;
+        std::optional<tripoint_bub_ms> find_fire_spot();
+        bool has_adjacent_fire() const;
+        const need_plan &get_food_plan() const {
+            return ai_cache.food_plan;
+        }
+        const need_plan &get_water_plan() const {
+            return ai_cache.water_plan;
+        }
+        const need_plan &get_temperature_plan() const {
+            return ai_cache.temperature_plan;
+        }
+        const need_plan &get_sleep_plan() const {
+            return ai_cache.sleep_plan;
+        }
+        int get_warmth_indoor_hold_turns() const {
+            return ai_cache.warmth_indoor_hold_turns;
+        }
+        // Persistent duty post from mission/dialogue assignment.
+        // Used by BT duty predicates. Does NOT include ephemeral
+        // sound-investigation anchors from ai_cache.
+        std::optional<tripoint_abs_ms> get_guard_post() const {
+            return guard_pos;
+        }
+        // Effective guard position: ai_cache (ephemeral, from sound investigation)
+        // falls back to persistent guard_pos (from mission/dialogue assignment).
+        std::optional<tripoint_abs_ms> get_effective_guard_pos() const {
+            if( ai_cache.guard_pos ) {
+                return ai_cache.guard_pos;
+            }
+            return guard_pos;
+        }
+        void clear_ai_guard_pos() {
+            ai_cache.guard_pos = std::nullopt;
+        }
+        // Set cache guard_pos without touching persistent guard_pos.
+        // Used for temporary anchors like sound investigation targets.
+        void set_ai_guard_pos( const tripoint_abs_ms &p ) {
+            ai_cache.guard_pos = p;
+        }
+        void push_ai_sound_alert( const tripoint_abs_ms &pos, sounds::sound_t type, int vol ) {
+            ai_cache.sound_alerts.push_back( { pos, type, vol } );
         }
 
         // Where we last saw the player
@@ -1383,7 +1825,7 @@ class npc : public Character
         //Travel time for the current mission
         time_duration companion_mission_travel_time = 0_hours;
         //Inventory that is added and dropped on mission
-        inventory companion_mission_inv;
+        cata::colony<item> companion_mission_inv;
         npc_mission mission = NPC_MISSION_NULL;
         npc_mission previous_mission = NPC_MISSION_NULL;
         // Personality & other defining characteristics
@@ -1396,6 +1838,8 @@ class npc : public Character
         npc_follower_rules rules;
         bool marked_for_death = false; // If true, we die as soon as we respawn!
         bool hit_by_player = false;
+        // if true, this NPC is a representative of their faction and, given radio, you can radio them
+        bool faction_representative = false;
         // times their opinion has increased from chatting, upper bounds on 'forgiveness'
         int opinion_values_raised = 0;
         bool hallucination = false; // If true, NPC is an hallucination
@@ -1418,6 +1862,11 @@ class npc : public Character
          * Update body, but throttled.
          */
         void npc_update_body();
+        /**
+         * Recompute body temperature and wetness from current weather.
+         * Shared between npc_update_body() and on_load() catch-up.
+         */
+        void update_bodytemp_and_wetness();
 
         bool get_known_to_u() const;
 
@@ -1460,12 +1909,53 @@ class npc : public Character
         bool sees_dangerous_field( const tripoint_bub_ms &p ) const;
         bool could_move_onto( const tripoint_bub_ms &p ) const;
 
+        void put_task_aside_for_mission();
+        // player task ended: back to mission and attitude it replaced
+        void revert_ended_task();
+        void adopt_goal( const std::string &goal );
+        // judges a running harvest or forage like a walk: ends it or announces an override
+        void review_self_care_activity();
+        void arm_rest_cooldown();
+        void explain_override( need_goal_id id );
+        npc_pursuit committed_pursuit() const;
+        std::optional<npc_option_cost> pursued_option_cost( need_goal_id id ) const;
+        bool complaint_due( const std::string &issue, const time_duration &dur ) const;
+
+        std::vector<tripoint_bub_ms> trip_interaction_tiles( const npc_trip_spec &spec,
+                const npc_reach_policy *policy ) const;
+        bool trip_endpoint_ok( const tripoint_bub_ms &p, const npc_reach_policy *policy ) const;
+        bool trip_step_ok( const tripoint_bub_ms &from, const tripoint_bub_ms &p, bool no_bashing,
+                           const npc_reach_policy *policy, bool ignore_occupant = false ) const;
+        std::optional<npc_reach_policy> reach_policy_for( const npc_trip_spec &spec ) const;
+        npc_trip route_trip( const npc_trip_spec &spec, const npc_reach_policy *policy ) const;
+
         std::vector<sphere> find_dangerous_explosives() const;
 
+        need_result settle_here();
+        bool try_fall_asleep_now();
+        void reconcile_sleep_session();
+        // what NPC compares between sleep spots, most important first
+        struct sleep_spot_rank {
+            int comfort = 0;
+            // up to 5 for light above LIGHT_AMBIENT_LIT, which can wake a sleeper
+            int sun_penalty = 0;
+            // rest quality counts floor warmth for every sleeper
+            units::temperature_delta warmth = 0_C_delta;
+            bool operator>( const sleep_spot_rank &other ) const;
+        };
+        sleep_spot_rank score_sleep_spot( const tripoint_bub_ms &p );
+        npc_sleep_session sleep_session;
+        std::optional<npc_suspended_task> suspended_task;
+
         npc_companion_mission comp_mission;
+        // player's task, kept unworked while NPC is on a companion mission
+        std::optional<npc_suspended_task> task_on_mission;
 
         std::string unique_id;
 };
+
+// raw level a need must reach before the NPC acts on an option judged v
+float npc_need_floor( npc::need_goal_id id, const npc_permission_verdict &v );
 
 /** An NPC with standard stats */
 class standard_npc : public npc
@@ -1484,6 +1974,7 @@ class npc_template
         npc_template() = default;
 
         npc guy;
+        character_portrait_id unique_portrait_filename;
         dialogue_chatbin_snippets snippets;
         translation name_unique;
         translation name_suffix;

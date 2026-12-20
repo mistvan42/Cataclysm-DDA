@@ -1,7 +1,7 @@
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <initializer_list>
+#include <utility>
 
 #define IMGUI_DEFINE_MATH_OPERATORS
 #include "imgui/imgui.h"
@@ -211,7 +211,7 @@ Paragraph *Paragraph::separated()
     return this;
 }
 
-static void TextEx( std::string_view str, float wrap_width, uint32_t color )
+static void TextLineEx( std::string_view str, float wrap_width, uint32_t color )
 {
     if( str.empty() ) {
         return;
@@ -223,7 +223,8 @@ static void TextEx( std::string_view str, float wrap_width, uint32_t color )
 
     do {
         float widthRemaining = ImGui::CalcWrapWidthForPos( ImGui::GetCursorScreenPos(), wrap_width );
-        const char *drawEnd = Font->CalcWordWrapPositionA( 1.0f, textStart, textEnd, widthRemaining );
+        const char *drawEnd = Font->CalcWordWrapPosition( ImGui::GetFontSize(), textStart, textEnd,
+                              widthRemaining );
         if( textStart == drawEnd ) {
             ImGui::NewLine();
             // NewLine assumes that we are done with one item and are
@@ -232,7 +233,7 @@ static void TextEx( std::string_view str, float wrap_width, uint32_t color )
             // a paragraph, undo just that small extra spacing.
             window->DC.CursorPos.y -= ImGui::GetStyle().ItemSpacing.y;
             widthRemaining = ImGui::CalcWrapWidthForPos( ImGui::GetCursorScreenPos(), wrap_width );
-            drawEnd = Font->CalcWordWrapPositionA( 1.0f, textStart, textEnd, widthRemaining );
+            drawEnd = Font->CalcWordWrapPosition( ImGui::GetFontSize(), textStart, textEnd, widthRemaining );
         } else if( drawEnd > textStart && drawEnd < textEnd
                    && !ImCharIsBlankA( *( drawEnd - 1 ) ) && !ImCharIsBlankA( *drawEnd ) ) {
             // Word was cut because it exceeds widthRemaining, but it
@@ -272,12 +273,25 @@ static void TextEx( std::string_view str, float wrap_width, uint32_t color )
                 textStart++;
             } else if( c == '\n' ) {
                 textStart++;
-                break;
+                continue;
             } else {
                 break;
             }
         }
     } while( true );
+}
+
+static void TextEx( std::string_view str, float wrap_width, uint32_t color )
+{
+    size_t pos = 0;
+    size_t nl = 0;
+    while( ( nl = str.find( '\n', pos ) ) != std::string_view::npos ) {
+        TextLineEx( str.substr( pos, nl - pos ), wrap_width, color );
+        ImGui::NewLine();
+        ImGui::GetCurrentWindow()->DC.CursorPos.y -= ImGui::GetStyle().ItemSpacing.y;
+        pos = nl + 1;
+    }
+    TextLineEx( str.substr( pos ), wrap_width, color );
 }
 
 static void TextSegmentEx( const Segment &seg, float wrap_width, bool styled )
@@ -355,6 +369,13 @@ void TextColoredParagraph( nc_color default_color, std::string_view str,
     TextEx( str.substr( s, std::string::npos ), wrap_width, colors.back() );
 }
 
+void TextColoredParagraphNewline( nc_color default_color, std::string_view str,
+                                  std::optional<Segment> value, float wrap_width )
+{
+    cataimgui::TextColoredParagraph( default_color, str, std::move( value ), wrap_width );
+    ImGui::NewLine();
+}
+
 static std::string trim_substring( std::string_view text, float width )
 {
     std::string ellipsis = "\u2026";
@@ -366,26 +387,32 @@ static std::string trim_substring( std::string_view text, float width )
 
     // estimate number of visible characters by ellipsis width
     int visible_chars = width / ellipsis_width;
-    float last_free = 0.f;
+    std::string trimmed_str = utf8_truncate( std::string( text ), visible_chars );
+    trimmed_str += ellipsis;
+    float trimmed_width = ImGui::CalcTextSize( trimmed_str.c_str(), nullptr, true ).x;
 
-    do {
-        std::string trimmed_str = utf8_truncate( std::string( text ), visible_chars );
-        trimmed_str += ellipsis;
-        float trimmed_width = ImGui::CalcTextSize( trimmed_str.c_str(), nullptr, true ).x;
+    // only shrink or grow the guesstimated string to avoid infinite loops
+    bool shrink = trimmed_width > width;
 
-        // number of characters we can still draw or drew too much
-        // estimated by average character width of trimmed string
-        float free_chars = ( width - trimmed_width ) / ( trimmed_width / utf8_width( trimmed_str ) );
-
-        if( free_chars >= 1.f && last_free != free_chars ) {
-            visible_chars += std::floor( free_chars );
-            last_free = free_chars;
-        } else if( free_chars < 0 ) {
-            visible_chars += std::floor( free_chars );
+    while( true ) {
+        if( shrink && trimmed_width > width ) {
+            // we're still too long, so shrink
+            visible_chars--;
+        } else if( !shrink && width > trimmed_width ) {
+            // we didn't reach available width yet, so grow
+            visible_chars++;
+        } else if( !shrink && width < trimmed_width ) {
+            // we overshot, so go back one and switch mode to shrinking to hit the else branch next time
+            visible_chars--;
+            shrink = true;
         } else {
             return trimmed_str;
         }
-    } while( true );
+
+        trimmed_str = utf8_truncate( std::string( text ), visible_chars );
+        trimmed_str += ellipsis;
+        trimmed_width = ImGui::CalcTextSize( trimmed_str.c_str(), nullptr, true ).x;
+    }
 }
 
 static std::string trim_by_width( std::string_view text, float width )
@@ -394,7 +421,7 @@ static std::string trim_by_width( std::string_view text, float width )
         width = ImGui::GetContentRegionAvail().x;
     }
 
-    float text_width = ImGui::CalcTextSize( text.data(), nullptr, true ).x;
+    float text_width = ImGui::CalcTextSize( text.data(), text.data() + text.size(), true ).x;
 
     if( text_width < width ) {
         return std::string( text );

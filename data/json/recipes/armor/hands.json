@@ -108,18 +108,6 @@
     "using": [ [ "sewing_standard", 16 ], [ "tailoring_leather_small", 6 ] ]
   },
   {
-    "result": "gloves_bag",
-    "type": "recipe",
-    "activity_level": "NO_EXERCISE",
-    "category": "CC_ARMOR",
-    "subcategory": "CSC_ARMOR_HANDS",
-    "skill_used": "survival",
-    "time": "1 m",
-    "autolearn": true,
-    "components": [ [ [ "plastic_shopping_bag", 2 ] ] ],
-    "flags": [ "BLIND_HARD" ]
-  },
-  {
     "result": "gloves_fingerless",
     "type": "recipe",
     "activity_level": "NO_EXERCISE",
@@ -160,41 +148,6 @@
     "using": [ [ "sewing_standard", 10 ] ],
     "qualities": [ { "id": "HAMMER", "level": 2 } ],
     "components": [ [ [ "gloves_fingerless", 1 ] ], [ [ "scrap", 2 ] ] ]
-  },
-  {
-    "result": "gloves_fsurvivor",
-    "type": "recipe",
-    "activity_level": "LIGHT_EXERCISE",
-    "category": "CC_*",
-    "subcategory": "CSC_*_NESTED",
-    "skill_used": "tailor",
-    "difficulty": 8,
-    "skills_required": [ "fabrication", 6 ],
-    "time": "20 h",
-    "autolearn": true,
-    "using": [ [ "tailoring_leather_small", 2 ], [ "tailoring_nomex_patchwork", 2 ], [ "tailoring_kevlar_fabric", 1 ] ],
-    "proficiencies": [
-      { "proficiency": "prof_closures_waterproofing" },
-      { "proficiency": "prof_leatherworking_basic" },
-      { "proficiency": "prof_polymerworking" }
-    ],
-    "components": [ [ [ "duct_tape", 120 ] ], [ [ "nomex_gloves", 1 ], [ "fire_gauntlets", 1 ] ] ]
-  },
-  {
-    "result": "xs_gloves_fsurvivor",
-    "type": "recipe",
-    "copy-from": "gloves_fsurvivor",
-    "time": "20 h",
-    "using": [ [ "tailoring_leather_small", 1 ], [ "tailoring_nomex_patchwork", 1 ], [ "tailoring_kevlar_fabric", 1 ] ],
-    "components": [ [ [ "duct_tape", 90 ] ], [ [ "nomex_gloves", 1 ], [ "fire_gauntlets", 1 ] ] ]
-  },
-  {
-    "result": "xl_gloves_fsurvivor",
-    "type": "recipe",
-    "copy-from": "gloves_fsurvivor",
-    "time": "22 h 45 m",
-    "using": [ [ "tailoring_leather_small", 3 ], [ "tailoring_nomex_patchwork", 3 ], [ "tailoring_kevlar_fabric", 2 ] ],
-    "components": [ [ [ "duct_tape", 170 ] ], [ [ "nomex_gloves", 1 ], [ "fire_gauntlets", 1 ] ] ]
   },
   {
     "result": "gloves_fur",
@@ -325,156 +278,6 @@
     "byproducts": [ [ "scrap_faux_fur", 4 ] ]
   },
   {
-    "result": "gloves_h20survivor",
-    "type": "recipe",
-    "activity_level": "LIGHT_EXERCISE",
-    "category": "CC_*",
-    "subcategory": "CSC_*_NESTED",
-    "skill_used": "tailor",
-    "difficulty": 7,
-    "skills_required": [ "tailor", 7 ],
-    "time": "8 h",
-    "autolearn": true,
-    "using": [ [ "tailoring_neoprene_patchwork", 3 ], [ "tailoring_kevlar_fabric", 5 ] ],
-    "proficiencies": [
-      { "proficiency": "prof_closures" },
-      { "proficiency": "prof_closures_waterproofing" },
-      { "proficiency": "prof_polymerworking" },
-      { "proficiency": "prof_elastics" }
-    ],
-    "components": [ [ [ "wetsuit_gloves", 1 ] ], [ [ "glue_weak", 250 ] ] ]
-  },
-  {
-    "result": "xl_gloves_h20survivor",
-    "type": "recipe",
-    "copy-from": "gloves_h20survivor",
-    "time": "12 h",
-    "using": [ [ "tailoring_neoprene_patchwork", 4 ], [ "tailoring_kevlar_fabric", 8 ] ],
-    "components": [ [ [ "wetsuit_gloves", 1 ] ], [ [ "glue_weak", 250 ] ] ]
-  },
-  {
-    "result": "xs_gloves_h20survivor",
-    "type": "recipe",
-    "copy-from": "gloves_h20survivor",
-    "time": "6 h",
-    "using": [ [ "tailoring_neoprene_patchwork", 2 ], [ "tailoring_kevlar_fabric", 4 ] ],
-    "components": [ [ [ "wetsuit_gloves", 1 ] ], [ [ "glue_weak", 250 ] ] ]
-  },
-  {
-    "result": "gloves_h20survivor_light",
-    "type": "recipe",
-    "copy-from": "gloves_h20survivor",
-    "time": "12 h",
-    "using": [ [ "tailoring_neoprene_patchwork", 1 ], [ "tailoring_kevlar_fabric", 5 ] ],
-    "components": [ [ [ "wetsuit_gloves", 1 ] ], [ [ "glue_weak", 250 ] ] ]
-  },
-  {
-    "result": "xl_gloves_h20survivor_light",
-    "type": "recipe",
-    "copy-from": "gloves_h20survivor_light",
-    "time": "18 h",
-    "using": [ [ "tailoring_neoprene_patchwork", 1 ], [ "tailoring_kevlar_fabric", 8 ] ],
-    "components": [ [ [ "wetsuit_gloves", 1 ] ], [ [ "glue_weak", 250 ] ] ]
-  },
-  {
-    "result": "xs_gloves_h20survivor_light",
-    "type": "recipe",
-    "copy-from": "gloves_h20survivor_light",
-    "time": "10 h",
-    "using": [ [ "tailoring_neoprene_patchwork", 1 ], [ "tailoring_kevlar_fabric", 4 ] ],
-    "components": [ [ [ "wetsuit_gloves", 1 ] ], [ [ "glue_weak", 250 ] ] ]
-  },
-  {
-    "result": "gloves_h20survivor_thick",
-    "type": "recipe",
-    "copy-from": "gloves_h20survivor",
-    "time": "12 h",
-    "using": [ [ "tailoring_neoprene_patchwork", 1 ], [ "tailoring_kevlar_fabric", 10 ] ],
-    "components": [ [ [ "wetsuit_gloves_thick", 1 ] ], [ [ "glue_weak", 250 ] ] ]
-  },
-  {
-    "result": "xl_gloves_h20survivor_thick",
-    "type": "recipe",
-    "copy-from": "gloves_h20survivor_thick",
-    "time": "18 h",
-    "using": [ [ "tailoring_neoprene_patchwork", 1 ], [ "tailoring_kevlar_fabric", 16 ] ],
-    "components": [ [ [ "wetsuit_gloves", 1 ] ], [ [ "glue_weak", 250 ] ] ]
-  },
-  {
-    "result": "xs_gloves_h20survivor_thick",
-    "type": "recipe",
-    "copy-from": "gloves_h20survivor_thick",
-    "time": "8 h",
-    "using": [ [ "tailoring_neoprene_patchwork", 1 ], [ "tailoring_kevlar_fabric", 8 ] ],
-    "components": [ [ [ "wetsuit_gloves", 1 ] ], [ [ "glue_weak", 250 ] ] ]
-  },
-  {
-    "result": "gloves_hsurvivor",
-    "type": "recipe",
-    "activity_level": "LIGHT_EXERCISE",
-    "category": "CC_*",
-    "subcategory": "CSC_*_NESTED",
-    "skill_used": "tailor",
-    "difficulty": 7,
-    "skills_required": [ "fabrication", 5 ],
-    "time": "20 h",
-    "autolearn": true,
-    "using": [ [ "tailoring_leather_small", 2 ], [ "tailoring_cotton_patchwork", 1 ], [ "tailoring_kevlar_fabric", 1 ] ],
-    "proficiencies": [
-      { "proficiency": "prof_closures_waterproofing" },
-      { "proficiency": "prof_polymerworking" },
-      { "proficiency": "prof_leatherworking_basic" },
-      { "proficiency": "prof_articulation" }
-    ],
-    "components": [
-      [ [ "scrap", 4 ] ],
-      [ [ "duct_tape", 50 ] ],
-      [
-        [ "gloves_leather", 1 ],
-        [ "gloves_light", 1 ],
-        [ "gloves_liner", 1 ],
-        [ "wetsuit_gloves", 1 ],
-        [ "fire_gauntlets", 1 ]
-      ]
-    ]
-  },
-  {
-    "result": "xs_gloves_hsurvivor",
-    "type": "recipe",
-    "copy-from": "gloves_hsurvivor",
-    "time": "20 h",
-    "using": [ [ "tailoring_leather_small", 1 ], [ "tailoring_cotton_patchwork", 1 ], [ "tailoring_kevlar_fabric", 1 ] ],
-    "components": [
-      [ [ "scrap", 3 ] ],
-      [ [ "duct_tape", 38 ] ],
-      [
-        [ "gloves_leather", 1 ],
-        [ "gloves_light", 1 ],
-        [ "gloves_liner", 1 ],
-        [ "wetsuit_gloves", 1 ],
-        [ "fire_gauntlets", 1 ]
-      ]
-    ]
-  },
-  {
-    "result": "xl_gloves_hsurvivor",
-    "type": "recipe",
-    "copy-from": "gloves_hsurvivor",
-    "time": "22 h 30 m",
-    "using": [ [ "tailoring_leather_small", 3 ], [ "tailoring_cotton_patchwork", 2 ], [ "tailoring_kevlar_fabric", 2 ] ],
-    "components": [
-      [ [ "scrap", 5 ] ],
-      [ [ "duct_tape", 80 ] ],
-      [
-        [ "gloves_leather", 1 ],
-        [ "gloves_light", 1 ],
-        [ "gloves_liner", 1 ],
-        [ "wetsuit_gloves", 1 ],
-        [ "fire_gauntlets", 1 ]
-      ]
-    ]
-  },
-  {
     "result": "gloves_leather",
     "type": "recipe",
     "activity_level": "LIGHT_EXERCISE",
@@ -598,125 +401,6 @@
     "using": [ [ "tailoring_cotton_patchwork", 2 ] ]
   },
   {
-    "result": "gloves_lsurvivor",
-    "type": "recipe",
-    "activity_level": "LIGHT_EXERCISE",
-    "category": "CC_*",
-    "subcategory": "CSC_*_NESTED",
-    "skill_used": "tailor",
-    "difficulty": 5,
-    "skills_required": [ "fabrication", 3 ],
-    "time": "18 h",
-    "autolearn": true,
-    "using": [ [ "tailoring_leather_small", 2 ], [ "tailoring_cotton_patchwork", 1 ], [ "tailoring_kevlar_fabric", 1 ] ],
-    "proficiencies": [
-      { "proficiency": "prof_closures_waterproofing" },
-      { "proficiency": "prof_polymerworking" },
-      { "proficiency": "prof_leatherworking_basic" },
-      { "proficiency": "prof_leatherworking" }
-    ],
-    "components": [
-      [ [ "duct_tape", 80 ] ],
-      [
-        [ "gloves_leather", 1 ],
-        [ "gloves_light", 1 ],
-        [ "gloves_liner", 1 ],
-        [ "wetsuit_gloves", 1 ],
-        [ "fire_gauntlets", 1 ]
-      ]
-    ]
-  },
-  {
-    "result": "xs_gloves_lsurvivor",
-    "type": "recipe",
-    "copy-from": "gloves_lsurvivor",
-    "time": "18 h",
-    "using": [ [ "tailoring_leather_small", 1 ], [ "tailoring_cotton_patchwork", 1 ], [ "tailoring_kevlar_fabric", 1 ] ],
-    "components": [
-      [ [ "duct_tape", 60 ] ],
-      [
-        [ "gloves_leather", 1 ],
-        [ "gloves_light", 1 ],
-        [ "gloves_liner", 1 ],
-        [ "wetsuit_gloves", 1 ],
-        [ "fire_gauntlets", 1 ]
-      ]
-    ]
-  },
-  {
-    "result": "xl_gloves_lsurvivor",
-    "type": "recipe",
-    "copy-from": "gloves_lsurvivor",
-    "time": "20 h 15 m",
-    "using": [ [ "tailoring_leather_small", 3 ], [ "tailoring_cotton_patchwork", 2 ], [ "tailoring_kevlar_fabric", 2 ] ],
-    "components": [
-      [ [ "duct_tape", 120 ] ],
-      [
-        [ "gloves_leather", 1 ],
-        [ "gloves_light", 1 ],
-        [ "gloves_liner", 1 ],
-        [ "wetsuit_gloves", 1 ],
-        [ "fire_gauntlets", 1 ]
-      ]
-    ]
-  },
-  {
-    "result": "gloves_survivor_fingerless",
-    "type": "recipe",
-    "activity_level": "NO_EXERCISE",
-    "category": "CC_*",
-    "subcategory": "CSC_*_NESTED",
-    "skill_used": "tailor",
-    "time": "30 m",
-    "autolearn": true,
-    "qualities": [ { "id": "CUT", "level": 2 } ],
-    "components": [ [ [ "gloves_survivor", 1 ] ] ]
-  },
-  {
-    "result": "xs_gloves_survivor_fingerless",
-    "type": "recipe",
-    "copy-from": "gloves_survivor_fingerless",
-    "time": "30 m",
-    "qualities": [ { "id": "CUT", "level": 2 } ],
-    "components": [ [ [ "xs_gloves_survivor", 1 ] ] ]
-  },
-  {
-    "result": "xl_gloves_survivor_fingerless",
-    "type": "recipe",
-    "copy-from": "gloves_survivor_fingerless",
-    "time": "40 m",
-    "qualities": [ { "id": "CUT", "level": 2 } ],
-    "components": [ [ [ "xl_gloves_survivor", 1 ] ] ]
-  },
-  {
-    "result": "gloves_lsurvivor_fingerless",
-    "type": "recipe",
-    "activity_level": "NO_EXERCISE",
-    "category": "CC_*",
-    "subcategory": "CSC_*_NESTED",
-    "skill_used": "tailor",
-    "time": "30 m",
-    "autolearn": true,
-    "qualities": [ { "id": "CUT", "level": 2 } ],
-    "components": [ [ [ "gloves_lsurvivor", 1 ] ] ]
-  },
-  {
-    "result": "xs_gloves_lsurvivor_fingerless",
-    "type": "recipe",
-    "copy-from": "gloves_lsurvivor_fingerless",
-    "time": "30 m",
-    "qualities": [ { "id": "CUT", "level": 2 } ],
-    "components": [ [ [ "xs_gloves_lsurvivor", 1 ] ] ]
-  },
-  {
-    "result": "xl_gloves_lsurvivor_fingerless",
-    "type": "recipe",
-    "copy-from": "gloves_lsurvivor_fingerless",
-    "time": "40 m",
-    "qualities": [ { "id": "CUT", "level": 2 } ],
-    "components": [ [ [ "xl_gloves_lsurvivor", 1 ] ] ]
-  },
-  {
     "result": "gloves_plate",
     "type": "recipe",
     "activity_level": "BRISK_EXERCISE",
@@ -728,8 +412,8 @@
     "book_learn": [ [ "textbook_armwest", 5 ] ],
     "using": [ [ "blacksmithing_standard", 24 ], [ "steel_standard", 6 ], [ "clasps", 2 ], [ "strap_small", 2 ] ],
     "proficiencies": [
-      { "proficiency": "prof_metalworking" },
-      { "proficiency": "prof_blacksmithing" },
+      { "proficiency": "prof_metalworking", "required": true },
+      { "proficiency": "prof_blacksmithing", "required": true },
       { "proficiency": "prof_armorsmithing" },
       {
         "proficiency": "prof_closures",
@@ -1119,7 +803,7 @@
     "components": [
       [ [ "cotton_patchwork", 4 ], [ "gloves_light", 1 ], [ "gloves_liner", 1 ] ],
       [ [ "element", 2 ], [ "crude_heating_element", 3 ] ],
-      [ [ "cable", 2 ] ]
+      [ [ "cable", 1 ] ]
     ]
   },
   {
@@ -1367,8 +1051,8 @@
     "proficiencies": [
       { "proficiency": "prof_armorsmithing" },
       { "proficiency": "prof_closures", "time_multiplier": 1.25, "skill_penalty": 0.15 },
-      { "proficiency": "prof_metalworking" },
-      { "proficiency": "prof_blacksmithing" },
+      { "proficiency": "prof_metalworking", "required": true },
+      { "proficiency": "prof_blacksmithing", "required": true },
       { "proficiency": "prof_leatherworking_basic", "skill_penalty": 0.15 }
     ]
   },
@@ -1407,8 +1091,8 @@
     "proficiencies": [
       { "proficiency": "prof_armorsmithing" },
       { "proficiency": "prof_closures", "time_multiplier": 1.25, "skill_penalty": 0.15 },
-      { "proficiency": "prof_metalworking" },
-      { "proficiency": "prof_blacksmithing" },
+      { "proficiency": "prof_metalworking", "required": true },
+      { "proficiency": "prof_blacksmithing", "required": true },
       { "proficiency": "prof_leatherworking_basic", "skill_penalty": 0.15 }
     ]
   },
@@ -1447,8 +1131,8 @@
     "proficiencies": [
       { "proficiency": "prof_armorsmithing" },
       { "proficiency": "prof_closures", "time_multiplier": 1.25, "skill_penalty": 0.15 },
-      { "proficiency": "prof_metalworking" },
-      { "proficiency": "prof_blacksmithing" },
+      { "proficiency": "prof_metalworking", "required": true },
+      { "proficiency": "prof_blacksmithing", "required": true },
       { "proficiency": "prof_leatherworking_basic", "skill_penalty": 0.15 }
     ]
   },
@@ -1488,10 +1172,10 @@
     "proficiencies": [
       { "proficiency": "prof_armorsmithing" },
       { "proficiency": "prof_closures", "time_multiplier": 1.25, "skill_penalty": 0.15 },
-      { "proficiency": "prof_metalworking" },
-      { "proficiency": "prof_blacksmithing" },
+      { "proficiency": "prof_metalworking", "required": true },
+      { "proficiency": "prof_blacksmithing", "required": true },
       { "proficiency": "prof_leatherworking_basic", "skill_penalty": 0.15 },
-      { "proficiency": "prof_case_hardening" }
+      { "proficiency": "prof_hardening" }
     ]
   },
   {
@@ -1530,10 +1214,10 @@
     "proficiencies": [
       { "proficiency": "prof_armorsmithing" },
       { "proficiency": "prof_closures", "time_multiplier": 1.25, "skill_penalty": 0.15 },
-      { "proficiency": "prof_metalworking" },
-      { "proficiency": "prof_blacksmithing" },
+      { "proficiency": "prof_metalworking", "required": true },
+      { "proficiency": "prof_blacksmithing", "required": true },
       { "proficiency": "prof_leatherworking_basic", "skill_penalty": 0.15 },
-      { "proficiency": "prof_quenching" }
+      { "proficiency": "prof_tempering" }
     ]
   },
   {
@@ -1571,8 +1255,8 @@
     "proficiencies": [
       { "proficiency": "prof_armorsmithing" },
       { "proficiency": "prof_closures", "time_multiplier": 1.25, "skill_penalty": 0.15 },
-      { "proficiency": "prof_metalworking" },
-      { "proficiency": "prof_blacksmithing" },
+      { "proficiency": "prof_metalworking", "required": true },
+      { "proficiency": "prof_blacksmithing", "required": true },
       { "proficiency": "prof_leatherworking_basic", "skill_penalty": 0.15 }
     ]
   },
@@ -1602,7 +1286,7 @@
     "time": "90 m",
     "autolearn": true,
     "components": [ [ [ "sheet_metal_small", 1 ] ], [ [ "cordage_6_leather", 4 ] ] ],
-    "proficiencies": [ { "proficiency": "prof_metalworking" }, { "proficiency": "prof_articulation" } ],
+    "proficiencies": [ { "proficiency": "prof_metalworking", "required": true }, { "proficiency": "prof_articulation" } ],
     "qualities": [ { "id": "HAMMER", "level": 2 }, { "id": "SAW_M", "level": 2 }, { "id": "DRILL", "level": 1 } ]
   },
   {
@@ -1618,9 +1302,9 @@
     "using": [ [ "carbon", 2 ] ],
     "components": [ [ [ "mitten_gaunt_metal_sheets", 1 ] ] ],
     "proficiencies": [
-      { "proficiency": "prof_metalworking" },
-      { "proficiency": "prof_blacksmithing" },
-      { "proficiency": "prof_case_hardening" }
+      { "proficiency": "prof_metalworking", "required": true },
+      { "proficiency": "prof_blacksmithing", "required": true },
+      { "proficiency": "prof_hardening" }
     ],
     "qualities": [ { "id": "HAMMER", "level": 2 } ],
     "tools": [ [ [ "forge", 16 ] ], [ [ "metalworking_tongs_any", 1, "LIST" ] ] ]
@@ -1646,8 +1330,8 @@
     "proficiencies": [
       { "proficiency": "prof_armorsmithing" },
       { "proficiency": "prof_closures", "time_multiplier": 1.25, "skill_penalty": 0.15 },
-      { "proficiency": "prof_metalworking" },
-      { "proficiency": "prof_blacksmithing" },
+      { "proficiency": "prof_metalworking", "required": true },
+      { "proficiency": "prof_blacksmithing", "required": true },
       { "proficiency": "prof_leatherworking_basic", "skill_penalty": 0.15 }
     ]
   },
@@ -1686,8 +1370,8 @@
     "proficiencies": [
       { "proficiency": "prof_armorsmithing" },
       { "proficiency": "prof_closures", "time_multiplier": 1.25, "skill_penalty": 0.15 },
-      { "proficiency": "prof_metalworking" },
-      { "proficiency": "prof_blacksmithing" },
+      { "proficiency": "prof_metalworking", "required": true },
+      { "proficiency": "prof_blacksmithing", "required": true },
       { "proficiency": "prof_leatherworking_basic", "skill_penalty": 0.15 }
     ]
   },
@@ -1727,10 +1411,10 @@
     "proficiencies": [
       { "proficiency": "prof_armorsmithing" },
       { "proficiency": "prof_closures", "time_multiplier": 1.25, "skill_penalty": 0.15 },
-      { "proficiency": "prof_metalworking" },
-      { "proficiency": "prof_blacksmithing" },
+      { "proficiency": "prof_metalworking", "required": true },
+      { "proficiency": "prof_blacksmithing", "required": true },
       { "proficiency": "prof_leatherworking_basic", "skill_penalty": 0.15 },
-      { "proficiency": "prof_case_hardening" }
+      { "proficiency": "prof_hardening" }
     ]
   },
   {
@@ -1769,10 +1453,10 @@
     "proficiencies": [
       { "proficiency": "prof_armorsmithing" },
       { "proficiency": "prof_closures", "time_multiplier": 1.25, "skill_penalty": 0.15 },
-      { "proficiency": "prof_metalworking" },
-      { "proficiency": "prof_blacksmithing" },
+      { "proficiency": "prof_metalworking", "required": true },
+      { "proficiency": "prof_blacksmithing", "required": true },
       { "proficiency": "prof_leatherworking_basic", "skill_penalty": 0.15 },
-      { "proficiency": "prof_quenching" }
+      { "proficiency": "prof_tempering" }
     ]
   },
   {
@@ -1810,8 +1494,8 @@
     "proficiencies": [
       { "proficiency": "prof_armorsmithing" },
       { "proficiency": "prof_closures", "time_multiplier": 1.25, "skill_penalty": 0.15 },
-      { "proficiency": "prof_metalworking" },
-      { "proficiency": "prof_blacksmithing" }
+      { "proficiency": "prof_metalworking", "required": true },
+      { "proficiency": "prof_blacksmithing", "required": true }
     ]
   },
   {
@@ -1867,8 +1551,8 @@
     "proficiencies": [
       { "proficiency": "prof_armorsmithing" },
       { "proficiency": "prof_closures", "time_multiplier": 1.25, "skill_penalty": 0.15 },
-      { "proficiency": "prof_metalworking" },
-      { "proficiency": "prof_blacksmithing" }
+      { "proficiency": "prof_metalworking", "required": true },
+      { "proficiency": "prof_blacksmithing", "required": true }
     ]
   },
   {
@@ -1924,8 +1608,8 @@
     "proficiencies": [
       { "proficiency": "prof_armorsmithing" },
       { "proficiency": "prof_closures", "time_multiplier": 1.25, "skill_penalty": 0.15 },
-      { "proficiency": "prof_metalworking" },
-      { "proficiency": "prof_blacksmithing" }
+      { "proficiency": "prof_metalworking", "required": true },
+      { "proficiency": "prof_blacksmithing", "required": true }
     ]
   },
   {
@@ -1982,9 +1666,9 @@
     "proficiencies": [
       { "proficiency": "prof_armorsmithing" },
       { "proficiency": "prof_closures", "time_multiplier": 1.25, "skill_penalty": 0.15 },
-      { "proficiency": "prof_metalworking" },
-      { "proficiency": "prof_blacksmithing" },
-      { "proficiency": "prof_case_hardening" }
+      { "proficiency": "prof_metalworking", "required": true },
+      { "proficiency": "prof_blacksmithing", "required": true },
+      { "proficiency": "prof_hardening" }
     ]
   },
   {
@@ -2047,9 +1731,9 @@
     "proficiencies": [
       { "proficiency": "prof_armorsmithing" },
       { "proficiency": "prof_closures", "time_multiplier": 1.25, "skill_penalty": 0.15 },
-      { "proficiency": "prof_metalworking" },
-      { "proficiency": "prof_blacksmithing" },
-      { "proficiency": "prof_quenching", "skill_penalty": 1 }
+      { "proficiency": "prof_metalworking", "required": true },
+      { "proficiency": "prof_blacksmithing", "required": true },
+      { "proficiency": "prof_tempering", "skill_penalty": 1 }
     ]
   },
   {

@@ -5,7 +5,9 @@
 #include <string>
 #include <vector>
 
+#include "input.h"
 #include "input_context.h"
+#include "input_enums.h"
 #include "mcatap_context.h"
 #include "mcatap_export.h"
 #include "mcatap_input.h"
@@ -87,12 +89,8 @@ bool is_active()
     return active;
 }
 
-void process_input_request( input_context &ctxt )
+static void process_input_request( input_context &ctxt )
 {
-    if( !active ) {
-        return;
-    }
-
     // Outer loop: re-accept clients that disconnect without sending a key.
     // Without this, a disconnect would fall through to terminal input and
     // block the game forever in headless/agent mode.
@@ -164,6 +162,22 @@ void process_input_request( input_context &ctxt )
         }
         // Client disconnected without sending a key — loop back and re-accept
     }
+}
+
+input_event next_input_event( input_context &ctxt, keyboard_mode preferred_keyboard_mode )
+{
+    if( inp_mngr.get_timeout() > 0 && mcatap_input::consume_idle_poll() ) {
+        input_event idle_poll;
+        idle_poll.type = input_event_t::timeout;
+        return idle_poll;
+    }
+    if( !mcatap_input::has_queued_input() ) {
+        process_input_request( ctxt );
+    }
+    if( mcatap_input::has_queued_input() ) {
+        return mcatap_input::pop_queued_input_event();
+    }
+    return inp_mngr.get_input_event( preferred_keyboard_mode );
 }
 
 void shutdown()

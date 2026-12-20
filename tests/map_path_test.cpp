@@ -11,6 +11,7 @@
 #include "game.h"
 #include "map.h"
 #include "map_helpers.h"
+#include "map_helpers_tests.h"
 #include "map_iterator.h"
 #include "monster.h"
 #include "pathfinding.h"
@@ -237,8 +238,9 @@ TEST_CASE( "find_clear_path_5tiles_with_obstacles", "[map]" )
                 const bool path_contains_obstacle = std::find( path.begin(), path.end(), obstacle ) != path.end();
                 CHECK_FALSE( path_contains_obstacle );
             }
-            CHECK( here.sees( source, target, -1 ) );
-            CHECK( here.sees( target, source, -1 ) );
+            // default line crosses the obstacle, whatever other line find_clear_path found
+            CHECK_FALSE( here.sees( source, target, -1 ) );
+            CHECK_FALSE( here.sees( target, source, -1 ) );
         }
     }
     GIVEN( "Map has obstacle northwest of source" ) {
@@ -285,8 +287,9 @@ TEST_CASE( "find_clear_path_5tiles_with_obstacles", "[map]" )
                 const bool path_contains_obstacle = std::find( path.begin(), path.end(), obstacle ) != path.end();
                 CHECK_FALSE( path_contains_obstacle );
             }
-            CHECK( here.sees( source, target, -1 ) );
-            CHECK( here.sees( target, source, -1 ) );
+            // default line crosses the obstacle, whatever other line find_clear_path found
+            CHECK_FALSE( here.sees( source, target, -1 ) );
+            CHECK_FALSE( here.sees( target, source, -1 ) );
         }
     }
     clear_map_without_vision();
@@ -492,6 +495,8 @@ TEST_CASE( "map_route_player_up_down_stairs", "[map][pathfinding]" )
          */
         m.ter_set( tripoint_bub_ms{ 67, 65, 0 }, t_stairs_up );
         m.ter_set( tripoint_bub_ms{ 67, 65, 1 }, t_stairs_down );
+        m.ter_set( tripoint_bub_ms{ 68, 65, 1 }, t_floor );
+        m.ter_set( tripoint_bub_ms{ 69, 65, 1 }, t_floor );
         clear_map_caches( m );
         WHEN( "map::route does pathfinding" ) {
             const pathfinding_target t = pathfinding_target::point(

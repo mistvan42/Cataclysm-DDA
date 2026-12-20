@@ -21,6 +21,7 @@
 #include "enum_bitset.h"
 #include "game_constants.h"
 #include "iexamine.h"
+#include "lightmap.h"
 #include "requirements.h"
 #include "translation.h"
 #include "type_id.h"
@@ -34,6 +35,15 @@ struct connect_group;
 struct furn_t;
 struct itype;
 struct ter_t;
+template <typename T> class generic_factory;
+
+namespace mapdata
+{
+
+extern generic_factory<ter_t> terrain_data;
+extern generic_factory<furn_t> furniture_data;
+
+} // namespace mapdata
 
 // size of connect groups bitset; increase if needed
 const int NUM_TERCONN = 256;
@@ -523,10 +533,10 @@ struct map_data_common_t {
         translation name_;
 
         // Hardcoded examination function; what happens when the terrain/furniture is examined
-        iexamine_functions examine_func;
+        std::vector<iexamine_functions> examine_func;
 
         // Data-driven examine actor
-        cata::clone_ptr<iexamine_actor> examine_actor;
+        std::vector<cata::clone_ptr<iexamine_actor>> examine_actor;
 
     private:
         std::set<std::string> flags; // string flags which possibly refer to what's documented above.
@@ -552,12 +562,16 @@ struct map_data_common_t {
         std::array<int, NUM_SEASONS> symbol_;
 
         bool can_examine( const tripoint_bub_ms &examp ) const;
+        // checks if it has corresponding examine_func
         bool has_examine( iexamine_examine_function func ) const;
+        // checks if it has corresponding examine_actor
         bool has_examine( const std::string &action ) const;
-        void set_examine( iexamine_functions func );
+        void set_examine( const iexamine_functions &func );
+        std::vector<cata::clone_ptr<iexamine_actor>> get_examine() const;
         void examine( Character &, const tripoint_bub_ms & ) const;
 
         int light_emitted = 0;
+        light_color_rgb light_color{};
         // The amount of movement points required to pass this terrain by default.
         int movecost = 0;
         int heat_radiation = 0;
@@ -743,7 +757,7 @@ void set_furn_ids();
 void reset_furn_ter();
 
 /*
- * The terrain list contains the master list of  information and metadata for a given type of terrain.
+ * The terrain list contains the master list of information and metadata for a given type of terrain.
  */
 
 struct furn_t : map_data_common_t {

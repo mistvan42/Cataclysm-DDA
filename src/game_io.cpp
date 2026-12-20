@@ -75,6 +75,9 @@
 #include "pimpl.h"
 #include "popup.h"
 #include "safemode_ui.h"
+#if defined(TILES)
+#include "sdltiles.h"
+#endif
 #include "stats_tracker.h"
 #include "string_formatter.h"
 #include "translations.h"
@@ -92,6 +95,8 @@
 #endif
 #   include <tchar.h>
 #endif
+
+static const dimension_id dimension_world_default( "default" );
 
 static const mod_id MOD_INFORMATION_dda( "dda" );
 
@@ -284,8 +289,6 @@ void game::load_master()
 bool game::load_dimension_data()
 {
     const cata_path datafile = PATH_INFO::current_dimension_save_path() / SAVE_DIMENSION_DATA;
-    // if for whatever reason the dimension data file doesn't have a set region_type, use the default one
-    overmap_buffer.current_region_type = "default";
     // If dimension_data.gsav doesn't exist, return false
     return read_from_file_optional( datafile, [this, &datafile]( std::istream & is ) {
         unserialize_dimension_data( datafile, is );
@@ -409,7 +412,6 @@ bool game::load( const save_t &name )
                         gamemode = std::make_unique<special_game>();
                     }
 
-                    safe_mode = get_option<bool>( "SAFEMODE" ) ? SAFE_MODE_ON : SAFE_MODE_OFF;
                     mostseen = 0; // ...and mostseen is 0, we haven't seen any monsters yet.
 
                     init_autosave();
@@ -478,6 +480,12 @@ bool game::load( const save_t &name )
 
                     set_zoom( uistate.tileset_zoom );
                     set_overmap_zoom( uistate.overmap_tileset_zoom );
+#if defined(TILES)
+                    // Ensure tileset display is synced with loaded zoom level
+                    rescale_tileset( uistate.tileset_zoom );
+                    overmap_tilecontext->set_draw_scale( uistate.overmap_tileset_zoom );
+#endif
+
                 }
             },
         }
@@ -959,9 +967,9 @@ cata_path PATH_INFO::dimensions_save_path()
 
 cata_path PATH_INFO::current_dimension_save_path()
 {
-    std::string dimension_prefix = g->get_dimension_prefix();
-    if( !dimension_prefix.empty() ) {
-        return PATH_INFO::dimensions_save_path() / dimension_prefix;
+    dimension_id dimension_prefix = g->get_dimension_prefix();
+    if( dimension_prefix != dimension_world_default ) {
+        return PATH_INFO::dimensions_save_path() / dimension_prefix.str();
     }
     return PATH_INFO::world_base_save_path();
 }

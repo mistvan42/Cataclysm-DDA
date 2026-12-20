@@ -1,6 +1,13 @@
 [
   {
     "type": "EXTERNAL_OPTION",
+    "name": "COMBAT_SPEED_MODIFIER",
+    "//": "Multiplicatively mitigates weary maluses. Bigger is faster. 2 is twice as fast, to a max of your non-weary speed.",
+    "stype": "float",
+    "value": 1
+  },
+  {
+    "type": "EXTERNAL_OPTION",
     "name": "DISPERSION_PER_GUN_DAMAGE",
     "//": "Value that adds to weapon dispersion per weapon damage value.",
     "stype": "int",
@@ -134,10 +141,9 @@
   },
   {
     "type": "EXTERNAL_OPTION",
-    "name": "WOUND_CHANCE",
-    "//": "Probability to get a wound from taking damage.  0.25 means 25% to get a wound.",
-    "stype": "float",
-    "value": 0.25
+    "name": "DISABLE_WOUNDS",
+    "stype": "bool",
+    "value": false
   },
   {
     "type": "EXTERNAL_OPTION",
@@ -414,13 +420,6 @@
   },
   {
     "type": "EXTERNAL_OPTION",
-    "name": "DEFAULT_REGION",
-    "//": "(WIP feature) Determines terrain, shops, plants, and more.",
-    "stype": "string_input",
-    "value": "default"
-  },
-  {
-    "type": "EXTERNAL_OPTION",
     "name": "RAD_MUTATION",
     "//": "If true, radiation causes the player to mutate.",
     "stype": "bool",
@@ -494,6 +493,13 @@
   },
   {
     "type": "EXTERNAL_OPTION",
+    "name": "CHARACTER_CREATION_HARD_LIMIT",
+    "//": "If true, custom characters must be Average or weaker in all rating categories.",
+    "stype": "bool",
+    "value": false
+  },
+  {
+    "type": "EXTERNAL_OPTION",
     "name": "ETERNAL_TIME_OF_DAY",
     "//": "Day/night cycle settings.  'normal' sets a normal cycle.  'day' sets eternal day.  'night' sets eternal night.",
     "stub": true,
@@ -520,12 +526,5 @@
     "//": "The maximum number of overmaps that an intersection can deviate from its gridded position. Cannot be greater than or equal to row / 2 or column / 2, may cause bugs for > row / 4, column / 4.",
     "stype": "int",
     "value": 2
-  },
-  {
-    "type": "EXTERNAL_OPTION",
-    "name": "MEGACITY",
-    "//": "If true, mapgen will be overwritten to place several large overlapping cities on every overmap. Intended for use only in the megacity mod, using it in other circumstances may cause strange behavior.",
-    "stype": "bool",
-    "value": false
   }
 ]

@@ -13,7 +13,6 @@
 #include "creature_tracker.h"
 #include "display.h"
 #include "game.h"
-#include "inventory.h"
 #include "item.h"
 #include "item_location.h"
 #include "map.h"
@@ -405,15 +404,18 @@ std::string get_inventory()
     }
     os << "]";
 
-    // Carried items (inventory)
+    // Carried items: everything stored inside the wielded and worn items
     os << ",\"carried\":[";
     first = true;
-    u.inv->visit_items( [&]( const item * it, const item * ) {
+    u.visit_carried( [&]( const item_location & loc ) {
+        if( !loc.has_parent() ) {
+            return VisitResponse::NEXT;
+        }
         if( !first ) {
             os << ",";
         }
         first = false;
-        os << build_item_json( *it );
+        os << build_item_json( *loc );
         return VisitResponse::NEXT;
     } );
     os << "]";

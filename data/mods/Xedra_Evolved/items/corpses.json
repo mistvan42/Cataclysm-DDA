@@ -40,6 +40,36 @@
   },
   {
     "type": "ITEM",
+    "id": "broken_inventor_spider_drone",
+    "symbol": "x",
+    "color": "brown",
+    "name": "broken spider drone",
+    "category": "other",
+    "description": "A broken spider drone.  Total scrap, but some stuff is still useful.",
+    "material": [ "lc_steel" ],
+    "weight": "40 kg",
+    "volume": "150 L",
+    "flags": [ "TRADER_AVOID", "NO_REPAIR" ]
+  },
+  {
+    "type": "ITEM",
+    "id": "broken_feral_inventor_drone",
+    "symbol": ",",
+    "color": "light_green",
+    "name": { "str": "broken inventor quadcopter" },
+    "category": "other",
+    "description": "A broken inventor quadcopter.  Much less threatening now that it lies limp on solid ground.  Could be gutted for parts.",
+    "price": "10 USD",
+    "price_postapoc": "10 cent",
+    "material": [ "aluminum", "plastic" ],
+    "weight": "1 kg",
+    "volume": "750 ml",
+    "to_hit": { "grip": "none", "length": "short", "surface": "line", "balance": "uneven" },
+    "flags": [ "TRADER_AVOID", "NO_REPAIR" ],
+    "melee_damage": { "bash": 6, "cut": 6 }
+  },
+  {
+    "type": "ITEM",
     "id": "broken_bitebot",
     "symbol": "x",
     "color": "brown",
@@ -126,5 +156,19 @@
     "description": "Your body, lying on the ground while your spirit walks free.  Hopefully nothing happens to it while you're gone.",
     "looks_like": "corpse_generic_human",
     "material": [ "hflesh" ]
+  },
+  {
+    "type": "ITEM",
+    "id": "broken_xe_golem",
+    "symbol": "x",
+    "color": "brown",
+    "name": "broken golem",
+    "category": "other",
+    "description": "A lifeless pile of clay of what once a golem.  Could be smashed for clay.",
+    "price": "0 USD",
+    "material": [ "clay" ],
+    "weight": "292490 g",
+    "volume": "200 L",
+    "flags": [ "TRADER_AVOID", "NO_REPAIR" ]
   }
 ]

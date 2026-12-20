@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "editmap.h"
 #include "enums.h"
 #include "flat_set.h"
 #include "item_location.h"
@@ -142,6 +143,23 @@ struct consume_menu_uistate {
     void deserialize( const JsonObject &jo );
 };
 
+struct editmap_uistate {
+
+    editmap_brush brush;
+
+    editmap_mode mode = editmap_mode::EMM_DRAWING;
+    bool advanced_info_toggle = false;
+    bool blink = false;
+    bool run_post_process = false;
+    bool fast_scroll = false;
+
+    std::array<bool, SELECTABLE_ACTIONS> selected; // NOLINT(cata-serialize)
+    tinymap *tmpmap_ptr = nullptr; // NOLINT(cata-serialize)
+
+    void serialize( JsonOut &json ) const;
+    void deserialize( const JsonObject &jo );
+};
+
 /*
   centralized depot for trivial ui data such as sorting, string_input_popup history, etc.
   To use this, see the ****notes**** below
@@ -155,8 +173,6 @@ class uistatedata
     private:
         enum side { left = 0, right = 1, NUM_PANES = 2 };
     public:
-        int ags_pay_gas_selected_pump = 0;
-
         int wishitem_selected = 0; // NOLINT(cata-serialize)
         int wishmutate_selected = 0; // NOLINT(cata-serialize)
         int wishmonster_selected = 0; // NOLINT(cata-serialize)
@@ -173,7 +189,6 @@ class uistatedata
         bool unload_auto_contain = true;
         std::optional<bool> hide_entries_override = std::nullopt;
 
-        bool editmap_nsa_viewmode = false;      // true: ignore LOS and lighting
         bool overmap_blinking = true;           // toggles active blinking of overlays.
         bool overmap_show_overlays = false;     // whether overlays are shown or not.
         bool overmap_show_map_notes = true;
@@ -186,13 +201,14 @@ class uistatedata
         bool overmap_debug_weather = false;
         // draw monster groups on the overmap.
         bool overmap_debug_mongroup = false;
-        bool overmap_fast_travel = false;
+        bool overmap_only_auto_travel = false;
         bool overmap_fast_scroll = false;
 
         int tileset_zoom = DEFAULT_TILESET_ZOOM;
         int overmap_tileset_zoom = DEFAULT_TILESET_ZOOM;
 
         overmap_sidebar_uistate overmap_sidebar_state;
+        editmap_uistate editmap_state;
 
         consume_menu_uistate consume_uistate;
 
@@ -212,6 +228,7 @@ class uistatedata
         bool distraction_mutation = true;
         bool distraction_oxygen = true;
         bool distraction_withdrawal = true;
+        bool distraction_craft_step_complete = true;
         bool distraction_all = true; // NOLINT(cata-serialize)
         bool numpad_navigation = false;
 
@@ -256,8 +273,14 @@ class uistatedata
         std::set<recipe_id> expanded_recipes;
         cata::flat_set<recipe_id> read_recipes;
         std::vector<recipe_id> recent_recipes;
+        bool crafting_expand_details = false;
+        bool crafting_expand_steps = false;
 
         bionic_ui_sort_mode bionic_sort_mode = bionic_ui_sort_mode::POWER;
+
+        // Body Status UI
+        bool body_status_bodygraph_collapsed = false;
+        bool body_status_info_collapsed = false;
 
         /* to save input history and make accessible via 'up', you don't need to edit this file, just run:
            output = string_input_popup(str, int, str, str, std::string("set_a_unique_identifier_here") );

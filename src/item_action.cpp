@@ -4,11 +4,9 @@
 #include <functional>
 #include <iterator>
 #include <list>
-#include <memory>
 #include <optional>
 #include <set>
 #include <tuple>
-#include <type_traits>
 #include <unordered_set>
 #include <utility>
 
@@ -22,7 +20,6 @@
 #include "game.h"
 #include "input_context.h"
 #include "input_enums.h"
-#include "inventory.h"
 #include "item.h"
 #include "item_contents.h"
 #include "item_factory.h"
@@ -32,7 +29,6 @@
 #include "iuse.h"
 #include "map.h"
 #include "output.h"
-#include "pimpl.h"
 #include "pocket_type.h"
 #include "ret_val.h"
 #include "string_formatter.h"
@@ -60,6 +56,8 @@ static std::optional<input_event> key_bound_to( const input_context &ctxt,
     }
 }
 
+namespace
+{
 class actmenu_cb : public uilist_callback
 {
     private:
@@ -81,6 +79,7 @@ class actmenu_cb : public uilist_callback
             return false;
         }
 };
+} // namespace
 
 item_action_generator::item_action_generator() = default;
 
@@ -120,11 +119,11 @@ bool item_pocket::item_has_uses_recursive() const
 
 item_action_map item_action_generator::map_actions_to_items( Character &you ) const
 {
-    return map_actions_to_items( you, std::vector<item *>() );
+    return map_actions_to_items( you, std::vector<item_location>() );
 }
 
 item_action_map item_action_generator::map_actions_to_items( Character &you,
-        const std::vector<item *> &pseudos, const bool use_player_inventory ) const
+        const std::vector<item_location> &pseudos, const bool use_player_inventory ) const
 {
     std::set< item_action_id > unmapped_actions;
     for( const auto &ia_ptr : item_actions ) { // Get ids of wanted actions
@@ -132,10 +131,10 @@ item_action_map item_action_generator::map_actions_to_items( Character &you,
     }
 
     item_action_map candidates;
-    std::vector< item * > items;
+    std::vector<item_location> items;
     // Default behavior
     if( use_player_inventory ) {
-        items = you.inv_dump();
+        items = you.inv_dump_loc();
         items.reserve( items.size() + pseudos.size() );
         items.insert( items.end(), pseudos.begin(), pseudos.end() );
     } else {
@@ -143,7 +142,7 @@ item_action_map item_action_generator::map_actions_to_items( Character &you,
     }
 
     std::unordered_set< item_action_id > to_remove;
-    for( item *i : items ) {
+    for( item_location i : items ) {
         if( !i->item_has_uses_recursive() ) {
             continue;
         }
@@ -151,14 +150,14 @@ item_action_map item_action_generator::map_actions_to_items( Character &you,
         for( const item_action_id &use : unmapped_actions ) {
             // Actually used item can be different from the "outside item"
             // For example, sheathed knife
-            item *actual_item = i->get_usable_item( use );
-            if( actual_item == nullptr ) {
+            item_location actual_item = i->get_usable_item_loc( i, use );
+            if( actual_item ) {
                 continue;
             }
 
             const use_function *func = actual_item->get_use( use );
             if( !( func && func->get_actor_ptr() &&
-                   func->get_actor_ptr()->can_use( you, *actual_item, &get_map(), you.pos_bub() ).success() ) ) {
+                   func->get_actor_ptr()->can_use( you, actual_item, &get_map(), you.pos_bub() ).success() ) ) {
                 continue;
             }
 
@@ -183,18 +182,30 @@ item_action_map item_action_generator::map_actions_to_items( Character &you,
             if( found == candidates.end() ) {
                 better = true;
             } else {
-                if( actual_item->ammo_required() > found->second->ammo_required() ) {
+                if( actual_item->expected_cost_per_use( use ) >
+                    found->second->expected_cost_per_use( use ) ) {
                     continue; // Other item consumes less charges
                 }
 
-                if( found->second->ammo_remaining( ) > actual_item->ammo_remaining( ) ) {
+                // For heterogeneous-resource multimag tools, raw ammo_remaining
+                // sums across pocket flavors and isn't a meaningful comparator.
+                map &here = get_map();
+                const int actual_remaining =
+                    actual_item->uses_firing_requirements()
+                    ? actual_item->tool_uses_remaining( here, &you )
+                    : actual_item->ammo_remaining();
+                const int found_remaining =
+                    found->second->uses_firing_requirements()
+                    ? found->second->tool_uses_remaining( here, &you )
+                    : found->second->ammo_remaining();
+                if( found_remaining > actual_remaining ) {
                     better = true; // Items with less charges preferred
                 }
             }
 
             if( better ) {
                 candidates[use] = actual_item;
-                if( actual_item->ammo_required() == 0 ) {
+                if( !actual_item->needs_charges_to_use() ) {
                     to_remove.insert( use );
                 }
             }
@@ -250,7 +261,7 @@ void item_action_generator::check_consistency() const
 {
     for( const auto &elem : item_actions ) {
         const item_action &action = elem.second;
-        if( !item_controller->has_iuse( action.id ) ) {
+        if( !Item_factory::has_iuse( action.id ) ) {
             debugmsg( "Item action \"%s\" isn't known to the game.  Check item action definitions in JSON.",
                       action.id.c_str() );
         }
@@ -261,27 +272,27 @@ void game::item_action_menu( item_location loc )
 {
     const item_action_generator &gen = item_action_generator::generator();
     const action_map &item_actions = gen.get_item_action_map();
-    std::vector<item *> pseudos;
+    std::vector<item_location> pseudos;
     bool use_player_inventory = false;
     if( !loc ) {
         use_player_inventory = true;
         // Ugly const_cast because the menu needs non-const pointers
-        std::vector<const item *> pseudo_items = get_player_character().get_pseudo_items();
+        std::vector<item_location> pseudo_items = get_player_character().get_pseudo_items_locs();
         pseudos.reserve( pseudo_items.size() );
-        for( const item *pseudo : pseudo_items ) {
-            pseudos.push_back( const_cast<item *>( pseudo ) );
+        for( const item_location &pseudo : pseudo_items ) {
+            pseudos.push_back( pseudo );
         }
     } else {
         if( loc.get_item()->type->has_use() ) {
-            pseudos.push_back( const_cast< item * >( loc.get_item() ) );
+            pseudos.push_back( loc );
         }
-        loc.get_item()->visit_contents( [&pseudos]( item * node, item * ) {
+        loc.get_item()->visit_contents( [&pseudos]( item_location node ) {
             if( node->type->use_methods.empty() ) {
                 return VisitResponse::NEXT;
             }
-            pseudos.push_back( const_cast<item *>( node ) );
+            pseudos.push_back( node );
             return VisitResponse::NEXT;
-        } );
+        }, loc );
     }
     item_action_map iactions = gen.map_actions_to_items( u, pseudos, use_player_inventory );
     if( iactions.empty() ) {
@@ -315,10 +326,11 @@ void game::item_action_menu( item_location loc )
     };
     // Add mapped actions to the menu vector.
     std::transform( iactions.begin(), iactions.end(), std::back_inserter( menu_items ),
-    []( const std::pair<item_action_id, item *> &elem ) {
+    []( const auto & elem ) {
         std::string ss = elem.second->display_name();
-        if( elem.second->ammo_required() ) {
-
+        if( elem.second->uses_firing_requirements() ) {
+            ss += "(" + elem.second->format_consumption_requirements( elem.first ) + ")";
+        } else if( elem.second->ammo_required() ) {
             if( elem.second->has_flag( flag_USES_BIONIC_POWER ) ) {
                 ss += string_format( "(%d kJ)", elem.second->ammo_required() );
             } else {
@@ -326,7 +338,6 @@ void game::item_action_menu( item_location loc )
                 ss += string_format( "(-%d)", elem.second->ammo_required() * ( iter ==
                                      elem.second->type->ammo_scale.end() ? 1 : iter->second ) );
             }
-
         }
 
         const use_function *method = elem.second->get_use( elem.first );
@@ -376,12 +387,9 @@ void game::item_action_menu( item_location loc )
     }
 
     const item_action_id action = std::get<0>( menu_items[kmenu.ret] );
-    item *it = iactions[action];
+    item_location it = iactions[action];
 
     u.invoke_item( it, action );
-
-    u.inv->restack( u );
-    u.inv->unsort();
 }
 
 std::string use_function::get_type() const
@@ -393,7 +401,7 @@ std::string use_function::get_type() const
     }
 }
 
-ret_val<void> iuse_actor::can_use( const Character &, const item &, map *,
+ret_val<void> iuse_actor::can_use( const Character &, const item_location &, map *,
                                    const tripoint_bub_ms & ) const
 {
     return ret_val<void>::make_success();

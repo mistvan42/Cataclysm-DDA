@@ -133,6 +133,13 @@
     "display_field": true
   },
   {
+    "id": "fd_dissection_work_zone",
+    "type": "field_type",
+    "intensity_levels": [ { "name": "dissection work zone", "sym": "x", "dangerous": false } ],
+    "priority": 1,
+    "display_field": true
+  },
+  {
     "id": "fd_drink_loot_zone",
     "type": "field_type",
     "intensity_levels": [ { "name": "drink loot zone", "sym": "d", "dangerous": false } ],
@@ -311,6 +318,13 @@
     "id": "fd_npc_investigation_area_zone",
     "type": "field_type",
     "intensity_levels": [ { "name": "NPC investigation area zone", "sym": "4", "dangerous": false } ],
+    "priority": 1,
+    "display_field": true
+  },
+  {
+    "id": "fd_npc_no_go_zone",
+    "type": "field_type",
+    "intensity_levels": [ { "name": "NPC no-go zone", "sym": "X", "dangerous": false } ],
     "priority": 1,
     "display_field": true
   },

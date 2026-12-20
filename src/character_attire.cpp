@@ -5,16 +5,17 @@
 #include <climits>
 #include <cmath>
 #include <iterator>
-#include <memory>
 #include <numeric>
 #include <ostream>
 
+#include "avatar.h"
 #include "avatar_action.h"
 #include "bodygraph.h"
 #include "calendar.h"
 #include "cata_utility.h"
 #include "character.h"
 #include "coordinates.h"
+#include "craft_reservation.h"
 #include "creature.h"
 #include "damage.h"
 #include "debug.h"
@@ -27,7 +28,6 @@
 #include "flag.h"
 #include "flexbuffer_json.h"
 #include "game_constants.h"
-#include "inventory.h"
 #include "item_contents.h"
 #include "item_pocket.h"
 #include "itype.h"
@@ -38,7 +38,6 @@
 #include "messages.h"
 #include "mutation.h"
 #include "output.h"
-#include "pimpl.h"
 #include "pocket_type.h"
 #include "relic.h"
 #include "rng.h"
@@ -48,9 +47,12 @@
 #include "value_ptr.h"
 #include "viewer.h"
 
+static const damage_type_id damage_bash( "bash" );
+static const damage_type_id damage_bullet( "bullet" );
+static const damage_type_id damage_cut( "cut" );
 static const damage_type_id damage_heat( "heat" );
+static const damage_type_id damage_stab( "stab" );
 
-static const efftype_id effect_bleed( "bleed" );
 static const efftype_id effect_heating_bionic( "heating_bionic" );
 static const efftype_id effect_incorporeal( "incorporeal" );
 static const efftype_id effect_onfire( "onfire" );
@@ -59,6 +61,8 @@ static const flag_id json_flag_HIDDEN( "HIDDEN" );
 static const flag_id json_flag_MUTATED_ANATOMY_ONLY( "MUTATED_ANATOMY_ONLY" );
 static const flag_id json_flag_ONE_PER_LAYER( "ONE_PER_LAYER" );
 static const flag_id json_flag_SHAPESHIFTED_ARMOR( "SHAPESHIFTED_ARMOR" );
+
+static const json_character_flag json_flag_BIONIC_LIMB( "BIONIC_LIMB" );
 
 static const material_id material_acidchitin( "acidchitin" );
 static const material_id material_bone( "bone" );
@@ -103,6 +107,24 @@ units::mass get_selected_stack_weight( const item *i, const std::map<const item 
     }
 
     return 0_gram;
+}
+
+bool Character::can_wear_tourniquet( const bodypart_id &bp )const
+{
+    // already have tourniquet worn there
+    if( has_tourniquet_applied( bp.id() ) ) {
+        return false;
+    }
+
+    if( !bp->support_using_tourniquet() ) {
+        return false;
+    }
+
+    if( !has_bleeding_wound( bp.id() ) ) {
+        return false;
+    }
+
+    return true;
 }
 
 ret_val<void> Character::can_wear( const item &it, bool with_equip_change ) const
@@ -166,7 +188,7 @@ ret_val<void> Character::can_wear( const item &it, bool with_equip_change ) cons
                                                     it.type_name() );
             }
         }
-        if( it.covers( body_part_head ) && !it.has_flag( flag_SEMITANGIBLE ) &&
+        if( it.covers( *this, bp_type::head ) && !it.has_flag( flag_SEMITANGIBLE ) &&
             it.is_rigid() &&
             ( has_trait( trait_HORNS_POINTED ) || has_trait( trait_ANTENNAE ) ||
               has_trait( trait_ANTLERS ) ) ) {
@@ -182,7 +204,8 @@ ret_val<void> Character::can_wear( const item &it, bool with_equip_change ) cons
             if( !it.covers( bp ) ) {
                 continue;
             }
-            if( is_limb_broken( bp ) && !worn_with_flag( flag_SPLINT, bp ) ) {
+            if( is_limb_broken( bp ) && !worn_with_flag( flag_SPLINT, bp ) &&
+                !bp->has_flag( json_flag_BIONIC_LIMB ) ) {
                 need_splint = true;
                 break;
             }
@@ -197,12 +220,7 @@ ret_val<void> Character::can_wear( const item &it, bool with_equip_change ) cons
     if( it.has_flag( flag_TOURNIQUET ) ) {
         bool need_tourniquet = false;
         for( const bodypart_id &bp : get_all_body_parts() ) {
-            if( !it.covers( bp ) ) {
-                continue;
-            }
-            effect e = get_effect( effect_bleed, bp );
-            if( !e.is_null() && e.get_intensity() > e.get_max_intensity() / 4 &&
-                !worn_with_flag( flag_TOURNIQUET, bp ) ) {
+            if( can_wear_tourniquet( bp ) ) {
                 need_tourniquet = true;
                 break;
             }
@@ -229,7 +247,7 @@ ret_val<void> Character::can_wear( const item &it, bool with_equip_change ) cons
     }
 
     {
-        ret_val<void> power_armor_conflicts = worn.power_armor_conflicts( it );
+        ret_val<void> power_armor_conflicts = worn.power_armor_conflicts( it, *this );
         if( !power_armor_conflicts.success() ) {
             return power_armor_conflicts;
         }
@@ -262,13 +280,14 @@ ret_val<void> Character::can_wear( const item &it, bool with_equip_change ) cons
                                             it.max_worn() + 1, it.tname( it.max_worn() + 1 ) );
     }
 
-    return ret_val<void>::make_success();
-}
+    if( it.has_flag( flag_ROBOFAC_LENS_ACCESSORY ) &&
+        ( !worn_with_flag( flag_ROBOFAC_LENS_HELMET ) ) ) {
+        return ret_val<void>::make_failure( ( is_avatar() ?
+                                              _( "You can't wear that without a LENS helmet." )
+                                              : string_format( _( "%s can't wear that without a LENS helmet." ), get_name() ) ) );
+    }
 
-std::optional<std::list<item>::iterator>
-Character::wear( int pos, bool interactive )
-{
-    return wear( item_location( *this, &i_at( pos ) ), interactive );
+    return ret_val<void>::make_success();
 }
 
 std::optional<std::list<item>::iterator>
@@ -359,6 +378,8 @@ std::optional<std::list<item>::iterator> outfit::wear_item( Character &guy, cons
                         item_location( guy, &*new_item_it ) : item_location();
     cata::event e = cata::event::make<event_type::character_wears_item>( guy.getID(), guy.last_item );
     get_event_bus().send_with_talker( &guy, &loc, e );
+    // event handler may have removed the garment; unsorted wear has no location, so skip test
+    const bool removed_by_event = do_sort_items && !loc;
 
     if( interactive ) {
         if( !quiet ) {
@@ -372,10 +393,10 @@ std::optional<std::list<item>::iterator> outfit::wear_item( Character &guy, cons
         if( !quiet ) {
             for( const bodypart_id &bp : guy.get_all_body_parts() ) {
                 if( to_wear.covers( bp ) && guy.encumb( bp ) >= 40 ) {
-                    guy.add_msg_if_player( m_warning,
-                                           bp == body_part_eyes ?
-                                           _( "Your %s are very encumbered!  %s" ) : _( "Your %s is very encumbered!  %s" ),
-                                           body_part_name( bp ), encumb_text( bp ) );
+                    guy.add_msg_if_player( m_warning, string_format( n_gettext_bp( bp,
+                                           _( "Your %s is very encumbered!  %s" ),
+                                           _( "Your %s are very encumbered!  %s" ), 1 ),
+                                           body_part_name( bp ), encumb_text( bp ) ) );
                 }
             }
             if( !was_deaf && guy.is_deaf() ) {
@@ -396,11 +417,12 @@ std::optional<std::list<item>::iterator> outfit::wear_item( Character &guy, cons
     }
 
     // skip this for unsorted items in debug mode
-    if( do_sort_items ) {
+    if( do_sort_items && !removed_by_event ) {
         new_item_it->on_wear( guy );
 
-        guy.inv->update_invlet( *new_item_it );
-        guy.inv->update_cache_with_item( *new_item_it );
+        if( guy.is_avatar() ) {
+            guy.as_avatar()->add_invlet_to_new_item( *new_item_it );
+        }
     }
 
     if( do_calc_encumbrance ) {
@@ -415,7 +437,7 @@ std::optional<std::list<item>::iterator> outfit::wear_item( Character &guy, cons
 
     guy.recoil = MAX_RECOIL;
 
-    return new_item_it;
+    return removed_by_event ? worn.end() : new_item_it;
 }
 
 void outfit::recalc_ablative_blocking( const Character *guy )
@@ -558,12 +580,6 @@ bool Character::takeoff( item_location loc, std::list<item> *res )
     }
 }
 
-bool Character::takeoff( int pos )
-{
-    item_location loc = item_location( *this, &i_at( pos ) );
-    return takeoff( loc );
-}
-
 bool Character::is_wearing( const itype_id &it ) const
 {
     return worn.is_worn( it );
@@ -612,6 +628,20 @@ bool Character::wearing_fitting_on( const bodypart_id &bp ) const
 bool Character::is_barefoot() const
 {
     return worn.is_barefoot();
+}
+
+std::vector<item_location> outfit::worn_locations( Character &guy ) const
+{
+    std::vector<item_location> ret;
+
+    visit_items( guy, [&ret]( const item_location & node ) {
+        if( !node.has_parent() ) {
+            ret.emplace_back( node );
+        }
+        return VisitResponse::NEXT;
+    } );
+
+    return ret;
 }
 
 std::optional<const item *> outfit::item_worn_with_inv_let( const char invlet ) const
@@ -719,6 +749,60 @@ std::list<item_location> Character::get_visible_worn_items() const
     return const_cast<outfit &>( worn ).get_visible_worn_items( *this );
 }
 
+item_location Character::get_tourniquet_at_bp( const bodypart_str_id &bp ) const
+{
+    item_location ret;
+
+    visit_items( [ &bp, &ret, this]( const item_location & node ) {
+
+        if( !node->has_flag( flag_TOURNIQUET ) ) {
+            return VisitResponse::NEXT;
+        }
+
+        if( !is_worn( *node ) ) {
+            return VisitResponse::NEXT;
+        }
+
+        std::optional<bodypart_str_id> cover_loc = node->get_pseudo_cover_location();
+        if( cover_loc.has_value() && *cover_loc == bp ) {
+            ret = node;
+            return VisitResponse::ABORT;
+        }
+
+        return VisitResponse::NEXT;
+    } );
+
+    return ret;
+}
+
+bool Character::has_tourniquet_applied( const bodypart_str_id &bp ) const
+{
+    return has_tourniquet_worn( bp ) || has_tourniquet_worn( bp->main_part );
+}
+
+bool Character::has_tourniquet_worn( const bodypart_str_id &bp ) const
+{
+    return worn.wears_tourniquet_at_bp( bp );
+}
+
+bool outfit::wears_tourniquet_at_bp( const bodypart_str_id &bp ) const
+{
+    for( const item &it : worn ) {
+
+        if( !it.has_flag( flag_TOURNIQUET ) ) {
+            continue;
+        }
+
+        const std::optional<bodypart_str_id> pseudo_cover = it.get_pseudo_cover_location();
+
+        if( pseudo_cover.has_value() && pseudo_cover->id() == bp ) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 double Character::armwear_factor() const
 {
     double ret = 0;
@@ -751,6 +835,9 @@ bool outfit::one_per_layer_change_side( item &it, const Character &guy ) const
 
     const bool item_one_per_layer = it_copy.has_flag( json_flag_ONE_PER_LAYER );
     for( const item &worn_item : worn ) {
+        if( &worn_item == &it ) {
+            continue;
+        }
         if( item_one_per_layer && worn_item.has_flag( json_flag_ONE_PER_LAYER ) ) {
             const std::optional<side> sidedness_conflict = it_copy.covers_overlaps( worn_item );
             if( sidedness_conflict ) {
@@ -836,7 +923,7 @@ bool Character::change_side( item_location &loc, bool interactive )
 
 bool Character::is_wearing_power_armor( bool *hasHelmet ) const
 {
-    return worn.is_wearing_power_armor( hasHelmet );
+    return worn.is_wearing_power_armor( *this, hasHelmet );
 }
 
 bool Character::is_wearing_active_power_armor() const
@@ -1193,15 +1280,12 @@ bool outfit::natural_attack_restricted_on( const sub_bodypart_id &bp ) const
     return false;
 }
 
-std::list<item> outfit::remove_worn_items_with( const std::function<bool( item & )> &filter,
+std::list<item> outfit::remove_worn_items_with( const std::function<bool( const item & )> &filter,
         Character &guy )
 {
     std::list<item> result;
     for( auto iter = worn.begin(); iter != worn.end(); ) {
         if( filter( *iter ) ) {
-            if( iter->can_unload() ) {
-                iter->spill_contents( guy );
-            }
             iter->on_takeoff( guy );
             result.splice( result.begin(), worn, iter++ );
         } else {
@@ -1240,7 +1324,7 @@ units::mass outfit::weight_carried_with_tweaks( const std::map<const item *, int
     return ret;
 }
 
-ret_val<void> outfit::power_armor_conflicts( const item &clothing ) const
+ret_val<void> outfit::power_armor_conflicts( const item &clothing, const Character &who ) const
 {
     if( clothing.is_power_armor() ) {
         for( const item &elem : worn ) {
@@ -1276,16 +1360,17 @@ ret_val<void> outfit::power_armor_conflicts( const item &clothing ) const
         bool has_helmet = false;
         if( !clothing.get_covered_body_parts().none() && !clothing.has_flag( flag_POWERARMOR_COMPATIBLE ) &&
             !clothing.has_flag( flag_AURA ) &&
-            ( is_wearing_power_armor( &has_helmet ) &&
-              ( has_helmet || !( clothing.covers( body_part_head ) || clothing.covers( body_part_mouth ) ||
-                                 clothing.covers( body_part_eyes ) ) ) ) ) {
+            ( is_wearing_power_armor( who, &has_helmet ) &&
+              ( has_helmet || !( clothing.covers( who, bp_type::head ) ||
+                                 clothing.covers( who, bp_type::mouth ) ||
+                                 clothing.covers( who, bp_type::sensor ) ) ) ) ) {
             return ret_val<void>::make_failure( _( "Can't wear %s with power armor!" ), clothing.tname() );
         }
     }
     return ret_val<void>::make_success();
 }
 
-bool outfit::is_wearing_power_armor( bool *has_helmet ) const
+bool outfit::is_wearing_power_armor( const Character &who, bool *has_helmet ) const
 {
     bool result = false;
     for( const item &elem : worn ) {
@@ -1298,7 +1383,7 @@ bool outfit::is_wearing_power_armor( bool *has_helmet ) const
         }
         // found power armor, continue search for helmet
         result = true;
-        if( elem.covers( body_part_head ) ) {
+        if( elem.covers( who, bp_type::head ) ) {
             *has_helmet = true;
             return true;
         }
@@ -1326,7 +1411,7 @@ bool outfit::is_wearing_active_optcloak() const
     return false;
 }
 
-static ret_val<void> test_only_one_conflicts( const item &clothing, const item &i )
+ret_val<void> outfit::only_one_conflicts( const item &clothing ) const
 {
     const bool this_restricts_only_one = clothing.has_flag( json_flag_ONE_PER_LAYER );
 
@@ -1346,24 +1431,25 @@ static ret_val<void> test_only_one_conflicts( const item &clothing, const item &
         return ret;
     };
 
-    if( i.max_worn() == 1 && i.typeId() == clothing.typeId() ) {
-        return ret_val<void>::make_failure( _( "Can't wear more than one %s!" ), clothing.tname() );
-    }
-
-    if( this_restricts_only_one || i.has_flag( json_flag_ONE_PER_LAYER ) ) {
-        std::optional<side> overlaps = clothing.covers_overlaps( i );
-        if( overlaps && sidedness_conflicts( *overlaps ) ) {
-            return ret_val<void>::make_failure( _( "%1$s conflicts with %2$s!" ), clothing.tname(), i.tname() );
+    const auto test_conflicts = [&]( const item & i ) -> ret_val<void> {
+        if( i.max_worn() == 1 && i.typeId() == clothing.typeId() )
+        {
+            return ret_val<void>::make_failure( _( "Can't wear more than one %s!" ), clothing.tname() );
         }
-    }
 
-    return ret_val<void>::make_success();
-}
+        if( this_restricts_only_one || i.has_flag( json_flag_ONE_PER_LAYER ) )
+        {
+            std::optional<side> overlaps = clothing.covers_overlaps( i );
+            if( overlaps && sidedness_conflicts( *overlaps ) ) {
+                return ret_val<void>::make_failure( _( "%1$s conflicts with %2$s!" ), clothing.tname(), i.tname() );
+            }
+        }
 
-ret_val<void> outfit::only_one_conflicts( const item &clothing ) const
-{
+        return ret_val<void>::make_success();
+    };
+
     for( const item &i : worn ) {
-        ret_val<void> result = test_only_one_conflicts( clothing, i );
+        ret_val<void> result = test_conflicts( i );
         if( !result.success() ) {
             return result;
         }
@@ -1371,7 +1457,7 @@ ret_val<void> outfit::only_one_conflicts( const item &clothing ) const
         if( i.is_ablative() ) {
             // if item has ablative armor we should check those too.
             for( const item *ablative_armor : i.all_ablative_armor() ) {
-                result = test_only_one_conflicts( clothing, *ablative_armor );
+                result = test_conflicts( *ablative_armor );
                 if( !result.success() ) {
                     return result;
                 }
@@ -1470,6 +1556,10 @@ ret_val<void> outfit::check_rigid_conflicts( const item &clothing ) const
 void outfit::one_per_layer_sidedness( item &clothing ) const
 {
     const bool item_one_per_layer = clothing.has_flag( json_flag_ONE_PER_LAYER );
+    if( item_one_per_layer && clothing.is_sided() && clothing.get_side() == side::BOTH ) {
+        clothing.set_side( side::LEFT );
+    }
+
     for( const item &worn_item : worn ) {
         const std::optional<side> sidedness_conflict = clothing.covers_overlaps( worn_item );
         if( sidedness_conflict && ( item_one_per_layer ||
@@ -1620,9 +1710,23 @@ void outfit::inv_dump( std::vector<item *> &ret )
 
 void outfit::inv_dump( std::vector<const item *> &ret ) const
 {
+    // is it correct this is not equal to non-const version return?
     for( const item &i : worn ) {
         ret.push_back( &i );
     }
+}
+
+void outfit::inv_dump_locs( Character &guy, std::vector<item_location> &ret ) const
+{
+    visit_items( guy, [&ret]( const item_location & node ) {
+        if( !node.has_parent() &&
+            !node->has_flag( flag_INTEGRATED ) &&
+            !node->has_flag( json_flag_SHAPESHIFTED_ARMOR ) ) {
+            ret.emplace_back( node );
+        }
+        return VisitResponse::NEXT;
+    } );
+
 }
 
 bool outfit::covered_with_flag( const flag_id &f, const body_part_set &parts ) const
@@ -1715,7 +1819,8 @@ std::list<item> outfit::use_amount( const itype_id &it, int quantity,
                                     Character &wearer )
 {
     for( auto a = worn.begin(); a != worn.end() && quantity > 0; ) {
-        if( a->use_amount( it, quantity, used, filter ) ) {
+        if( !craft_reservation::contains_reserved( *a ) &&
+            a->use_amount( item_location( wearer, &*a ), it, quantity, used, filter ) ) {
             a->on_takeoff( wearer );
             a = worn.erase( a );
         } else {
@@ -1813,8 +1918,20 @@ item &outfit::front()
     return worn.front();
 }
 
+static float bash_conversion( const damage_type_id &dt )
+{
+    if( dt == damage_bullet ) {
+        return 0.30f;
+    } else if( dt == damage_stab ) {
+        return 0.10f;
+    } else if( dt == damage_cut ) {
+        return 0.05f;
+    }
+    return 0.0f;
+}
+
 void outfit::absorb_damage( Character &guy, damage_unit &elem, bodypart_id bp,
-                            std::list<item> &worn_remains, bool &armor_destroyed )
+                            std::list<item> &worn_remains, bool &armor_destroyed, float &bash_out )
 {
     const map &here = get_map();
 
@@ -1829,6 +1946,10 @@ void outfit::absorb_damage( Character &guy, damage_unit &elem, bodypart_id bp,
 
     // generate a single roll for determining if hit
     int roll = rng( 1, 100 );
+
+    // Blunt damage created by outer layers stopping damage of other types
+    const float bash_conversion_factor = bash_conversion( elem.type );
+    damage_unit carried( damage_bash, 0.0f );
 
     // Only the outermost armor can be set on fire
     bool outermost = true;
@@ -1859,17 +1980,39 @@ void outfit::absorb_damage( Character &guy, damage_unit &elem, bodypart_id bp,
             }
         }
 
-        if( !destroy ) {
+        const auto absorb_through = [&]( damage_unit & du ) {
             // if the armor location has ablative armor apply that first
             if( armor.is_ablative() ) {
-                guy.ablative_armor_absorb( elem, armor, sbp, roll );
+                guy.ablative_armor_absorb( du, armor, sbp, roll );
             }
-
             // if not already destroyed to an armor absorb
-            destroy = guy.armor_absorb( elem, armor, bp, sbp, roll );
+            bool destroyed = guy.armor_absorb( du, armor, bp, sbp, roll );
             // for the torso we also need to consider if it hits anything hanging off the character or their neck
-            if( secondary_sbp != sub_bodypart_id() && !destroy ) {
-                destroy = guy.armor_absorb( elem, armor, bp, secondary_sbp, roll );
+            if( secondary_sbp != sub_bodypart_id() && !destroyed ) {
+                destroyed = guy.armor_absorb( du, armor, bp, secondary_sbp, roll );
+            }
+            return destroyed;
+        };
+
+        if( !destroy ) {
+            // blunt carried from previous layer
+            if( carried.amount > 0.0f ) {
+                destroy = absorb_through( carried );
+            }
+            // incoming damage
+            if( !destroy ) {
+                const float before = elem.amount;
+                destroy = absorb_through( elem );
+                // TODO: material-specific conversion factors.  For now, rigid armors transform half as much damage
+                if( bash_conversion_factor > 0.0f && before > elem.amount ) {
+                    if( armor.is_rigid() ) {
+                        carried.amount += ( before - elem.amount ) *
+                                          ( bash_conversion_factor / 2.0f ) * elem.damage_multiplier * elem.unconditional_damage_mult;
+                    } else {
+                        carried.amount += ( before - elem.amount ) *
+                                          bash_conversion_factor * elem.damage_multiplier * elem.unconditional_damage_mult;
+                    }
+                }
             }
         }
 
@@ -1898,6 +2041,9 @@ void outfit::absorb_damage( Character &guy, damage_unit &elem, bodypart_id bp,
             outermost = false;
         }
     }
+
+    // whatever final but of extra blunt damage made it through
+    bash_out += carried.amount;
 }
 
 float outfit::damage_resist( const damage_type_id &dt, const bodypart_id &bp,
@@ -1912,12 +2058,12 @@ float outfit::damage_resist( const damage_type_id &dt, const bodypart_id &bp,
     return ret;
 }
 
-int outfit::get_env_resist( bodypart_id bp ) const
+int outfit::get_env_resist( const Character &guy, bodypart_id bp ) const
 {
     int ret = 0;
     for( const item &i : worn ) {
         // Head protection works on eyes too (e.g. baseball cap)
-        if( i.covers( bp ) || ( bp == body_part_eyes && i.covers( body_part_head ) ) ) {
+        if( i.covers( bp ) || ( bp->has_type( bp_type::sensor ) && i.covers( guy, bp_type::head ) ) ) {
             ret += i.get_env_resist();
         }
     }
@@ -1926,26 +2072,56 @@ int outfit::get_env_resist( bodypart_id bp ) const
 
 std::map<bodypart_id, int> outfit::warmth( const Character &guy ) const
 {
+    const std::vector<bodypart_id> bodyparts = guy.get_all_body_parts();
     std::map<bodypart_id, int> total_warmth;
-    for( const bodypart_id &bp : guy.get_all_body_parts() ) {
-        double warmth_val = 0.0;
-        const float wetness_pct = guy.get_part_wetness_percentage( bp );
-        for( const item &clothing : worn ) {
-            if( !clothing.covers( bp ) ) {
+    std::vector<std::pair<bodypart_id, int>> item_warmth_by_bodypart;
+    item_warmth_by_bodypart.reserve( bodyparts.size() );
+    for( const item &clothing : worn ) {
+        clothing.get_warmth_by_bodypart( item_warmth_by_bodypart );
+        for( const auto &[bp, item_warmth] : item_warmth_by_bodypart ) {
+            if( !guy.has_part( bp ) ) {
                 continue;
             }
-            warmth_val = clothing.get_warmth( bp );
+            double warmth_val = item_warmth;
             // Wool items do not lose their warmth due to being wet.
             // Warmth is reduced by 0 - 66% based on wetness.
             if( !clothing.made_of( material_wool ) ) {
-                warmth_val *= 1.0 - 0.66 * wetness_pct;
+                warmth_val *= 1.0 - 0.66 * guy.get_part_wetness_percentage( bp );
             }
 
-            total_warmth[bp] += warmth_val;
+            total_warmth[bp] += static_cast<int>( warmth_val );
         }
+    }
+    for( const bodypart_id &bp : bodyparts ) {
         total_warmth[bp] += guy.get_effect_int( effect_heating_bionic, bp );
     }
     return total_warmth;
+}
+
+std::map<bodypart_id, int> outfit::wind_resistance( const Character &guy ) const
+{
+    const std::vector<bodypart_id> bodyparts = guy.get_all_body_parts();
+    std::vector<float> exposed_by_bodypart( bodyparts.size(), 1.0f );
+    for( const item &clothing : worn ) {
+        const body_part_set covered_bodyparts = clothing.get_covered_body_parts();
+        if( covered_bodyparts.none() ) {
+            continue;
+        }
+        const int penalty = 100 - clothing.wind_resist();
+        for( std::size_t i = 0; i < bodyparts.size(); ++i ) {
+            const bodypart_id &bp = bodyparts[i];
+            if( !covered_bodyparts.test( bp.id() ) ) {
+                continue;
+            }
+            const int coverage = std::max( 0, clothing.get_coverage( bp ) - penalty );
+            exposed_by_bodypart[i] *= 1.0f - static_cast<float>( coverage ) / 100.0f;
+        }
+    }
+    std::map<bodypart_id, int> ret;
+    for( std::size_t i = 0; i < bodyparts.size(); ++i ) {
+        ret[bodyparts[i]] = static_cast<int>( 100 - exposed_by_bodypart[i] * 100 );
+    }
+    return ret;
 }
 
 std::unordered_set<bodypart_id> outfit::where_discomfort( const Character &guy ) const
@@ -1968,7 +2144,7 @@ std::unordered_set<bodypart_id> outfit::where_discomfort( const Character &guy )
 
                 // need to go through each locations under location to check if it's covered, since secondary locations can cover multiple underlying locations
                 for( const sub_bodypart_str_id &under_sbp : sbp->locations_under ) {
-                    if( covered_sbps.count( under_sbp ) != 1 ) {
+                    if( covered_sbps.count( under_sbp ) != 1 && guy.has_sub_bodypart( sbp ) ) {
                         guy.add_msg_if_player(
                             string_format( _( "<color_c_red>The %s rubs uncomfortably against your unpadded %s.</color>" ),
                                            i.display_name(), under_sbp->name ) );
@@ -1983,26 +2159,30 @@ std::unordered_set<bodypart_id> outfit::where_discomfort( const Character &guy )
 }
 
 void outfit::fire_options( Character &guy, std::vector<std::string> &options,
-                           std::vector<std::function<void()>> &actions )
+                           std::vector<std::function<void()>> &actions ) const
 {
-    for( item &clothing : worn ) {
-        std::vector<item *> guns = clothing.items_with( []( const item & it ) {
-            return it.is_gun();
+    for( item_location &clothing : worn_locations( guy ) ) {
+        std::vector<item_location> guns;
+        clothing.visit_contents( [&guns]( const item_location & node ) {
+            if( node->is_gun() ) {
+                guns.emplace_back( node );
+            }
+            return VisitResponse::NEXT;
         } );
 
-        if( !guns.empty() && clothing.type->can_use( "holster" ) ) {
+        if( !guns.empty() && clothing->type->can_use( "holster" ) ) {
             //~ draw (first) gun contained in holster
             //~ %1$s: weapon name, %2$s: container name, %3$d: remaining ammo count
             options.push_back( string_format( pgettext( "holster", "%1$s from %2$s (%3$d)" ),
                                               guns.front()->tname(),
-                                              clothing.type_name(),
+                                              clothing->type_name(),
                                               guns.front()->ammo_remaining( ) ) );
 
-            actions.emplace_back( [&] { guy.invoke_item( &clothing, "holster" ); } );
+            actions.emplace_back( [&] { guy.invoke_item( clothing, "holster" ); } );
 
-        } else if( clothing.is_gun() && clothing.gunmod_find_by_flag( flag_BELTED ) ) {
+        } else if( clothing->is_gun() && clothing->gunmod_find_by_flag( flag_BELTED ) ) {
             // wield item currently worn using shoulder strap
-            options.push_back( clothing.display_name() );
+            options.push_back( clothing->display_name() );
             actions.emplace_back( [&] { guy.wield( clothing ); } );
         }
     }
@@ -2155,6 +2335,7 @@ void outfit::prepare_bodymap_info( bodygraph_info &info, const bodypart_id &bp,
     // general body part stats
     info.part_hp_cur = person.get_part_hp_cur( bp );
     info.part_hp_max = person.get_part_hp_max( bp );
+    info.avg_env_protection = person.get_env_resist( bp );
     info.wetness = person.get_part_wetness_percentage( bp );
     info.temperature = { units::to_legacy_bodypart_temp( person.get_part_temp_conv( bp ) ), display::bodytemp_color( person, bp ) };
     std::pair<std::string, nc_color> tmp_approx = display::temp_text_color( person, bp.id() );
@@ -2188,16 +2369,16 @@ void outfit::prepare_bodymap_info( bodygraph_info &info, const bodypart_id &bp,
             // some clothing flags provide warmth without providing coverage or encumbrance
             // these are included in the worn list so that players aren't confused about why body parts are warm
             // but not included in the later coverage and encumbrance calculations
-            if( ( bp == body_part_hand_l || bp == body_part_hand_r ) && armor.has_flag( flag_POCKETS ) &&
+            if( bp->has_type( bp_type::hand ) && armor.has_flag( flag_POCKETS ) &&
                 person.can_use_pockets() ) {
                 //~ name of a clothing/armor item, indicating it has pockets providing hand warmth
                 info.worn_names.push_back( string_format( _( "%s (pockets)" ), armor.tname() ) );
             }
-            if( bp == body_part_head && armor.has_flag( flag_HOOD ) && person.can_use_hood() ) {
+            if( bp->has_type( bp_type::head ) && armor.has_flag( flag_HOOD ) && person.can_use_hood() ) {
                 //~ name of a clothing/armor item, indicating it has a hood providing head warmth
                 info.worn_names.push_back( string_format( _( "%s (hood)" ), armor.tname() ) );
             }
-            if( bp == body_part_mouth && armor.has_flag( flag_COLLAR ) && person.can_use_collar() ) {
+            if( bp->has_type( bp_type::mouth ) && armor.has_flag( flag_COLLAR ) && person.can_use_collar() ) {
                 // collars don't cover or encumber, but do conditionally provide warmth
                 //~ name of a clothing/armor item, indicating it has a collar providing mouth warmth
                 info.worn_names.push_back( string_format( _( "%s (collar)" ), armor.tname() ) );
@@ -2483,7 +2664,7 @@ void outfit::write_text_memorial( std::ostream &file, const std::string &indent,
                                   const char *eol ) const
 {
     for( const item &elem : worn ) {
-        item next_item = elem;
+        const item &next_item = elem;
         file << indent << next_item.invlet << " - " << next_item.tname( 1, false );
         if( next_item.charges > 0 ) {
             file << " (" << next_item.charges << ")";
@@ -2512,29 +2693,6 @@ item_location outfit::first_item_covering_bp( Character &guy, bodypart_id bp )
         }
     }
     return item_location{};
-}
-
-std::optional<int> outfit::get_item_position( const item &it ) const
-{
-    int pos = 0;
-    for( const item &clothing : worn ) {
-        if( clothing.has_item( it ) ) {
-            return pos;
-        }
-        pos++;
-    }
-    return std::nullopt;
-}
-
-const item &outfit::i_at( int position ) const
-{
-    if( static_cast<size_t>( position ) < worn.size() ) {
-        auto iter = worn.begin();
-        std::advance( iter, position );
-        return *iter;
-    } else {
-        return null_item_reference();
-    }
 }
 
 std::string outfit::get_armor_display( bodypart_id bp ) const
@@ -2639,11 +2797,7 @@ std::vector<item_pocket *> outfit::grab_drop_pockets( const bodypart_id &bp )
     return pd;
 }
 
-void outfit::organize_items_menu()
+void outfit::organize_items_menu( Character &guy )
 {
-    std::vector<item *> to_organize;
-    for( item &i : worn ) {
-        to_organize.push_back( &i );
-    }
-    pocket_management_menu( _( "Inventory Organization" ), to_organize );
+    pocket_management_menu( _( "Inventory Organization" ), top_items_loc( guy ) );
 }

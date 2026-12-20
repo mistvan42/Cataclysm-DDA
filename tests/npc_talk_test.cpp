@@ -17,7 +17,6 @@
 #include "coordinates.h"
 #include "dialogue.h"
 #include "dialogue_chatbin.h"
-#include "dialogue_win.h"
 #include "effect.h"
 #include "enums.h"
 #include "event.h"
@@ -26,16 +25,17 @@
 #include "game.h"
 #include "global_vars.h"
 #include "input_enums.h"
-#include "inventory.h"
 #include "item.h"
 #include "item_category.h"
 #include "item_location.h"
 #include "magic.h"
 #include "map.h"
 #include "map_helpers.h"
+#include "map_helpers_tests.h"
 #include "math_parser_diag_value.h"
 #include "messages.h"
 #include "mission.h"
+#include "monster.h"
 #include "npc.h"
 #include "npc_opinion.h"
 #include "npctalk.h"
@@ -213,10 +213,14 @@ TEST_CASE( "npc_talk_stats", "[npc_talk]" )
     prep_test( d );
 
     Character &player_character = get_avatar();
-    player_character.str_cur = 8;
-    player_character.dex_cur = 8;
-    player_character.int_cur = 8;
-    player_character.per_cur = 8;
+    player_character.set_str_bonus( 0 );
+    player_character.set_dex_bonus( 0 );
+    player_character.set_int_bonus( 0 );
+    player_character.set_per_bonus( 0 );
+    player_character.set_str_base( 8 );
+    player_character.set_dex_base( 8 );
+    player_character.set_int_base( 8 );
+    player_character.set_per_base( 8 );
 
     d.add_topic( "TALK_TEST_SIMPLE_STATS" );
     gen_response_lines( d, 5 );
@@ -225,10 +229,10 @@ TEST_CASE( "npc_talk_stats", "[npc_talk]" )
     CHECK( d.responses[2].text == "This is a dexterity test response." );
     CHECK( d.responses[3].text == "This is an intelligence test response." );
     CHECK( d.responses[4].text == "This is a perception test response." );
-    player_character.str_cur = 6;
-    player_character.dex_cur = 6;
-    player_character.int_cur = 6;
-    player_character.per_cur = 6;
+    player_character.set_str_base( 6 );
+    player_character.set_dex_base( 6 );
+    player_character.set_int_base( 6 );
+    player_character.set_per_base( 6 );
     gen_response_lines( d, 1 );
     CHECK( d.responses[0].text == "This is a basic test response." );
 
@@ -605,7 +609,8 @@ TEST_CASE( "npc_talk_nested", "[npc_talk]" )
     gen_response_lines( d, 1 );
     CHECK( d.responses[0].text == "This is a basic test response." );
     player_character.cash = 800;
-    player_character.int_cur = 11;
+    player_character.set_int_base( 11 );
+    player_character.set_int_bonus( 0 );
     gen_response_lines( d, 2 );
     CHECK( d.responses[0].text == "This is a basic test response." );
     CHECK( d.responses[1].text == "This is a complex nested test response." );
@@ -670,7 +675,7 @@ TEST_CASE( "npc_talk_items", "[npc_talk]" )
         return has_item( p, itype_bottle_glass, 1 ) && has_item( p, itype_beer, count );
     };
     player_character.cash = 1000;
-    player_character.int_cur = 8;
+    player_character.set_int_base( 8 );
     player_character.worn.wear_item( player_character, item( itype_backpack ), false, false );
     d.add_topic( "TALK_TEST_EFFECTS" );
     gen_response_lines( d, 19 );
@@ -1072,14 +1077,22 @@ TEST_CASE( "npc_compare_int", "[npc_talk]" )
     Character &player_character = get_avatar();
     clear_avatar();
 
-    player_character.str_cur = 4;
-    player_character.dex_cur = 4;
-    player_character.int_cur = 4;
-    player_character.per_cur = 4;
-    beta.str_cur = 8;
-    beta.dex_cur = 8;
-    beta.int_cur = 8;
-    beta.per_cur = 8;
+    player_character.set_str_bonus( 0 );
+    player_character.set_dex_bonus( 0 );
+    player_character.set_int_bonus( 0 );
+    player_character.set_per_bonus( 0 );
+    player_character.set_str_base( 4 );
+    player_character.set_dex_base( 4 );
+    player_character.set_int_base( 4 );
+    player_character.set_per_base( 4 );
+    beta.set_str_bonus( 0 );
+    beta.set_dex_bonus( 0 );
+    beta.set_int_bonus( 0 );
+    beta.set_per_bonus( 0 );
+    beta.set_str_base( 8 );
+    beta.set_dex_base( 8 );
+    beta.set_int_base( 8 );
+    beta.set_per_base( 8 );
     player_character.kill_xp = 50;
     for( npc *guy : g->allies() ) {
         talk_function::leave( *guy );
@@ -1088,6 +1101,9 @@ TEST_CASE( "npc_compare_int", "[npc_talk]" )
     beta.op_of_u.owed = 0;
     const skill_id skill = skill_driving;
     player_character.set_skill_level( skill, 0 );
+
+    tripoint_bub_ms loc = get_avatar().pos_bub() + tripoint::east;
+    monster &dummy_monster = spawn_test_monster( "mon_dragon_dummy", loc );
 
     get_weather().temperature = units::from_fahrenheit( 19 );
     get_weather().windspeed = 20;
@@ -1119,10 +1135,10 @@ TEST_CASE( "npc_compare_int", "[npc_talk]" )
     CHECK( d.responses[expected_answers - 1].text ==
            "Test Proficiency total learning time is 24 hours." );
 
-    beta.str_cur = 9;
-    beta.dex_cur = 10;
-    beta.int_cur = 11;
-    beta.per_cur = 12;
+    beta.set_str_base( 9 );
+    beta.set_dex_base( 10 );
+    beta.set_int_base( 11 );
+    beta.set_per_base( 12 );
     time_point then = calendar::turn;
     calendar::turn = calendar::turn + time_duration( 4_days );
     REQUIRE( then < calendar::turn );
@@ -1155,12 +1171,13 @@ TEST_CASE( "npc_compare_int", "[npc_talk]" )
     player_character.set_thirst( 27 );
     player_character.set_stored_kcal( 118169 );
     player_character.worn.wear_item( player_character, item( itype_backpack ), false, false );
-    player_character.inv->add_item( item( itype_bottle_glass ) );
-    player_character.inv->add_item( item( itype_bottle_glass ) );
-    player_character.inv->add_item( item( itype_bottle_glass ) );
+    player_character.i_add( item( itype_bottle_glass ) );
+    player_character.i_add( item( itype_bottle_glass ) );
+    player_character.i_add( item( itype_bottle_glass ) );
     cata::event e = cata::event::make<event_type::character_kills_monster>(
                         get_player_character().getID(), mon_zombie, 0 );
-    get_event_bus().send( e );
+    get_event_bus().send_with_talker( get_player_character().as_character(), dummy_monster.as_monster(),
+                                      e );
     player_character.magic->learn_spell( spell_test_spell_json, player_character, false );
     player_character.set_mutation( trait_test_trait ); // Give the player the spell scool test_trait
     player_character.magic->set_spell_level( spell_test_spell_json, 1, &player_character );
@@ -1173,10 +1190,14 @@ TEST_CASE( "npc_compare_int", "[npc_talk]" )
     // gains weakpoint proficiency practice which lowers focus
     // (see kill_tracker::notify() -> weakpoint_families::practice_kill())
     player_character.set_focus( 24 );
-    player_character.str_cur = 5;
-    player_character.dex_cur = 6;
-    player_character.int_cur = 7;
-    player_character.per_cur = 8;
+    player_character.set_str_bonus( 0 );
+    player_character.set_dex_bonus( 0 );
+    player_character.set_int_bonus( 0 );
+    player_character.set_per_bonus( 0 );
+    player_character.set_str_base( 5 );
+    player_character.set_dex_base( 6 );
+    player_character.set_int_base( 7 );
+    player_character.set_per_base( 8 );
     player_character.magic->set_mana( 25 );
 
     // Each response is separated out into a single line for easier browsing.
@@ -1309,29 +1330,29 @@ TEST_CASE( "npc_arithmetic", "[npc_talk]" )
     effects.apply( d );
     CHECK( get_weather().weather_precise->pressure == 5 );
 
-    player_character.str_max = 10;
+    player_character.set_str_base( 10 );
     // "Sets base strength to 6."
     effects = d.responses[ 5 ].success;
     effects.apply( d );
-    CHECK( player_character.str_max == 6 );
+    CHECK( player_character.get_str_base() == 6 );
 
-    player_character.dex_max = 10;
+    player_character.set_dex_base( 10 );
     // "Sets base dexterity to 7."
     effects = d.responses[ 6 ].success;
     effects.apply( d );
-    CHECK( player_character.dex_max == 7 );
+    CHECK( player_character.get_dex_base() == 7 );
 
-    player_character.int_max = 10;
+    player_character.set_int_base( 10 );
     // "Sets base intelligence to 8."
     effects = d.responses[ 7 ].success;
     effects.apply( d );
-    CHECK( player_character.int_max == 8 );
+    CHECK( player_character.get_int_base() == 8 );
 
-    player_character.per_max = 10;
+    player_character.set_per_base( 10 );
     // "Sets base perception to 9."
     effects = d.responses[ 8 ].success;
     effects.apply( d );
-    CHECK( player_character.per_max == 9 );
+    CHECK( player_character.get_per_base() == 9 );
 
     std::string var_name = "test_var_time_test_test";
     player_character.set_value( var_name, 1 );
@@ -1556,7 +1577,7 @@ TEST_CASE( "test_topic_item_mutator", "[npc_talk]" )
     global_variables &globvars = get_globals();
     globvars.clear_global_values();
 
-    player_character.inv->add_item( item( itype_bottle_glass ) );
+    player_character.i_add( item( itype_bottle_glass ) );
     CHECK( player_character.has_amount( itype_bottle_glass, 1 ) );
     d.add_topic( "TALK_TEST_TOPIC_ITEM_MUTATOR" );
     gen_response_lines( d, 2 );

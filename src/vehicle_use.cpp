@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <cstdlib>
+#include <initializer_list>
 #include <list>
 #include <memory>
 #include <string>
@@ -16,19 +17,21 @@
 #include "character.h"
 #include "clzones.h"
 #include "color.h"
+#include "craft_reservation.h"
 #include "creature.h"
 #include "creature_tracker.h"
 #include "debug.h"
 #include "dialogue.h"
 #include "effect_on_condition.h"
 #include "enums.h"
+#include "flat_set.h"
 #include "game.h"
 #include "game_inventory.h"
 #include "gates.h"
 #include "handle_liquid.h"
 #include "iexamine.h"
-#include "inventory.h"
 #include "item.h"
+#include "item_pocket.h"
 #include "itype.h"
 #include "iuse.h"
 #include "map.h"
@@ -48,6 +51,7 @@
 #include "smart_controller_ui.h"
 #include "sounds.h"
 #include "string_formatter.h"
+#include "temp_crafting_inventory.h"
 #include "translations.h"
 #include "uilist.h"
 #include "units.h"
@@ -61,11 +65,13 @@
 #include "weather.h"
 
 static const activity_id ACT_HEATING( "ACT_HEATING" );
-static const activity_id ACT_REPAIR_ITEM( "ACT_REPAIR_ITEM" );
 
 static const ammotype ammo_battery( "battery" );
 
 static const damage_type_id damage_bash( "bash" );
+
+static const dimension_id
+dimension_world_netherum_labyrinth_safehouse( "netherum_labyrinth_safehouse" );
 
 static const efftype_id effect_harnessed( "harnessed" );
 static const efftype_id effect_tied( "tied" );
@@ -82,6 +88,8 @@ static const furn_str_id furn_f_plant_harvest( "f_plant_harvest" );
 static const furn_str_id furn_f_plant_seed( "f_plant_seed" );
 static const furn_str_id furn_f_plant_unharvested_overgrown( "f_plant_unharvested_overgrown" );
 
+static const gun_mode_id gun_mode_DEFAULT( "DEFAULT" );
+
 static const itype_id fuel_type_battery( "battery" );
 static const itype_id fuel_type_muscle( "muscle" );
 static const itype_id fuel_type_none( "null" );
@@ -89,21 +97,15 @@ static const itype_id fuel_type_wind( "wind" );
 static const itype_id itype_battery( "battery" );
 static const itype_id itype_detergent( "detergent" );
 static const itype_id itype_fungal_seeds( "fungal_seeds" );
-static const itype_id itype_large_repairkit( "large_repairkit" );
 static const itype_id itype_marloss_seed( "marloss_seed" );
 static const itype_id itype_mws_weather_data_incomplete( "mws_weather_data_incomplete" );
 static const itype_id itype_power_cord( "power_cord" );
 static const itype_id itype_pseudo_magazine( "pseudo_magazine" );
 static const itype_id itype_pseudo_magazine_mod( "pseudo_magazine_mod" );
-static const itype_id itype_small_repairkit( "small_repairkit" );
-static const itype_id itype_soldering_iron( "soldering_iron" );
 static const itype_id itype_water( "water" );
 static const itype_id itype_water_clean( "water_clean" );
 static const itype_id itype_water_faucet( "water_faucet" );
 static const itype_id itype_water_purifier( "water_purifier" );
-static const itype_id itype_welder( "welder" );
-static const itype_id itype_welder_crude( "welder_crude" );
-static const itype_id itype_welding_kit( "welding_kit" );
 
 static const quality_id qual_SCREW( "SCREW" );
 
@@ -289,6 +291,12 @@ static void add_electronic_toggle( map &here, vehicle &veh, veh_menu &menu, cons
                 e.enabled = state;
             }
         }
+        map &here = get_map();
+        for( const vpart_reference &vp : found )
+        {
+            here.set_lightmap_cache_dirty( vp.pos_bub( here ).z() );
+            break;
+        }
     } );
 }
 
@@ -377,11 +385,13 @@ void vehicle::build_electronics_menu( map &here, veh_menu &menu )
     for( const vpart_reference &arc_vp : get_any_parts( "ARCADE" ) ) {
         if( arc_vp.part().enabled ) {
             item *arc_itm = &arc_vp.part().base;
+            vehicle_cursor vc( *this, arc_vp.part_index() );
+            item_location loc( vc, arc_itm );
 
             menu.add( _( "Play arcade machine" ) )
             .hotkey( "ARCADE" )
             .enable( !!arc_itm )
-            .on_submit( [arc_itm] { iuse::portable_game( &get_avatar(), arc_itm, tripoint_bub_ms::zero ); } );
+            .on_submit( [&loc] { iuse::portable_game( &get_avatar(), loc, tripoint_bub_ms::zero ); } );
             break;
         }
     }
@@ -1344,9 +1354,13 @@ void vehicle::open_or_close( map &here, const int part_index, const bool opening
     //find_lines_of_parts() doesn't return the part_index we passed, so we set it on its own
     part_open_or_close( part_index, opening );
     insides_dirty = true;
-    here.set_transparency_cache_dirty( sm_pos.z() );
+    // a closed door blocks sight and shelters the vehicle's insides, which a
+    // ramp can spread over several levels
+    for( const int level : occupied_levels( here ) ) {
+        here.set_transparency_cache_dirty( level );
+        here.set_outside_cache_dirty( level );
+    }
     const tripoint_abs_ms part_location = mount_to_tripoint_abs( parts[part_index].mount );
-    here.set_seen_cache_dirty( here.get_bub( part_location ) );
     const int dist = rl_dist( get_player_character().pos_abs(), part_location );
     if( dist < 20 ) {
         sfx::play_variant_sound( opening ? "vehicle_open" : "vehicle_close",
@@ -1442,9 +1456,10 @@ void vehicle::use_washing_machine( map &here, int p )
     vehicle_part &vp = parts[p];
     avatar &player_character = get_avatar();
     // Get all the items that can be used as detergent
-    const inventory &inv = player_character.crafting_inventory();
+    const temp_crafting_inventory &inv = player_character.crafting_inventory();
     std::vector<const item *> detergents = inv.items_with( [inv]( const item & it ) {
-        return it.has_flag( json_flag_DETERGENT ) && inv.has_charges( it.typeId(), 5 );
+        return it.has_flag( json_flag_DETERGENT ) &&
+               ( it.count_by_charges() ? inv.has_charges( it.typeId(), 5 ) : inv.has_amount( it.typeId(), 5 ) );
     } );
 
     vehicle_stack items = get_items( vp );
@@ -1526,7 +1541,7 @@ void vehicle::use_dishwasher( map &here, int p )
 {
     vehicle_part &vp = parts[p];
     avatar &player_character = get_avatar();
-    bool detergent_is_enough = player_character.crafting_inventory().has_charges( itype_detergent, 5 );
+    bool detergent_is_enough = player_character.crafting_inventory().has_amount( itype_detergent, 5 );
     vehicle_stack items = get_items( vp );
     bool filthy_items = std::all_of( items.begin(), items.end(), []( const item & i ) {
         return i.has_flag( json_flag_FILTHY );
@@ -1602,14 +1617,39 @@ void vehicle::use_mws( map &here, int p )
     }
 }
 
+void vehicle::use_nl_boiler( map &here, int p )
+{
+    if( g->get_dimension_prefix() == dimension_world_netherum_labyrinth_safehouse ) {
+        vehicle_part &vp = parts[p];
+        vehicle_stack items = get_items( vp );
+
+        units::mass total_weight = 0_gram;
+        for( item &it : items ) {
+            total_weight += it.weight();
+            remove_item( vp, &it );
+        }
+
+        charge_battery( here, total_weight / 10_gram, false );
+
+        add_msg( m_good,
+                 _( "You turn the crank and the combustion chamber flashes, leaving behind naught but an acrid smell." ) );
+    } else {
+        add_msg( m_bad,
+                 _( "You turn the crank and nothing happens." ) );
+    }
+}
+
 void vehicle::use_monster_capture( int part, map */*here*/, const tripoint_bub_ms &pos )
 {
     if( parts[part].is_broken() || parts[part].removed ) {
         return;
     }
     item base = item( parts[part].get_base() );
+    vehicle_cursor vc( *this, part );
+    item_location loc( vc, &base );
+
     // TODO: Use map aware invoke when available
-    base.type->invoke( &get_avatar(), base, pos );
+    base.type->invoke( &get_avatar(), loc, pos );
     if( base.has_var( "contained_name" ) ) {
         parts[part].set_flag( vp_flag::animal_flag );
     } else {
@@ -1863,32 +1903,282 @@ void vehicle::build_bike_rack_menu( map &here, veh_menu &menu, int part )
     }
 }
 
-void vpart_position::form_inventory( map &here, inventory &inv ) const
+void vpart_position::form_inventory( map &here, temp_crafting_inventory &inv,
+                                     std::set<::vehicle *> &veh ) const
 {
     if( const std::optional<vpart_reference> vp_cargo = part_with_feature( VPFLAG_CARGO, true ) ) {
-        for( const item &it : vp_cargo->items() ) {
+        for( item &it : vp_cargo->items() ) {
+            // crafting query walks the whole tree under each entry, so a container
+            // holding a reserved provider is hidden with it
+            if( craft_reservation::contains_reserved( it ) ) {
+                continue;
+            }
             if( it.empty_container() && it.is_watertight_container() ) {
                 const int count = it.count_by_charges() ? it.charges : 1;
                 inv.update_liq_container_count( it.typeId(), count );
             }
-            inv.add_item( it );
+            inv.add_item_loc( item_location( vehicle_cursor( vp_cargo->vehicle(), vp_cargo->part_index() ),
+                                             &it ) );
         }
     }
 
     // HACK: water_faucet pseudo tool gives access to liquids in tanks
-    const std::optional<vpart_reference> vp_faucet = part_with_tool( here, itype_water_faucet );
-    if( vp_faucet && inv.provide_pseudo_item( itype_water_faucet ) != nullptr ) {
-        for( const item *it : vehicle().fuel_items_left() ) {
-            if( it->made_of( phase_id::LIQUID ) ) {
-                item fuel( *it );
-                inv.add_item( fuel );
+    const std::optional<vpart_reference> vp_faucet =
+        part_with_unreserved_tool( here, itype_water_faucet );
+    if( vp_faucet ) {
+        if( veh.find( &vehicle() ) == veh.end() ) {
+            inv.add_pseudo_item( itype_water_faucet );
+            for( const item *it : vehicle().fuel_items_left() ) {
+                if( it->made_of( phase_id::LIQUID ) ) {
+                    item fuel( *it );
+                    inv.add_item_copy( fuel );
+                }
             }
+            veh.insert( &vehicle() );
         }
     }
 
-    for( const auto&[tool_item, discard_] : get_tools( here ) ) {
-        inv.provide_pseudo_item( tool_item );
+    for( const vpart_tool_source &src_tool : get_tools_with_sources( here ) ) {
+        if( get_craft_reservations().vehicle_part_reserved( src_tool.part_base_uid ) ) {
+            continue;
+        }
+        inv.add_pseudo_item( src_tool.tool );
     }
+}
+
+std::map<std::string, multimag_pocket_state>
+vehicle::prepare_multimag_pockets( vehicle &veh, map &here, item &tool )
+{
+    return prepare_multimag_pockets( veh, here, tool, gun_mode_DEFAULT, itype_id::NULL_ID() );
+}
+
+std::map<std::string, multimag_pocket_state>
+vehicle::prepare_multimag_pockets( vehicle &veh, map &here, item &tool,
+                                   const gun_mode_id &mode, const itype_id &preferred_primary )
+{
+    using state_t = multimag_pocket_state;
+    std::map<std::string, state_t> out;
+    if( !tool.uses_firing_requirements() ) {
+        return out;
+    }
+    // TODO(multimag): this reads the base itype firing_requirements and raw
+    // per-pocket qty. It does not resolve gunmod-owned modes
+    // (mode_firing_requirements), nor apply consumption_mods / capacity_mods.
+    // Mods on a vehicle-mounted multimag host are out of scope here.
+    const std::vector<pocket_consumption_entry> *entries =
+        tool.type->firing_requirements.for_mode( mode );
+    if( entries == nullptr ) {
+        return out;
+    }
+    // Accumulate "claimed" budget per source so two pockets cannot double-load
+    // the same store. Battery network is a single global pool; tanks track
+    // per vpart index so live per-part reads stay accurate.
+    int battery_claimed = 0;
+    std::map<int, int> tank_claimed_by_vpart;
+
+    for( const pocket_consumption_entry &pce : *entries ) {
+        item_pocket *pkt = tool.pocket_by_id( pce.pocket );
+        if( pkt == nullptr ) {
+            continue;
+        }
+        const pocket_data *pdat = pkt->get_pocket_data();
+        if( pdat == nullptr ) {
+            continue;
+        }
+        // Any existing content blocks prep, else drain_back would bill the
+        // vehicle for player-owned charges via the initial_qty delta.
+        if( !pkt->empty() ) {
+            continue;
+        }
+
+        if( tool.pocket_accepts_battery( pkt ) ) {
+            const int batt_total = static_cast<int>(
+                                       std::min<int64_t>( veh.battery_left( here ), INT_MAX ) );
+            const int batt_avail = std::max( 0, batt_total - battery_claimed );
+            if( pdat->type == pocket_type::MAGAZINE_WELL ) {
+                itype_id mag_type = pdat->default_magazine;
+                if( mag_type.is_null() && !pdat->item_id_restriction.empty() ) {
+                    mag_type = *pdat->item_id_restriction.begin();
+                }
+                if( mag_type.is_null() ) {
+                    continue;
+                }
+                item mag( mag_type );
+                mag.clear_items();
+                const int cap = mag.ammo_capacity( ammo_battery );
+                const int set_qty = std::min( batt_avail, cap );
+                mag.ammo_set( itype_battery, set_qty );
+                if( pkt->insert_item( mag ).success() ) {
+                    battery_claimed += set_qty;
+                    state_t st;
+                    st.kind = state_t::source_kind::BATTERY;
+                    st.initial_qty = tool.ammo_remaining_in_pocket( pce.pocket );
+                    out.emplace( pce.pocket, st );
+                }
+            } else if( pdat->type == pocket_type::MAGAZINE ) {
+                // Direct MAGAZINE battery pocket: insert raw battery items
+                // capped by the pocket's own capacity (no synthesized mag).
+                const int set_qty = std::min( batt_avail,
+                                              pkt->remaining_ammo_capacity( ammo_battery ) );
+                if( set_qty > 0 ) {
+                    item ammo_it( itype_battery, calendar::turn, set_qty );
+                    if( pkt->insert_item( ammo_it ).success() ) {
+                        battery_claimed += set_qty;
+                        state_t st;
+                        st.kind = state_t::source_kind::BATTERY;
+                        st.initial_qty = tool.ammo_remaining_in_pocket( pce.pocket );
+                        out.emplace( pce.pocket, st );
+                    }
+                }
+            }
+            continue;
+        }
+        // Resolve which ammo_restriction map to feed from a vehicle tank.
+        // - Direct MAGAZINE: pocket's own ammo_restriction.
+        // - MAGAZINE_WELL: synthesize a magazine of the well's accepted itype
+        //   and use that magazine's MAGAZINE pocket ammo_restriction.
+        const std::map<ammotype, int> *target_restriction = nullptr;
+        itype_id synth_mag_type = itype_id::NULL_ID();
+        if( pdat->type == pocket_type::MAGAZINE && !pdat->ammo_restriction.empty() ) {
+            target_restriction = &pdat->ammo_restriction;
+        } else if( pdat->type == pocket_type::MAGAZINE_WELL && !pdat->item_id_restriction.empty() ) {
+            synth_mag_type = pdat->default_magazine.is_null() ?
+                             *pdat->item_id_restriction.begin() : pdat->default_magazine;
+            if( !synth_mag_type->magazine ) {
+                continue;
+            }
+            for( const pocket_data &mp : synth_mag_type->pockets ) {
+                if( mp.type == pocket_type::MAGAZINE && !mp.ammo_restriction.empty() ) {
+                    target_restriction = &mp.ammo_restriction;
+                    break;
+                }
+            }
+            if( target_restriction == nullptr ) {
+                continue;
+            }
+        } else {
+            continue;
+        }
+
+        bool placed = false;
+        // Two-pass tank picker: first pass honors `preferred_primary` if set
+        // (ammo_select preference for multi-tank turrets). Second pass falls
+        // back to first-match. Skips entirely if preference is not set.
+        for( int pass = 0; pass < 2 && !placed; pass++ ) {
+            const bool prefer_only = pass == 0 && !preferred_primary.is_null();
+            if( pass == 0 && preferred_primary.is_null() ) {
+                continue;
+            }
+            for( const std::pair<const ammotype, int> &ar : *target_restriction ) {
+                // Scan tanks; record the exact vpart and ammo itype so
+                // drain_back_multimag bills the same store with no re-search.
+                for( const vpart_reference &tvp :
+                     veh.get_avail_parts( vpart_bitflags::VPFLAG_FLUIDTANK ) ) {
+                    const itype_id &tank_ammo = tvp.part().ammo_current();
+                    if( tank_ammo.is_null() || !tank_ammo->ammo ) {
+                        continue;
+                    }
+                    if( tank_ammo->ammo->type != ar.first ) {
+                        continue;
+                    }
+                    if( prefer_only && tank_ammo != preferred_primary ) {
+                        continue;
+                    }
+                    const int vp_idx = static_cast<int>( tvp.part_index() );
+                    // Per-part ammo so two same-fuel tanks each have their own
+                    // budget; whole-vehicle fuel_left would let two pockets
+                    // double-claim the same global total.
+                    const int total = tvp.part().ammo_remaining();
+                    const int avail = std::max( 0, total - tank_claimed_by_vpart[vp_idx] );
+                    // Skip tanks that cannot fully cover one shot's requirement.
+                    // Otherwise a low tank would bind the pocket and starve a
+                    // sibling tank that could feed the gun. Use effective_qty
+                    // so gunmod ammo_to_fire / energy_drain modifiers count.
+                    if( avail < tool.effective_qty( pce ) ) {
+                        continue;
+                    }
+                    const int set_qty = std::min( avail, ar.second );
+                    bool inserted = false;
+                    if( synth_mag_type.is_null() ) {
+                        item ammo_it( tank_ammo, calendar::turn, set_qty );
+                        inserted = pkt->insert_item( ammo_it ).success();
+                    } else {
+                        item mag( synth_mag_type );
+                        mag.clear_items();
+                        mag.ammo_set( tank_ammo, set_qty );
+                        inserted = pkt->insert_item( mag ).success();
+                    }
+                    if( inserted ) {
+                        tank_claimed_by_vpart[vp_idx] += set_qty;
+                        state_t st;
+                        st.kind = state_t::source_kind::TANK;
+                        st.vpart_index = vp_idx;
+                        st.initial_qty = tool.ammo_remaining_in_pocket( pce.pocket );
+                        out.emplace( pce.pocket, st );
+                        placed = true;
+                        break;
+                    }
+                }
+                if( placed ) {
+                    break;
+                }
+            }
+        }
+    }
+    return out;
+}
+
+void vehicle::drain_back_multimag( vehicle &veh, map &here, const item &tool,
+                                   const std::map<std::string, multimag_pocket_state> &bindings )
+{
+    using state_t = multimag_pocket_state;
+    if( !tool.uses_firing_requirements() ) {
+        return;
+    }
+    for( const std::pair<const std::string, state_t> &b : bindings ) {
+        const std::string &pocket_id = b.first;
+        const state_t &st = b.second;
+        const int after = tool.ammo_remaining_in_pocket( pocket_id );
+        const int delta = st.initial_qty - after;
+        if( delta <= 0 ) {
+            continue;
+        }
+        switch( st.kind ) {
+            case state_t::source_kind::BATTERY:
+                veh.discharge_battery( here, delta );
+                break;
+            case state_t::source_kind::TANK:
+                if( st.vpart_index >= 0 ) {
+                    veh.drain( here, st.vpart_index, delta );
+                }
+                break;
+        }
+    }
+}
+
+int vehicle::run_legacy_charge_tool_uses( map &here, const itype_id &tool_type, int uses )
+{
+    if( uses <= 0 || !tool_type->tool ) {
+        return 0;
+    }
+    const int per_use = tool_type->charges_to_use();
+    if( per_use <= 0 ) {
+        return 0;
+    }
+    item tool( tool_type, calendar::turn );
+    const int ammo_in_tool = prepare_tool( here, tool );
+    const int max_uses = ammo_in_tool / per_use;
+    const int do_uses = std::min( uses, max_uses );
+    if( do_uses <= 0 ) {
+        return 0;
+    }
+    const int got_uses = tool.consume_tool_uses( do_uses, here,
+                         tripoint_bub_ms::zero, nullptr );
+    const int consumed = ammo_in_tool - tool.ammo_remaining_linked( here, nullptr );
+    if( consumed > 0 ) {
+        discharge_battery( here, consumed );
+    }
+    return got_uses;
 }
 
 std::pair<const itype_id &, int> vehicle::tool_ammo_available( map &here,
@@ -1913,6 +2203,18 @@ std::pair<const itype_id &, int> vehicle::tool_ammo_available( map &here,
 int vehicle::prepare_tool( map &here, item &tool ) const
 {
     tool.set_flag( json_flag_PSEUDO );
+
+    if( tool.uses_firing_requirements() ) {
+        // const_cast is safe: prepare_multimag_pockets only mutates the tool
+        // and re-reads vehicle state. It does not modify vehicle storage.
+        const std::map<std::string, multimag_pocket_state> bindings =
+            vehicle::prepare_multimag_pockets( const_cast<vehicle &>( *this ), here, tool );
+        int total = 0;
+        for( const std::pair<const std::string, multimag_pocket_state> &b : bindings ) {
+            total = std::min( INT_MAX - b.second.initial_qty, total ) + b.second.initial_qty;
+        }
+        return total;
+    }
 
     const auto &[ammo_itype_id, ammo_amount] = tool_ammo_available( here, tool.typeId() );
     if( ammo_itype_id.is_null() ) {
@@ -1954,44 +2256,50 @@ bool vehicle::use_vehicle_tool( vehicle &veh, map *here, const tripoint_bub_ms &
                                 bool no_invoke )
 {
     item tool( tool_type, calendar::turn );
-    const auto &[ammo_type_id, avail_ammo_amount] = veh.tool_ammo_available( *here, tool_type );
-    const int ammo_in_tool = veh.prepare_tool( *here, tool );
-    const bool is_battery_tool = !ammo_type_id.is_null() && ammo_type_id->ammo->type == ammo_battery;
-    if( tool.ammo_required() > avail_ammo_amount ) {
-        return false;
+    const bool is_multimag = !tool_type->firing_requirements.empty();
+    std::map<std::string, multimag_pocket_state> mm_bindings;
+    int ammo_in_tool = 0;
+    int avail_ammo_amount = 0;
+    itype_id ammo_type_id = itype_id::NULL_ID();
+    if( is_multimag ) {
+        tool.set_flag( json_flag_PSEUDO );
+        mm_bindings = vehicle::prepare_multimag_pockets( veh, *here, tool );
+        if( tool.feasible_tool_uses( /*external_pool=*/0 ) < 1 ) {
+            return false;
+        }
+    } else {
+        const auto &[type_id, amount] = veh.tool_ammo_available( *here, tool_type );
+        ammo_type_id = type_id;
+        avail_ammo_amount = amount;
+        ammo_in_tool = veh.prepare_tool( *here, tool );
+        if( tool.ammo_required() > avail_ammo_amount ) {
+            return false;
+        }
     }
+    const bool is_battery_tool = !ammo_type_id.is_null() && ammo_type_id->ammo->type == ammo_battery;
     if( !no_invoke ) {
         // TODO: pass map or go abs
-        get_player_character().invoke_item( &tool, vp_pos );
+        // CATASTROPHICALLY BROKEN, should be fixed!
+        // get_player_character().invoke_item( &tool, vp_pos );
     }
 
-    // HACK: Evil hack incoming
     player_activity &act = get_player_character().activity;
-    if( act.id() == ACT_REPAIR_ITEM &&
-        ( tool_type == itype_welder ||
-          tool_type == itype_welder_crude ||
-          tool_type == itype_welding_kit ||
-          tool_type == itype_soldering_iron ||
-          tool_type == itype_small_repairkit ||
-          tool_type == itype_large_repairkit
-        ) ) {
-        act.index = INT_MIN; // tell activity the item doesn't really exist
-        act.coords.push_back( here->get_abs( vp_pos ) ); // tell it to search for the tool on `pos`
-        act.str_values.push_back( tool_type.str() ); // specific tool on the rig
-    }
-
     //Hack for heat_activity_actor.
     if( act.id() == ACT_HEATING ) {
         act.coords.push_back( here->get_abs( vp_pos ) );
     }
 
-    const int used_charges = ammo_in_tool - tool.ammo_remaining_linked( *here, nullptr );
-    if( used_charges > 0 ) {
-        if( is_battery_tool ) {
-            // if tool has less battery charges than it started with - discharge from vehicle batteries
-            veh.discharge_battery( *here, used_charges );
-        } else {
-            veh.drain( here, tool.ammo_current(), used_charges );
+    if( is_multimag ) {
+        drain_back_multimag( veh, *here, tool, mm_bindings );
+    } else {
+        const int used_charges = ammo_in_tool - tool.ammo_remaining_linked( *here, nullptr );
+        if( used_charges > 0 ) {
+            if( is_battery_tool ) {
+                // if tool has less battery charges than it started with - discharge from vehicle batteries
+                veh.discharge_battery( *here, used_charges );
+            } else {
+                veh.drain( here, tool.ammo_current(), used_charges );
+            }
         }
     }
     return true;
@@ -2061,7 +2369,14 @@ void vehicle::build_interact_menu( veh_menu &menu, map *here, const tripoint_bub
         .on_submit( [this] { display_effects(); } );
     }
 
-    if( ( is_locked || has_security_working( *here ) ) && controls_here ) {
+    bool has_immobilizer = false;
+    for( const vehicle_part *vp : vp_parts ) {
+        if( vp->has_fault_flag( "IMMOBILIZER" ) ) {
+            has_immobilizer = true;
+        }
+    }
+
+    if( ( is_locked || has_immobilizer ) && controls_here ) {
         if( player_inside ) {
             ///\EFFECT_MECHANICS speeds up vehicle hotwiring
             const float skill = std::max( 1.0f, get_player_character().get_skill_level( skill_mechanics ) );
@@ -2358,8 +2673,16 @@ void vehicle::build_interact_menu( veh_menu &menu, map *here, const tripoint_bub
             continue; // skip old passive tools
         }
         const auto &[tool_ammo, ammo_amount ] = tool_ammo_available( *here, tool_type );
+        bool enabled;
+        if( !tool_type->firing_requirements.empty() ) {
+            item tmp( tool_type, calendar::turn );
+            prepare_tool( *here, tmp );
+            enabled = tmp.feasible_tool_uses( /*external_pool=*/0 ) >= 1;
+        } else {
+            enabled = ammo_amount >= tool_item.typeId()->charges_to_use();
+        }
         menu.add( string_format( _( "Use %s" ), tool_type->nname( 1 ) ) )
-        .enable( ammo_amount >= tool_item.typeId()->charges_to_use() )
+        .enable( enabled )
         .hotkey( hk )
         .skip_locked_check( tool_ammo.is_null() || tool_ammo->ammo->type != ammo_battery )
         .on_submit( [this, vppos, tool_type, here] { use_vehicle_tool( *this, here, vppos, tool_type ); } );
@@ -2406,6 +2729,12 @@ void vehicle::build_interact_menu( veh_menu &menu, map *here, const tripoint_bub
         .hotkey( "TOGGLE_MWS" )
         .on_submit( [this, dw_idx, here] { use_mws( *here, dw_idx ); } );
     }
+    const std::optional<vpart_reference> vp_nl_boiler = vp.avail_part_with_feature( "NL_BOILER" );
+    if( vp_nl_boiler ) {
+        const size_t dw_idx = vp_nl_boiler->part_index();
+        menu.add( _( "Activate the boiler" ) )
+        .on_submit( [this, dw_idx, here] { use_nl_boiler( *here, dw_idx ); } );
+    }
 
     const std::optional<vpart_reference> vp_cargo = vp.cargo();
     // Whether vehicle part (cargo) contains items, and whether map tile (ground) has items
@@ -2433,12 +2762,20 @@ void vehicle::build_interact_menu( veh_menu &menu, map *here, const tripoint_bub
     if( vp.part_with_tool( *here, itype_water_faucet ) ) {
         int vp_tank_idx = -1;
         item *water_item = nullptr;
-        for( const int i : fuel_containers ) {
-            vehicle_part &part = parts[i];
-            if( part.ammo_current() == itype_water_clean &&
-                part.base.only_item().made_of( phase_id::LIQUID ) ) {
-                vp_tank_idx = i;
-                water_item = &part.base.only_item();
+        // Prefer clean water over standard
+        for( const itype_id &preferred : {
+                 itype_water_clean, itype_water
+             } ) {
+            for( const int i : fuel_containers ) {
+                vehicle_part &part = parts[i];
+                if( part.ammo_current() == preferred &&
+                    part.base.only_item().made_of( phase_id::LIQUID ) ) {
+                    vp_tank_idx = i;
+                    water_item = &part.base.only_item();
+                    break;
+                }
+            }
+            if( vp_tank_idx != -1 ) {
                 break;
             }
         }
@@ -2447,11 +2784,9 @@ void vehicle::build_interact_menu( veh_menu &menu, map *here, const tripoint_bub
             menu.add( _( "Fill a container with water" ) )
             .hotkey( "FAUCET_FILL" )
             .skip_locked_check()
-            .on_submit( [this, vp_tank_idx] {
-                item &vp_tank_item = parts[vp_tank_idx].base;
-                item &water = vp_tank_item.only_item();
-                liquid_dest_opt liquid_target;
-                liquid_handler::handle_liquid( water, liquid_target, &vp_tank_item, 1, nullptr, this, vp_tank_idx );
+            .on_submit( [vp, vp_tank_idx] {
+                vpart_reference vpr( vp.vehicle(), vp_tank_idx );
+                liquid_handler::handle_liquid( liquid_wrapper( vpr ), std::nullopt, 1 );
             } );
 
             menu.add( _( "Have a drink" ) )
@@ -2488,18 +2823,21 @@ void vehicle::build_interact_menu( veh_menu &menu, map *here, const tripoint_bub
                 return;
             }
             vehicle_part &tank = vpr->part();
-            int64_t cost = static_cast<int64_t>( itype_water_purifier->charges_to_use() );
-            if( fuel_left( *here, itype_battery ) < tank.ammo_remaining( ) * cost )
+            const int charges = tank.ammo_remaining();
+            const int64_t per_use = itype_water_purifier->charges_to_use();
+            // All-or-nothing: refuse without burning power if the full batch
+            // does not fit. int64 prevents overflow on large tanks.
+            if( fuel_left( *here, itype_battery ) < static_cast<int64_t>( charges ) * per_use )
             {
                 //~ $1 - vehicle name, $2 - part name
                 add_msg( m_bad, _( "Insufficient power to purify the contents of the %1$s's %2$s" ),
                          name, tank.name() );
             } else
             {
+                run_legacy_charge_tool_uses( *here, itype_water_purifier, charges );
                 //~ $1 - vehicle name, $2 - part name
                 add_msg( m_good, _( "You purify the contents of the %1$s's %2$s" ), name, tank.name() );
-                discharge_battery( *here, tank.ammo_remaining( ) * cost );
-                tank.ammo_set( itype_water_clean, tank.ammo_remaining( ) );
+                tank.ammo_set( itype_water_clean, charges );
             }
         } );
     }
@@ -2632,13 +2970,13 @@ void vehicle::build_interact_menu( veh_menu &menu, map *here, const tripoint_bub
         vp.avail_part_with_feature( "LOCKABLE_DOOR" );
     const std::optional<vpart_reference> vp_door_lock = vp.avail_part_with_feature( "DOOR_LOCKING" );
     if( vp_lockable_door && vp_door_lock && !vp_lockable_door->part().open ) {
-        if( player_inside && !vp_lockable_door->part().locked ) {
+        if( doors::can_lock_door( *here, get_player_character(), p ) ) {
             menu.add( string_format( _( "Lock %s" ), vp_lockable_door->part().name() ) )
             .hotkey( "LOCK_DOOR" )
             .on_submit( [p, here] {
                 doors::lock_door( *here, get_player_character(), p );
             } );
-        } else if( player_inside && vp_lockable_door->part().locked ) {
+        } else if( doors::can_unlock_door( *here, get_player_character(), p ) ) {
             menu.add( string_format( _( "Unlock %s" ), vp_lockable_door->part().name() ) )
             .hotkey( "UNLOCK_DOOR" )
             .on_submit( [p, here] {

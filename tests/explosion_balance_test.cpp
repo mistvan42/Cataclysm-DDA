@@ -15,15 +15,18 @@
 #include "coordinates.h"
 #include "creature.h"
 #include "damage.h"
+#include "enums.h"
 #include "explosion.h"
 #include "fragment_cloud.h"
 #include "game.h"
 #include "item.h"
+#include "item_location.h"
 #include "itype.h"
 #include "iuse.h"
 #include "iuse_actor.h"
 #include "map.h"
 #include "map_helpers.h"
+#include "map_helpers_tests.h"
 #include "monster.h"
 #include "point.h"
 #include "projectile.h"
@@ -35,15 +38,22 @@
 #include "vpart_position.h"
 #include "vpart_range.h"
 
+class Character;
+
 static const ammo_effect_str_id ammo_effect_NULL_SOURCE( "NULL_SOURCE" );
 
 static const damage_type_id damage_bullet( "bullet" );
 
 static const itype_id itype_grenade_act( "grenade_act" );
 
+namespace
+{
+
 enum class outcome_type {
     Kill, Casualty
 };
+
+} // namespace
 
 static float get_damage_vs_target( const std::string &target_id )
 {
@@ -118,7 +128,9 @@ static void check_lethality( const itype_id &explosive_id, const int range, floa
         }
         // Set off an explosion
         item grenade( explosive_id );
-        grenade.type->countdown_action.call( &get_avatar(), grenade, origin );
+        Character *who = &get_avatar();
+        item_location loc( *who, &grenade );
+        grenade.type->countdown_action.call( who, loc, origin );
         explosion_handler::process_explosions();
         // see how many monsters survive
         std::vector<Creature *> survivors = g->get_creatures_if( []( const Creature & critter ) {
@@ -190,7 +202,7 @@ static void check_vehicle_damage( const itype_id &explosive_id, const std::strin
     tripoint_bub_ms origin( 30, 30, 0 );
 
     vehicle *target_vehicle = get_map().add_vehicle( vproto_id( vehicle_id ), origin, 0_degrees,
-                              -1, 0 );
+                              -1, veh_spawn_status::UNDAMAGED );
     std::vector<int> before_hp = get_part_hp( target_vehicle );
 
     while( get_map().veh_at( origin ) ) {
@@ -200,7 +212,9 @@ static void check_vehicle_damage( const itype_id &explosive_id, const std::strin
 
     // Set off an explosion
     item grenade( explosive_id );
-    grenade.type->countdown_action.call( &get_avatar(), grenade, origin );
+    Character *who = &get_avatar();
+    item_location loc( *who, &grenade );
+    grenade.type->countdown_action.call( who, loc, origin );
     explosion_handler::process_explosions();
 
     std::vector<int> after_hp = get_part_hp( target_vehicle );

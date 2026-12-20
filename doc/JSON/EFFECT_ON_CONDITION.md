@@ -86,7 +86,7 @@ For example, `{ "npc_has_effect": "Shadow_Reveal" }`, used by shadow lieutenant,
 | recipe: "result_eocs"                            | crafter (Character)         | NONE                        |
 | monster weakpoint: "effect_on_conditions"        | attacker (Creature, if exists, otherwise NONE) | victim (Creature) | note that if weakpoint was hit without attacker, EoC would be built without alpha talker, so using EoC referencing `u_` would result in error. Use `has_alpha` condition before manipulating alpha talker
 | monster death: "death_function"                  | killer (Creature, if exists, otherwise NONE)| victim (Creature) | Note that if monster was killed without a killer (falling anvil, explosion of a bomb etc), EoC would be built without alpha talker, so using EoC referencing `u_` would result in error. Use `has_alpha` condition before manipulating alpha talker
-| ammo_effect: "eoc"                               | shooter (Creature)          | victim (if exist, otherwise NONE) (Creature) | `proj_damage`, int, amount of damage projectile dealt. Detonation via SPECIAL_COOKOFF ammo effect return `proj_damage` as 1. Note that if projectile miss the target, EoC would be built without beta talker, so using EoC referencing `npc_` or `n_` would result in error. Use `has_beta` condition before manipulating npc
+| ammo_effect: "eoc"                               | shooter (Creature)          | victim (if exist, otherwise NONE) (Creature) | `targeted_location`: location_variable, the tile impacted by the projectile, `proj_damage`: int, amount of damage projectile dealt. Detonation via SPECIAL_COOKOFF ammo effect return `proj_damage` as 1. Note that if projectile miss the target, EoC would be built without beta talker, so using EoC referencing `npc_` or `n_` would result in error. Use `has_beta` condition before manipulating npc
 
 Some actions sent additional context variables, that can be used in EoC, in format:
 
@@ -603,6 +603,22 @@ Check if `map_cache` contain value `has`, `lack` or `read`
 
 #### Examples
 
+### `mod_is_loaded`
+- type: string
+- Return true if mod_id is loaded
+
+#### Valid talkers:
+
+| Avatar | NPC | Monster | Furniture | Item | Vehicle |
+| ------ | --------- | ---- | ------- | --- | ---- |
+| ✔️ | ❌ | ❌ | ❌ | ❌ | ❌ |
+
+#### Examples
+True if the world has Sky Island loaded
+```jsonc
+{ "mod_is_loaded": "sky_island" }
+```
+
 Check if two variables are `yes`
 ```jsonc
 "compare_string": [ "yes", { "context_val": "some_context_should_be_yes" }, { "context_val": "some_another_context_also_should_be_yes" } ]
@@ -669,6 +685,22 @@ check is your torso is 37 centigrade
 { "u_has_part_temp": 5000, "bodypart": "torso" }
 ```
 
+### `u_has_body_part`, `npc_has_body_part`
+- type: string or [variable object](#variable-object)
+- return true if alpha or beta talker has the specified body part 
+
+#### Valid talkers:
+
+| Avatar | NPC | Monster | Furniture | Item | Vehicle |
+| ------ | --------- | ---- | ------- | --- | ---- |
+| ✔️ | ✔️ | ❌ | ❌ | ❌ | ❌ |
+
+#### Examples
+check is you have a torso
+```jsonc
+{ "u_has_body_part": "torso" }
+```
+
 ### `u_has_item`, `npc_has_item`, `u_has_items`, `npc_has_items`
 - type: string or [variable object](#variable-object)
 - return true if item or items are presented in your or NPC inventory;
@@ -718,8 +750,8 @@ check do you have 3 manuals in inventory
 - type: [variable object](#variable-object)
 - return true if alpha or beta talker has software specified as `item` in one of the devices in their inventory
 - `item` - the software we are looking for
-- `charges` - optionally, the device in which the software is found has to have at least this number of charges or be plugged into a power grid (if omitted or 0, devices with no charges are matched too)
-- `device` - optionally, match only the software in this device
+- `charges` - optional, the device in which the software is found has to have at least this number of charges or be plugged into a power grid (if omitted or 0, devices with no charges are matched too)
+- `device` - optional, match only the software in this device
 
 #### Valid talkers:
 
@@ -869,6 +901,96 @@ checks are you hot or cold
 { "u_has_any_effect": [ "hot", "cold" ], "bodypart": "torso" }
 ```
 
+### `u_has_any_wound`, `npc_has_any_wound`
+- type: string, [variable object](#variable-object) or array
+- return true if alpha or beta talker has any of the wound listed
+- `bodypart` can be used to check if wound is presented on specific body part
+
+#### Valid talkers:
+
+| Avatar | NPC | Monster | Furniture | Item | Vehicle |
+| ------ | --------- | ---- | ------- | --- | ---- |
+| ✔️ | ✔️ | ❌ | ❌ | ❌ | ❌ |
+
+#### Examples
+
+```jsonc
+{ "u_has_any_wound": [ "bruise_bad", "bone_broken" ], "bodypart": "torso" }
+```
+
+### `u_is_bleeding`, `npc_is_bleeding`
+- type: string or object
+- return true if alpha or beta talker's has any bleeding wound
+- `severity` can be used to specify the severity of such bleeding
+
+#### Valid talkers:
+
+| Avatar | NPC | Monster | Furniture | Item | Vehicle |
+| ------ | --------- | ---- | ------- | --- | ---- |
+| ✔️ | ✔️ | ❌ | ❌ | ❌ | ❌ |
+
+#### Examples
+
+```jsonc
+"u_is_bleeding"
+```
+
+```jsonc
+{ "u_is_bleeding": "MAJOR" }
+```
+
+### `u_bodypart_is_bleeding`, `npc_bodypart_is_bleeding`
+- type: string or [variable object](#variable-object)
+- return true if alpha or beta talker's specific bodypart has any bleeding wound
+- `severity` can be used to specify the severity of such bleeding
+- `check_sublimbs` optional: checks all other limbs that have this limb as the `main_limb`. False by default
+
+#### Valid talkers:
+
+| Avatar | NPC | Monster | Furniture | Item | Vehicle |
+| ------ | --------- | ---- | ------- | --- | ---- |
+| ✔️ | ✔️ | ❌ | ❌ | ❌ | ❌ |
+
+#### Examples
+
+```jsonc
+{ "u_bodypart_is_bleeding": "torso", "severity": "MAJOR" }
+```
+
+### `u_bodypart_is_wounded`, `npc_bodypart_is_wounded`
+- type: string or [variable object](#variable-object)
+- return true if alpha or beta talker's specific bodypart has any wound at all
+- `check_sublimbs` optional: checks all other limbs that have this limb as the `main_limb`. False by default
+
+#### Valid talkers:
+
+| Avatar | NPC | Monster | Furniture | Item | Vehicle |
+| ------ | --------- | ---- | ------- | --- | ---- |
+| ✔️ | ✔️ | ❌ | ❌ | ❌ | ❌ |
+
+#### Examples
+Returns true if the the `arm_r` or `hand_r` is wounded, since `hand_r` is a sub limb of `arm_r`
+```jsonc
+{ "u_bodypart_is_wounded": "arm_r", "check_sublimbs": true }
+```
+
+### `u_bodypart_is_wounded_and_fixable`, `npc_bodypart_is_wounded_and_fixable`
+- type: string or [variable object](#variable-object)
+- return true if alpha or beta talker's specific bodypart has any wound that has possible wound fixes. It does not check if any of the fixes are actually performable. Designed for the sidebar to use to display that there are wounds that can be treated
+- `check_sublimbs` optional: checks all other limbs that have this limb as the `main_limb`. False by default
+
+#### Valid talkers:
+
+| Avatar | NPC | Monster | Furniture | Item | Vehicle |
+| ------ | --------- | ---- | ------- | --- | ---- |
+| ✔️ | ✔️ | ❌ | ❌ | ❌ | ❌ |
+
+#### Examples
+
+```jsonc
+{ "u_bodypart_is_wounded_and_fixable": { "context_val": "widget" } }
+```
+
 ### `u_has_proficiency`, `npc_has_proficiency`
 - type: string or [variable object](#variable-object)
 - return true if alpha or beta talker has mastered a proficiency (to 100%).
@@ -1013,6 +1135,24 @@ check do you memorize `meat_hunk` recipe
 { "u_know_recipe": "meat_hunk" }
 ```
 
+### `u_has_item_with_flag`, `npc_has_item_with_flag`
+- type: string or [variable object](#variable-object)
+- return true if alpha or beta talker has any item with specific flag
+
+#### Valid talkers:
+
+| Avatar | NPC | Monster | Furniture | Item | Vehicle |
+| ------ | --------- | ---- | ------- | --- | ---- |
+| ✔️ | ✔️ | ❌ | ❌ | ❌ | ❌ |
+
+#### Examples
+
+check do you have anything with `RAD_DETECT` flag
+```jsonc
+{ "u_has_item_with_flag": "RAD_DETECT" }
+```
+
+
 ### `u_has_worn_with_flag`, `npc_has_worn_with_flag`
 - type: string or [variable object](#variable-object)
 - return true if alpha or beta talker wear some item with specific flag
@@ -1136,6 +1276,26 @@ You can't see
 You can hear
 ```jsonc
 { "not": "u_is_deaf" }
+```
+
+### `u_is_swimming`, `npc_is_swimming`
+- type: simple string
+- return true if alpha or beta talker is currently swimming 
+
+#### Valid talkers:
+
+| Avatar | NPC | Monster | Furniture | Item | Vehicle |
+| ------ | --------- | ---- | ------- | --- | ---- |
+| ✔️ | ❌ | ✔️ | ❌ | ❌ | ❌ |
+
+#### Examples
+
+```jsonc
+"u_is_swimming"
+```
+=
+```jsonc
+{ "not": "u_is_swimming" }
 ```
 
 ### `u_is_alive`, `npc_is_alive`
@@ -1309,6 +1469,19 @@ Runs a query, allowing you to pick specific tile around. When picked, stores coo
   "effect": [ { "u_message": "it is a grass" } ],
   "false_effect": [ { "u_message": "it is NOT a grass" } ]
 }
+```
+
+### `map_is_passable`
+- type: [location variable](#location-variable)
+- returns true if the map tile at that location is passable
+
+#### Valid talkers:
+
+No talker is needed.
+
+#### Examples
+```jsonc
+{ "map_is_passable": { "context_val": "loc" } }
 ```
 
 ### `map_in_city`
@@ -1837,6 +2010,7 @@ Every event EOC passes context vars with each of their key value pairs that the 
 | opens_portal | Triggers when TOGGLE PORTAL option is activated via ("old lab" finale's?) computer | NONE | avatar / NONE |
 | opens_spellbook | Triggers when player opens the spell menu OR when NPC evaluates spell as best weapon(in preparation to use it) | { "character", `character_id` } | character / NONE |
 | opens_temple | Triggers when `pedestal_temple` examine action is used to consume a petrified eye | NONE | avatar / NONE |
+| phase_move | Triggers after a phasing enchant movement is completed | { "distance_traveled", `int` },<br/> { "is_bionic", `bool` }, | avatar / NONE |
 | player_fails_conduct | | { "conduct", `achievement_id` },<br/> { "achievements_enabled", `bool` }, | avatar / NONE |
 | player_gets_achievement | | { "achievement", `achievement_id` },<br/> { "achievements_enabled", `bool` }, | avatar / NONE |
 | player_levels_spell | triggers when player changes it's spell level, either by casting a spell, reading spell book, or using EoC. Spawning a new character with spells defined by using `spells` in chargen option will also run an event | { "character", `character_id` },<br/>{ "spell", `spell_id` },<br/>{ "new_level", `int` },{ "spell_class", `trait_id` } | character / NONE |
@@ -1967,6 +2141,21 @@ Opens the menu to swap the avatar
 "effect": [ "take_control_menu" ]
 ```
 
+#### `u_make_radio_representative` `npc_make_radio_representative`
+Sets alpha or beta talker as faction representative, allowing avatar to contact them, if both NPC and avatar has a charged radio
+It will open `talk_radio` dialogue, so remember to change the topic of NPC you want to make a representative, otherwise the default `TALK_RADIO` will be set, used for your followers
+
+##### Valid talkers:
+
+| Avatar | NPC | Monster | Furniture | Item | Vehicle |
+| ------ | --------- | ---- | ------- | --- | ---- |
+| ❌ | ✔️ | ❌ | ❌ | ❌ | ❌ |
+
+##### Examples
+Sets NPC to be faction representative
+```jsonc
+"effect": [ "npc_make_radio_representative" ]
+```
 
 #### `give_achievement`
 Marks the given achievement as complete
@@ -2527,6 +2716,28 @@ Resets all of your vitamins.
 }
 ```
 
+#### `u_pickup_items`, `npc_pickup_items`
+Opens a menu that allow to pick items from any point directly into the inventory
+
+| Syntax | Optionality | Value  | Info |
+| --- | --- | --- | --- |
+| "u_pickup_items" / "npc_pickup_items" | **mandatory** | [variable object](#variable-object) | location variable of the center of pickup |
+| "max_mass" | optional | int or [variable object](#variable-object) | default -1 (unlimited), max weight of a single item you try to pick up, in grams |
+| "max_volume" | optional | int or [variable object](#variable-object) | default -1 (unlimited), max volume of a single item you try to pick up, in milliliters |
+| "extra_moves_per_item" | optional | int or [variable object](#variable-object) | additional time penalty for picking up items via this effect, in moves. Multiplied by the distance between the character that picks up and the item |
+
+##### Valid talkers:
+
+| Avatar | NPC | Monster | Furniture | Item | Vehicle |
+| ------ | --------- | ---- | ------- | --- | ---- |
+| ✔️ | ❌ | ❌ | ❌ | ❌ | ❌ |
+
+##### Examples
+Pick up items exactly from the positions you are standing on
+```jsonc
+{ "u_location_variable": { "u_val": "i_am_here" } }
+{ "u_pickup_items": { "u_val": "i_am_here" } }
+```
 
 #### `u_run_npc_eocs`, `npc_run_npc_eocs`
 NPC run EoCs, provided by this effect; can work outside of reality bubble
@@ -2534,8 +2745,8 @@ NPC run EoCs, provided by this effect; can work outside of reality bubble
 | Syntax | Optionality | Value  | Info |
 | --- | --- | --- | --- |
 | "u_run_npc_eocs"/ "npc_run_npc_eocs" | **mandatory** | array of eocs | EoCs that would be run by NPCs |
-| "unique_ids" | optional | string, [variable objects](#variable-object) or array | id of NPCs that would be affected; lack of ids make effect run EoC on every NPC in your reality bubble, if `"local": true`, and to every NPC in the world, if `"local": false`; unique ID of every npc is specified in mapgen, using `npcs` or `place_npcs` |
-| "local" | optional | boolean | default false; if true, the effect is run for every NPC in the world; if false, effect is run only to NPC in your reality bubble |
+| "unique_ids" | optional | string, [variable objects](#variable-object) or array | id of NPCs that would be affected; lack of ids make effect run EoC on every NPC in your reality bubble if `"local": true`, and to every NPC in the world if `"local": false`; unique ID of every npc is specified in mapgen, using `npcs` or `place_npcs` |
+| "local" | optional | boolean | default false; if true, the effect is run for every NPC in your reality bubble; if false, effect is run for every NPC in the world |
 | "npc_range" | optional | int or [variable object](#variable-object) | if used and neither 'z_min' nor 'z_max' is specified, only NPC having the same z position as the player in this range are affected |
 | "z_min" | optional | int or [variable object](#variable-object) | if used, only NPC'z position >= z_min are affected |
 | "z_max" | optional | int or [variable object](#variable-object) | if used, only NPC'z position <= z_max are affected |
@@ -3102,7 +3313,7 @@ Open a menu, that allow to select one of multiple options
 | "hide_failing" | optional | boolean | if true, the options, that fail their check, would be completely removed from the list, instead of being grayed out |
 | "allow_cancel" | optional | boolean | if true, you can quit the menu without selecting an option, no effect will occur |
 | "hilight_disabled" | optional | boolean | if true, the option, that fail their check, would still be navigateable, meaning you can highlight it and read it's description. If `allow_cancel` is true, picking it would be considered same as quitting |
-| "variables" | optional | pair of `"variable_name": "variable"` | variables, that would be passed to the EoCs; can be either a [variable object](#variable-object), or an [inline variable](#inline-variables); `expects_vars` condition can be used to ensure every variable exist before the EoC is run |
+| "variables" | optional | pair of `"variable_name": "variable"` | variables, that would be passed to the EoCs; can be either a [variable object](#variable-object), or an [inline variable](#inline-variables); `expects_vars` condition can be used to ensure every variable exist before the EoC is run | An array of either size 1 (same vars passed to all EoCs) or equal to the number of EoCs (separate vars passed to each separate EoC).
 ##### Valid talkers:
 
 | Avatar | NPC | Monster | Furniture | Item | Vehicle |
@@ -3117,6 +3328,7 @@ you can pick one of four options from `Choose your destiny` list;
   "names": [ "Option 1", "Option 2", "Option 3", "Option 4" ],
   "keys": [ "a", "b", "1", "2" ],
   "title": "Choose your destiny",
+  "variables": [ { "var": 8 , "loc": { "context_val": "loc" } } ],
   "descriptions": [
     "Gives you something good",
     "Gives you something bad",
@@ -3127,6 +3339,229 @@ you can pick one of four options from `Choose your destiny` list;
 ```
 
 ## Character effects
+
+#### `u_pick_bodypart`, `npc_pick_bodypart`
+
+Allow to select the bodypart and store it in variable
+
+| Syntax | Optionality | Value  | Info |
+| --- | --- | --- | --- |
+| "u_pick_bodypart", "npc_pick_bodypart" | **mandatory** | [variable object](#variable-object) | variable where the bodypart will be stored |
+| "whitelist_flag" | optional | string or [variable object](#variable-object) | If used, only bodyparts that has this flag will be allowed |
+| "blacklist_flag" | optional | string or [variable object](#variable-object) | If used, bodyparts that has this flag are excluded |
+| "whitelist_type" | optional | array of strings or [variable objects](#variable-object) | If used, only bodyparts of this type will be allowed |
+| "blacklist_type" | optional | array of strings or [variable objects](#variable-object) | If used, bodyparts of this type are excluded |
+| "wounded" | optional | bool | default unset; if true, only bodyparts that have wounds are allowed; if false, such bodyparts are excluded |
+| "pick_random" | optional | bool | default false; if true, or if talker is not an avatar, no selector will appear, and a random bodypart out of the possible will be assigned; if false, the list will appear, allowing to pick the limb manually |
+| "allow_cancel" | optional | bool | allows the menu to be cancelled |
+| "title" | optional | string or [variable object](#variable-object) | title of the menu that appears if pick_random is false |
+
+##### Valid talkers:
+
+| Avatar | NPC | Monster | Furniture | Item | Vehicle |
+| ------ | --- | ---- | ------- | --- | ---- |
+| ✔️ | ✔️ | ❌ | ❌ | ❌ | ❌ |
+
+##### Examples
+
+Allows to pick any bodypart and store it in context val `bp`
+```jsonc
+  {
+    "type": "effect_on_condition",
+    "id": "Test",
+    "effect": [ { "u_pick_bodypart": { "context_val": "bp" } } ]
+  },
+```
+
+#### `u_add_wound`, `npc_add_wound`
+
+Adds a specific wound on specific bodypart
+
+| Syntax | Optionality | Value  | Info |
+| --- | --- | --- | --- |
+| "u_add_wound", "npc_add_wound" | **mandatory** | string or [variable object](#variable-object) | id of a bodypart where the wound should be added |
+| "wound_id" | **mandatory** | string or [variable object](#variable-object) | id of a wound that will be applied |
+| "damage_amount" | optional | int or [variable object](#variable-object) | how much max HP this wound should reserve from bodypart; default 0 |
+| "damage_type" | optional | int or [variable object](#variable-object) | if used, this wound would be treated as if it was applied by this damage type; used only if may_worsen is true |
+| "may_worsen" | optional | bool | If true, appied wound may try to worsen the existing wound character has, if conditions for worsening will be met. This would require damage_type. If false, applies new wound no matter what. Default false |
+
+##### Valid talkers:
+
+| Avatar | NPC | Monster | Furniture | Item | Vehicle |
+| ------ | --- | ---- | ------- | --- | ---- |
+| ✔️ | ✔️ | ❌ | ❌ | ❌ | ❌ |
+
+##### Examples
+
+Adds deep_scratch to bodypart alpha talker picks from
+```jsonc
+  {
+    "type": "effect_on_condition",
+    "id": "EOC_ADD_WOUND",
+    "effect": [
+      { "u_pick_bodypart": { "context_val": "bp" } },
+      { "u_add_wound": { "context_val": "bp" }, "wound_id": "deep_scratch" },
+      { "u_message": "Added deep_scratch wound to <context_val:bp>" }
+    ]
+  }
+```
+
+#### `u_remove_wound`, `npc_remove_wound`
+
+Removes specifc wounds from a specific bodypart
+
+| Syntax | Optionality | Value  | Info |
+| --- | --- | --- | --- |
+| "u_remove_wound", "npc_remove_wound" | **mandatory** | string or [variable object](#variable-object) | id of a bodypart where the wound should be added |
+| "wound_id" | optional | array of strings or [variable objects](#variable-object) | id of a wounds that will be removed |
+
+##### Valid talkers:
+
+| Avatar | NPC | Monster | Furniture | Item | Vehicle |
+| ------ | --- | ---- | ------- | --- | ---- |
+| ✔️ | ✔️ | ❌ | ❌ | ❌ | ❌ |
+
+##### Examples
+
+Removes all scratch and deep_scratch wounds from bodypart alpha talker picks from
+```jsonc
+  {
+    "type": "effect_on_condition",
+    "id": "EOC_REMOVE_WOUND",
+    "effect": [
+      { "u_pick_bodypart": { "context_val": "bp" } },
+      { "u_remove_wound": { "context_val": "bp" }, "wound_id": [ "scratch", "deep_scratch" ] },
+      { "u_message": "Removed scratch and deep_scratch wounds from <context_val:bp>" }
+    ]
+  }
+```
+
+#### `u_remove_all_wounds`, `npc_remove_all_wounds`
+
+Removes all wounds from a specific bodypart
+
+| Syntax | Optionality | Value  | Info |
+| --- | --- | --- | --- |
+| "u_remove_all_wounds", "npc_remove_all_wounds" | **mandatory** | string or [variable object](#variable-object) | id of a bodypart where the wounds should be removed |
+
+##### Valid talkers:
+
+| Avatar | NPC | Monster | Furniture | Item | Vehicle |
+| ------ | --- | ---- | ------- | --- | ---- |
+| ✔️ | ✔️ | ❌ | ❌ | ❌ | ❌ |
+
+##### Examples
+
+Removes all wounds from all body parts
+```jsonc
+  {
+    "type": "effect_on_condition",
+    "id": "EOC_REMOVE_ALL_WOUNDS",
+    "effect": [      
+      {
+        "foreach": "ids",
+        "var": { "context_val": "id" },
+        "target": "bodypart",
+        "effect": [ { "if": { "u_has_body_part": { "context_val": "id" } }, "then": { "u_remove_all_wounds": { "context_val": "id" } } } ]
+      }
+    ]
+  }
+```
+
+#### `u_mod_wounds`, `npc_mod_wounds`
+
+Advances or rewinds `progress_timer` on wounds affecting alpha or beta talker.
+
+Unlike passive time progression, this effect:
+
+- Applies the duration directly without scaling by character lifestyle or `REGEN_WOUND` modifiers.
+- Can advance or rewind timers flagged with `NO_PASSIVE_PROGRESS`.
+- Only modifies `progress_timer` (it does not tick `mod_values` such as bleeding, pain, or vitamin drain or trigger `periodic_message`).
+- Always ignores timers with indefinite duration.
+- When advancing completes a timer and its `chance` roll succeeds, the wound is removed (and transitions to `to_wound` if set), remaining timers on that wound stop processing, and leftover duration does not spill over into the newly created wound. If the `chance` roll fails, that timer resets to `0` with a rerolled duration and remaining matching timers on the wound still process.
+- When rewinding (negative duration), timer progress is clamped at `0` and never reverts a wound to a previous stage.
+
+| Syntax | Optionality | Value | Info |
+| --- | --- | --- | --- |
+| "u_mod_wounds", "npc_mod_wounds" | **mandatory** | int, duration, [variable object](#variable-object) or value between two | Amount of time to apply to matching wound timers. Positive values advance timers. Negative values (passed as a negative int in seconds or a `math` expression) rewind timer progress down to `0`. `0` does nothing |
+| "max_targets" | optional | int, [variable object](#variable-object) or value between two | Default `0` (values are truncated to int). Maximum number of matching wounds to affect. Values `<= 0` affect all matching wounds. When `> 0`, matching wounds are prioritized by: bleeding wounds first, then higher severity, then higher current HP damage |
+| "target_part" | optional | string, [variable object](#variable-object), or array of both | Restricts the effect to specific `bodypart_id`(s). Omitting it targets all body parts; passing an empty array `[]` affects no body parts. Combined (AND) with any body part type/flag filters below. Prefer `whitelist_bp_types` / `whitelist_bp_flags` over this as hardcoding literal bodypart IDs means mutated and modded limbs are missed. Use `target_part` mainly for dynamic variables (such as from `u_pick_bodypart` or event context vars) or targeting a single VERY specific limb |
+| "whitelist_timer_flags" | optional | array of strings | If non-empty, only timers with at least one of these flags are modified. If omitted or empty, all finite timers match |
+| "excluded_wound_flags" | optional | array of strings | If non-empty, wounds whose `"flags"` contain any of these flags are skipped |
+| "whitelist_bp_types" | optional | array of strings | If non-empty, only body parts with at least one of these `bp_type` are affected |
+| "blacklist_bp_types" | optional | array of strings | Body parts with any of these `bp_type` are excluded; takes precedence over `whitelist_bp_types` |
+| "whitelist_bp_flags" | optional | array of strings | If non-empty, only body parts with at least one of these flags are affected |
+| "blacklist_bp_flags" | optional | array of strings | Body parts with any of these flags are excluded; takes precedence over `whitelist_bp_flags` |
+| "out_var" | optional | [variable object](#variable-object) | Stores the total time actually applied across all affected wounds, in seconds (always `>= 0`, even when rewinding; `0` if nothing was modified). Each affected wound contributes the maximum seconds applied to any of its matching timers, clamped to remaining time (advancing) or current progress (rewinding) |
+
+##### Valid talkers:
+
+| Avatar | NPC | Monster | Furniture | Item | Vehicle |
+| ------ | --------- | ---- | ------- | --- | ---- |
+| ✔️ | ✔️ | ❌ | ❌ | ❌ | ❌ |
+
+##### Examples
+
+Advance `NATURAL_HEALING` timers on up to 2 highest-priority wounds by 20 minutes and store total applied seconds in `_heal_seconds`
+
+```jsonc
+{
+  "type": "effect_on_condition",
+  "id": "EOC_HEAL_ORGANIC_LIMBS",
+  "effect": [
+    {
+      "u_mod_wounds": "20 minutes",
+      "max_targets": 2,
+      "whitelist_timer_flags": [ "NATURAL_HEALING" ],
+      "whitelist_bp_types": [ "arm", "leg" ],
+      "blacklist_bp_flags": [ "BIONIC_LIMB" ],
+      "out_var": { "context_val": "time_used" }
+    },
+    {
+      "if": { "math": [ "_time_used > 0" ] },
+      "then": { "u_message": "Your wounds start to close." }
+    }
+  ]
+}
+```
+
+Pick a wounded body part and advance `NATURAL_HEALING` timers on that limb by 30 minutes, skipping wounds tagged with `MY_WOUND_FLAG`
+
+```jsonc
+{
+  "type": "effect_on_condition",
+  "id": "EOC_TREAT_PICKED_LIMB",
+  "effect": [
+    { "u_pick_bodypart": { "context_val": "bp" }, "wounded": true },
+    {
+      "u_mod_wounds": "30 minutes",
+      "target_part": { "context_val": "bp" },
+      "whitelist_timer_flags": [ "NATURAL_HEALING" ],
+      "excluded_wound_flags": [ "X_WOUND_FLAG" ]
+    }
+  ]
+}
+```
+
+Advance NO_PASSIVE_PROGRESS repair timers by 1 hour on bionic limbs only excluding head and torso
+
+```jsonc
+{
+  "u_mod_wounds": "1 hour",
+  "whitelist_bp_flags": [ "BIONIC_LIMB" ],
+  "blacklist_bp_types": [ "head", "torso" ],
+  "whitelist_timer_flags": [ "NO_PASSIVE_PROGRESS" ]
+}
+```
+
+Rewind NATURAL_HEALING timers by 10 minutes across all non-bionic body parts
+```jsonc
+{
+  "u_mod_wounds": { "math": [ "-time('10 m')" ] },
+  "whitelist_timer_flags": [ "NATURAL_HEALING" ],
+  "blacklist_bp_flags": [ "BIONIC_LIMB" ]
+}
+```
 
 #### `u_deal_damage`, `npc_deal_damage`
 
@@ -3388,6 +3823,27 @@ Character or NPC got trait or mutation removed, if it has one
 mutation, stored in `mutation_id`  context value, is removed from character:
 ```jsonc
 { "u_lose_trait": { "context_val": "mutation_id" } }
+```
+
+
+#### `u_lose_category`, `npc_lose_category`
+Character or NPC will have all traits of the specified category removed, if they have them
+
+| Syntax | Optionality | Value  | Info |
+| --- | --- | --- | --- |
+| "u_lose_category" / "npc_lose_category" | **mandatory** | string or [variable object](#variable-object) | id of mutation category to be removed; if character or NPC has no such mutation, nothing happens |
+
+##### Valid talkers:
+
+| Avatar | NPC | Monster | Furniture | Item | Vehicle |
+| ------ | --------- | ---- | ------- | --- | ---- |
+| ✔️ | ✔️ | ❌ | ❌ | ❌ | ❌ |
+
+##### Examples
+
+`URSINE` mutations are removed from character:
+```jsonc
+{ "u_lose_category": "URSINE" }
 ```
 
 
@@ -3831,7 +4287,7 @@ Search overmap terrain `afs_crashed_escape_pod` on z-level 0, range 500 overmap 
 }
 ```
 
-Search the map, that contain `house` in it's id on a range 200-1200 overmap tiles, picks random from them, and save its coordinates  into `OM_missionspot` variable:
+Search the map, that contain `house` in it's id on a range 200-1200 overmap tiles, picks random from them, and save its coordinates into `OM_missionspot` variable:
 ```jsonc
 {
   "u_location_variable": { "global_val": "OM_missionspot" },
@@ -4098,24 +4554,72 @@ Would pick a random swear from `<swear>` snippet, and always would be the same (
 ```
 
 
-#### `u_mod_healthy`, `npc_mod_healthy`
-Increases or decreases your healthiness (respond for disease immunity and regeneration).
+#### `u_add_addiction`, `npc_add_addiction`, `u_lose_addiction`, `npc_lose_addiction`
+Adds an addiction with the supplied strength, or removes an addiction entirely.
 
-| Syntax | Optionality | Value  | Info |
+| Syntax | Optionality | Value | Info |
 | --- | --- | --- | --- |
-| "u_mod_healthy" / "npc_mod_healthy" | **mandatory** | int, float or [variable object](#variable-object) | Amount of health to be added |
-| "cap" | optional | int, float or [variable object](#variable-object) | cap for healthiness, beyond which it can't go further |
+| "u_add_addiction" / "npc_add_addiction" | **mandatory** | string or [variable object](#variable-object) | addiction type to add |
+| "strength" | **mandatory** | int, float or [variable object](#variable-object) | addiction strength passed to the normal addiction system |
+| "u_lose_addiction" / "npc_lose_addiction" | **mandatory** | string or [variable object](#variable-object) | addiction type to remove |
 
-##### Valid talkers:
-
-| Avatar | NPC | Monster | Furniture | Item | Vehicle |
-| ------ | --------- | ---- | ------- | --- | ---- |
-| ✔️ | ✔️ | ❌ | ❌ | ❌ | ❌ |
-
-##### Examples
-Your health is decreased by 1, but not smaller than -200
 ```jsonc
-{ "u_mod_healthy": -1, "cap": -200 }
+{ "u_add_addiction": "nicotine", "strength": 10 }
+{ "u_lose_addiction": "nicotine" }
+```
+
+#### `u_vomit`, `npc_vomit`
+Makes the character vomit.
+
+```jsonc
+"u_vomit"
+```
+
+#### `u_fall_asleep`, `npc_fall_asleep`
+Makes the character fall asleep for the given duration.
+This can cancel the character's current activity.  When called from a consumption EOC, queue a separate EOC with `run_eocs` and `"time_in_future": 0` so the consume activity finishes before falling asleep.
+
+```jsonc
+{ "u_fall_asleep": "2 hours" }
+```
+
+#### `u_heal_all`, `npc_heal_all`, `u_hurt_all`, `npc_hurt_all`
+Heals or damages every body part by the given amount.  `u_hurt_all` uses the normal all-body damage and pain handling.
+
+```jsonc
+{ "u_heal_all": 4 }
+{ "u_hurt_all": { "math": [ "rng( 10, 20 )" ] } }
+```
+
+#### `u_fill_stomach`, `npc_fill_stomach`
+Fills the character's stomach up to a fraction of its current capacity, adding the specified calories for each milliliter added.  `true_eocs` run if anything was added; otherwise `false_eocs` run.
+
+| Syntax | Optionality | Value | Info |
+| --- | --- | --- | --- |
+| "u_fill_stomach" / "npc_fill_stomach" | **mandatory** | float or [variable object](#variable-object) | target fraction of stomach capacity |
+| "calories_per_ml" | **mandatory** | int, float or [variable object](#variable-object) | calories added per milliliter |
+| "true_eocs" / "false_eocs" | optional | EOC or array of EOCs | results for a successful fill or an already-full stomach |
+
+```jsonc
+{ "u_fill_stomach": 0.25, "calories_per_ml": 2, "true_eocs": "EOC_FILLED" }
+```
+
+#### `u_marlossify`, `npc_marlossify`
+Applies the normal fungal Marloss transformation to the character's tile when used as a string.  The object form takes a location variable instead.
+
+```jsonc
+"u_marlossify"
+{ "u_marlossify": { "context_val": "loc" } }
+```
+
+#### `u_add_memorial`, `npc_add_memorial`
+Adds an entry to the avatar's memorial log.  The value is the male translation; `female` optionally supplies the female translation and defaults to the same text.
+
+```jsonc
+{
+  "u_add_memorial": { "str": "Found something strange.", "ctxt": "memorial_male" },
+  "female": { "str": "Found something strange.", "ctxt": "memorial_female" }
+}
 ```
 
 
@@ -4528,6 +5032,8 @@ Unloads the current dimension and loads the dimension with the specific ID, opti
 | "u_travel_to_dimension" | **mandatory** | string | Will teleport the player to a dimension with the ID. |
 | "npc_travel_radius" | optional | int or [variable object](#variable-object) | default 0; if a value above 0 is specified, the NPCs within that radius around the player will be transported with them when dimension hopping. |
 | "npc_travel_filter" | optional | string or [variable object](#variable-object) | default `all`; Acceps the following values: `all`, `follower`, `enemy`. Does nothing if `npc_travel_radius` is 0. |
+| "item_travel_radius" | optional | int or [variable object](#variable-object) | default -1; if a value 0 or above is specified, the items within that radius around the player will be transported with them when dimension hopping. |
+| "target_location" | optional | [variable object](#variable-object) | default is the player's location; if present this variable will be used as the center point for items in conjunction with `item_travel_radius` |
 | "region_type" | optional | string or [variable object](#variable-object) | default `default`; The dimension is generated with the region settings of a `region_settings_new` object. |
 
 ##### Valid talkers:
@@ -4539,7 +5045,7 @@ Unloads the current dimension and loads the dimension with the specific ID, opti
 
 ##### Examples
 
-You teleport to a dimension with the ID of `test`, at the same position you're in currently, bringing any NPC following you  within 5 tiles of you along.
+You teleport to a dimension with the ID of `test`, at the same position you're in currently, bringing any NPC following you within 5 tiles of you along.
 ```jsonc
   {
   "u_travel_to_dimension": "test",
@@ -4885,7 +5391,6 @@ If the target is an item, it will be deleted.
 | --- | --- | --- | --- |
 | "remove_corpse" | optional | bool | default false; if true, the corpse and all inside of it won't be spawned on death |
 | "supress_message" | optional | bool | default false; if true, death would omit death message |
-| "remove_from_creature_tracker" | optional | bool | default false; if true, and talker is monster, the monster instead removed from creature tracker, resulting not only in monster disappearing without message and corpse, but also bypasses any death effect they could fire before their death |
 
 ##### Valid talkers:
 
@@ -5157,7 +5662,7 @@ Spawn a plastic bottle on ground
 
 ## Map Updates
 
-Map updates are related to  any change in the map, weather, or coordinates, and any talker can use them
+Map updates are related to any change in the map, weather, or coordinates, and any talker can use them
 
 #### `mapgen_update`
 Update the map with changes, described in `mapgen_update`
@@ -5438,17 +5943,89 @@ Spawn 2 hallucination `portal_person`s, outdoor, 3-5 tiles around the player, fo
 }
 ```
 
+#### `set_trap`
+Spawn a trap around target coordinates.
+
+| Syntax | Optionality | Value  | Info |
+| --- | --- | --- | --- |
+| "set_trap" | **mandatory** | string or [variable object](#variable-object) | id of trap to spawn |
+| "location" | **mandatory** | [variable object](#variable-object) | the trap would spawn from this location |
+| "radius" | optional | int, [variable object](#variable-object) or value between two | default 1; radius in which all traps will be spawned |
+| "square" | optional | boolean | default false; if true, the field spawned will be a square, otherwise it will be a circle |
+
+##### Examples
+Select the area, and spawn bear traps 5 tiles around it
+```jsonc
+  {
+    "type": "effect_on_condition",
+    "id": "EOC_PLACE_TRAP",
+    "effect": [
+      { "u_query_tile": "anywhere", "target_var": { "context_val": "pos" }, "message": "Select point" },
+      { "set_trap": "tr_beartrap", "location": { "context_val": "pos" }, "radius": 5 }
+    ]
+  }
+```
+
+#### `set_terrain`
+Spawn a terrain around target coordinates.
+
+| Syntax | Optionality | Value  | Info |
+| --- | --- | --- | --- |
+| "set_terrain" | **mandatory** | string or [variable object](#variable-object) | id of terrain to spawn |
+| "location" | **mandatory** | [variable object](#variable-object) | the trap would spawn from this location |
+| "radius" | optional | int, [variable object](#variable-object) or value between two | default 1; radius in which all terrain will be spawned |
+| "avoid_creatures" | optional | boolean | default false; if true, terrain will not be spawned if some other creature stands on it |
+| "square" | optional | boolean | default false; if true, the field spawned will be a square, otherwise it will be a circle |
+
+##### Examples
+Select the area, and spawn thin ice 5 tiles around it
+```jsonc
+  {
+    "type": "effect_on_condition",
+    "id": "EOC_PLACE_TERRAIN",
+    "effect": [
+      { "u_query_tile": "anywhere", "target_var": { "context_val": "pos" }, "message": "Select point" },
+      { "set_terrain": "t_ice_sh_thin", "location": { "context_val": "pos" }, "radius": 5 }
+    ]
+  }
+```
+
+#### `set_furniture`
+Spawn a furniture around target coordinates.
+
+| Syntax | Optionality | Value  | Info |
+| --- | --- | --- | --- |
+| "set_furniture" | **mandatory** | string or [variable object](#variable-object) | id of furniture to spawn |
+| "location" | **mandatory** | [variable object](#variable-object) | the trap would spawn from this location |
+| "radius" | optional | int, [variable object](#variable-object) or value between two | default 1; radius in which all furniture will be spawned |
+| "avoid_creatures" | optional | boolean | default false; if true, furniture will not be spawned if some other creature stands on it |
+| "square" | optional | boolean | default false; if true, the field spawned will be a square, otherwise it will be a circle |
+
+##### Examples
+Select the area, and spawn tables 5 tiles around it
+```jsonc
+  {
+    "type": "effect_on_condition",
+    "id": "EOC_PLACE_FURNITURE",
+    "effect": [
+      { "u_query_tile": "anywhere", "target_var": { "context_val": "pos" }, "message": "Select point" },
+      { "set_furniture": "f_table", "location": { "context_val": "pos" }, "radius": 5 }
+    ]
+  }
+```
+
 #### `u_set_field`, `npc_set_field`
-spawn a field in a square around player. it is recommended to not use it in favor of `u_transform_radius` or `u_emit` if possible
+Spawn a field around player or target coordinates.
 
 | Syntax | Optionality | Value  | Info |
 | --- | --- | --- | --- |
 | "u_set_field", "npc_set_field" | **mandatory** | string or [variable object](#variable-object) | id of field to spawn around the player |
-| "intensity" | optional | int, [variable object](#variable-object) or value between two | default 1; intensity of field to spawn |
-| "radius" | optional | int, [variable object](#variable-object) or value between two | default 10000000; radius of a field to spawn |
-| "age" | optional | int, duration, [variable object](#variable-object) or value between two | how long the field would last |
+| "intensity" | optional | int, [variable object](#variable-object) or value between two | default 1; intensity of field to spawn. Each field evaluate intensity separately, so `[1, 5]` would spawn fields of intensity from 1 to 5 |
+| "radius" | optional | int, [variable object](#variable-object) or value between two | default 1; radius of a field to spawn |
+| "age" | optional | int, duration, [variable object](#variable-object) or value between two | default 1 second; how long the field would last. Each field evaluate age separately |
 | "outdoor_only"/ "indoor_only" | optional | boolean | default false; if used, field would be spawned only outside or only inside buildings |
 | "hit_player" | optional | boolean | default true; if field spawn where the player is, process like player stepped on this field |
+| "square" | optional | boolean | default false; if true, the field spawned will be a square, otherwise it will be a circle |
 | "target_var" | optional | [variable object](#variable-object) | if used, the field would spawn from this location instead of you or NPC |
 
 ##### Examples

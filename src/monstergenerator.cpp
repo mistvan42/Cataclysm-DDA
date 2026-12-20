@@ -276,6 +276,8 @@ static creature_size volume_to_size( const units::volume &vol )
     return creature_size::huge;
 }
 
+namespace
+{
 struct monster_adjustment {
     species_id species;
     std::string stat;
@@ -285,6 +287,7 @@ struct monster_adjustment {
     std::string special;
     void apply( mtype &mon ) const;
 };
+} // namespace
 
 void monster_adjustment::apply( mtype &mon ) const
 {
@@ -531,6 +534,12 @@ mtype MonsterGenerator::generate_fake_pseudo_dormant_monster( const mtype &mon )
     fake_mon.zombify_into = mon.id;
     // looks like "corpse" + original mon
     fake_mon.looks_like = "corpse_" + mon.id.str();
+    // disable upgrades - pseudo-dormant monsters exist briefly and must not
+    // change type before they fire their dormant trap setup attack
+    fake_mon.upgrades = false;
+    // just in case, clear the upgrade targets too
+    fake_mon.upgrade_into = mtype_id::NULL_ID();
+    fake_mon.upgrade_group = mongroup_id::NULL_ID();
     // set the hp to 5
     fake_mon.hp = 5;
     // set the speed to 1
@@ -548,7 +557,7 @@ mtype MonsterGenerator::generate_fake_pseudo_dormant_monster( const mtype &mon )
     }
     // add the special attack.
     // first make a new mon_spellcasting_actor actor
-    std::unique_ptr<mon_spellcasting_actor> new_actor( new mon_spellcasting_actor() );
+    std::unique_ptr<mon_spellcasting_actor> new_actor = std::make_unique<mon_spellcasting_actor>();
     new_actor->allow_no_target = true;
     new_actor->cooldown = 1;
     new_actor->spell_data.id = spell_pseudo_dormant_trap_setup;
@@ -686,6 +695,8 @@ void MonsterGenerator::init_attack()
     add_hardcoded_attack( "EVOLVE_KILL_STRIKE", mattack::evolve_kill_strike );
     add_hardcoded_attack( "LEECH_SPAWNER", mattack::leech_spawner );
     add_hardcoded_attack( "MON_LEECH_EVOLUTION", mattack::mon_leech_evolution );
+    add_hardcoded_attack( "FIXBOT_SPAWNER", mattack::fixbot_spawner );
+    add_hardcoded_attack( "FIXBOT_SPAWNER_HAYWIRE", mattack::fixbot_spawner_haywire );
     add_hardcoded_attack( "TINDALOS_TELEPORT", mattack::tindalos_teleport );
     add_hardcoded_attack( "FLESH_TENDRIL", mattack::flesh_tendril );
     add_hardcoded_attack( "BIO_OP_BIOJUTSU", mattack::bio_op_random_biojutsu );
@@ -712,6 +723,8 @@ void MonsterGenerator::init_defense()
     defense_map["ACIDSPLASH"] = &mdefense::acidsplash;
     // Blind fire on unseen attacker
     defense_map["RETURN_FIRE"] = &mdefense::return_fire;
+    // Deflects projectiles
+    defense_map["SHOT_RICOCHET"] = &mdefense::ricochet;
 }
 
 void MonsterGenerator::validate_species_ids( mtype &mon )
@@ -895,6 +908,7 @@ void mtype::load( const JsonObject &jo, const std::string_view src )
     optional( jo, was_loaded, "tracking_distance", tracking_distance, numeric_bound_reader<int> {3},
               8 );
 
+    //In its 1920 Manual of Horse Management, The U.S. Cavalry suggested a horse should not be asked to carry more than 20% of its body weight. This assumed a combined weight of rider, saddle, bridle, and other equipment.
     optional( jo, was_loaded, "mountable_weight_ratio", mountable_weight_ratio, 0.2f );
 
     optional( jo, was_loaded, "attack_cost", attack_cost, numeric_bound_reader<int> {0}, 100 );
@@ -908,6 +922,14 @@ void mtype::load( const JsonObject &jo, const std::string_view src )
     optional( jo, was_loaded, "dodge", sk_dodge, numeric_bound_reader<int> {0} );
 
     // FIXME: load resistances by reader class
+    if( jo.has_member( "block" ) ) {
+        JsonObject block_jo = jo.get_object( "block" );
+
+        block.chance = block_jo.get_int( "chance", 0 );
+        block.effectiveness = block_jo.get_int( "effectiveness", 0 );
+        block.count = block_jo.get_int( "count", 0 );
+        block.ranged = block_jo.get_bool( "ranged", false );
+    }
     if( jo.has_object( "armor" ) ) {
         armor = load_resistances_instance( jo.get_object( "armor" ) );
     }
@@ -1249,6 +1271,8 @@ mtype_id MonsterGenerator::get_valid_hallucination() const
     return random_entry( hallucination_monsters );
 }
 
+namespace
+{
 class mattack_hardcoded_wrapper : public mattack_actor
 {
     private:
@@ -1268,6 +1292,7 @@ class mattack_hardcoded_wrapper : public mattack_actor
 
         void load_internal( const JsonObject &, const std::string & ) override {}
 };
+} // namespace
 
 mtype_special_attack::mtype_special_attack( const mattack_id &id, const mon_action_attack f )
     : mtype_special_attack( std::make_unique<mattack_hardcoded_wrapper>( id, f ) ) {}
@@ -1592,7 +1617,7 @@ void monster_death_effect::deserialize( const JsonObject &data )
 
 void pet_food_data::load( const JsonObject &jo )
 {
-    mandatory( jo, was_loaded, "food", food );
+    optional( jo, was_loaded, "food", food );
     optional( jo, was_loaded, "feed", feed );
     optional( jo, was_loaded, "pet", pet );
 }

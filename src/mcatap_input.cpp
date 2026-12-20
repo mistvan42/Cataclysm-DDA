@@ -3,10 +3,19 @@
 #include <queue>
 #include <string>
 
+#include "cata_imgui.h"
+#include "input.h"
+#include "input_enums.h"
+#include "ui_manager.h"
+
 namespace mcatap_input
 {
 
+// Frames a screen needs to show a new window, focus it and read the key.
+static constexpr int idle_polls_per_key = 3;
+
 static std::queue<int> key_queue;
+static int idle_polls_owed = 0;
 
 bool inject_key( const std::string &key )
 {
@@ -50,14 +59,33 @@ bool has_queued_input()
     return !key_queue.empty();
 }
 
-int pop_queued_key()
+bool consume_idle_poll()
 {
-    if( key_queue.empty() ) {
-        return -1;
+    if( idle_polls_owed == 0 ) {
+        return false;
     }
-    int k = key_queue.front();
+    idle_polls_owed--;
+    return true;
+}
+
+input_event pop_queued_input_event()
+{
+    const int key = key_queue.front();
     key_queue.pop();
-    return k;
+    if( key_queue.empty() ) {
+        idle_polls_owed = idle_polls_per_key;
+    }
+
+    input_event event( key, input_event_t::keyboard_char );
+    // Hotkey checks (e.g. main menu) read the text field.
+    if( key > 0 && key < 127 ) {
+        event.text = std::string( 1, static_cast<char>( key ) );
+    }
+#if !defined(TILES)
+    // ImGui widgets receive keys through this call, not through input_context.
+    imclient->process_input( &event );
+#endif
+    return event;
 }
 
 } // namespace mcatap_input

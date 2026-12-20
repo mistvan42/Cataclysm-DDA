@@ -11,7 +11,8 @@
     - [Embedded mapgen](#embedded-mapgen)
     - [Standalone mapgen](#standalone-mapgen)
   - [Format and variables](#format-and-variables)
-    - [Define overmap terrain with "om_terrain" value, array, or nested array](#define-overmap-terrain-with-om_terrain-value-array-or-nested-array)
+    - [Define overmap terrain with "om_terrain" single ID or 2D array of IDs](#define-overmap-terrain-with-om_terrain-single-id-or-2d-array-of-ids)
+    - ["copy_to_om_terrain"](#copy_to_om_terrain)
     - ["om_terrain" for linear terrain](#om_terrain-for-linear-terrain)
     - [Define mapgen "weight"](#define-mapgen-weight)
   - [How "overmap_terrain" variables affect mapgen](#how-overmap_terrain-variables-affect-mapgen)
@@ -35,6 +36,7 @@
   - [Spawn npcs with "place_npcs"](#spawn-npcs-with-place_npcs)
   - [Set variables with "place_variables"](#set-variables-with-place_variables)
   - [Spawn specific items with a "place_item" array](#spawn-specific-items-with-a-place_item-array)
+  - [Place loot](#place-loot)
   - [Set the owner of items in a given area with "faction_owner"](#set-the-owner-of-items-in-a-given-area-with-faction_owner)
   - [Extra map features with specials](#extra-map-features-with-specials)
     - [Place smoke, gas, or blood with "fields"](#place-smoke-gas-or-blood-with-fields)
@@ -183,12 +185,12 @@ variables impact where and how often stuff gets applied:
 - om_terrain
 - weight
 
-### Define overmap terrain with "om_terrain" value, array, or nested array
+### Define overmap terrain with "om_terrain" single ID or 2D array of IDs
 
 **required for standalone**
 
-The `om_terrain` value may be declared in one of three forms: with a single overmap terrain ID, with a list of IDs, or
-with a nested list (of lists) of IDs.
+The `om_terrain` value may be declared in one of two forms: with a single overmap terrain ID, or
+with a grid of IDs.
 
 With the first form, simply give the ID of an overmap terrain from `overmap_terrain.json`:
 
@@ -196,15 +198,7 @@ With the first form, simply give the ID of an overmap terrain from `overmap_terr
 "om_terrain": "oter_id"
 ```
 
-In the second form, provide a list of IDs:
-
-```
-"om_terrain": [ "house", "house_base" ]
-```
-
-This creates duplicate overmap terrains by applying the same json mapgen to each of the listed overmap terrain IDs.
-
-The third option is a nested list:
+The second option is a grid, or 2D array:
 
 ```
 "om_terrain": [ [ "oter_id_1a", "oter_id_1b", ... ], [ "oter_id_2a", "oter_id_2b", ... ], ... ]
@@ -239,6 +233,15 @@ Example:
 
 In this example, the "rows" property should be 48x48, with each quadrant of 24x24 being associated with each of the four
 apartments_mod_tower overmap terrain ids specified.
+
+### "copy_to_om_terrain"
+
+```
+"om_terrain": "house",
+"copy_to_om_terrain": [ "house_base", "house_base2", "house_base3" ]
+```
+
+This creates duplicate overmap terrains by applying the same json mapgen to each of the listed overmap terrain IDs.
 
 ### "om_terrain" for linear terrain
 
@@ -457,6 +460,7 @@ Currently the defined flags are as follows:
 - Clearing flags for layered mapgens: see [dedicated section below](#clearing-flags-for-layered-mapgens)
 - `NO_UNDERLYING_ROTATE` The map won't be rotated even if the underlying tile is.
 - `AVOID_CREATURES` If a creature is present, terrain, furniture and traps won't be placed.
+- `SKIP_ON_OPEN_AIR` Furniture placement is skipped silently when the target tile is open air. Useful for mapgens (e.g. map extras) that may run above ground level where many tiles are open air.
 
 ### Clearing flags for layered mapgens
 Some mapgens are intended to be layered on top of existing terrain.  This can be update mapgen,
@@ -730,6 +734,11 @@ Example:
 | custom-flags | (optional) Value: `[ "flag1", "flag2" ]`. Spawn item with specific flags.
 
 The special custom flag "ACTIVATE_ON_PLACE" causes the item to be activated as it is placed.  This is useful to have noisemakers that are already turned on as the avatar approaches.  It can also be used with explosives with a 1 second countdown to have locations explode as the avatar approaches, creating uniquely ruined terrain.
+
+## Place loot
+**DEPRECATED** Do not use for new mapgen!
+
+This is essentially just a way to place item groups. Use `items` instead.
 
 ## Set the owner of items in a given area with "faction_owner"
 **optional** Define an area where mapgen-spawned items will have faction ownership applied
@@ -1591,7 +1600,7 @@ The following are recommended for use when making houses or similar domestic env
 | [`construction_general_palette`](/data/json/mapgen_palettes/construction.json)    | A palette for buildings that are under construction, for a more concrete example of using this palette, look at [house_02](/data/json/mapgen/house/house02.json)
 | [`commercial`](/data/json/mapgen_palettes/commercial.json)  | For having randomized fridges/freezers **You will still need to add the parameters to your own symbols**
 | Any in [basement.json](/data/json/mapgen_palettes/basement.json)   | Palettes for usage within basements
-| [`roof_palette`](/data/json/mapgen_palettes/roof_palette.json)   | Palette that is be used in every roof
+| [`roof_palette`](/data/json/mapgen_palettes/roof_palette.json)   | Palette that is used in every roof
 
 There are many more within [`/data/json/mapgen_palettes`](/data/json/mapgen_palettes/) but these are the most important ones and will be used in many buildings.
 
@@ -1655,19 +1664,19 @@ Map extras can be used to place environmental objects and structures that can he
   "min_max_zlevel": [ 0, 0 ],
   "sym": "M",
   "color": "red",
-  "autonote": true,
+  "autonote_visibility": "details",
   "flags": [ "MAN_MADE" ]
 }
 ```
 
-| Field          | Description
-| ---            | ---
-| generator      | (_optional_) An object defining how and what this extra should spawn.
-| min_max_zlevel | (_optional_) A pair of integers defining the minimum and maximum zlevel in which this extra can spawn. Defaults to none (can spawn at any zlevel).
-| sym            | (_optional_) The symbol to use when marking this extra on the overmap. Defaults to no symbol.
-| color          | (_optional_) The color of the symbol identifying this extra on the overmap. Defaults to white.
-| autonote       | (_optional_) Whether to automatically mark this extra on the overmap. Defaults to false.
-| flags          | (_optional_) List of flags that identify this extra. These flags can be listed in `overmap_feature_flag_settings` to blacklist or whitelist map extras.
+| Field               | Description
+| ---                 | ---
+| generator           | (_optional_) An object defining how and what this extra should spawn.
+| min_max_zlevel      | (_optional_) A pair of integers defining the minimum and maximum zlevel in which this extra can spawn. Defaults to none (can spawn at any zlevel).
+| sym                 | (_optional_) The symbol to use when marking this extra on the overmap. Defaults to no symbol.
+| color               | (_optional_) The color of the symbol identifying this extra on the overmap. Defaults to white.
+| autonote_visibility | (_optional_) When to automatically mark this extra on the overmap. Defaults to "none", never marking it on the overmap. Other options listed below.
+| flags               | (_optional_) List of flags that identify this extra. These flags can be listed in `overmap_feature_flag_settings` to blacklist or whitelist map extras.
 
 The `generator` can use one of 3 methods:
 
@@ -1676,6 +1685,18 @@ The `generator` can use one of 3 methods:
 | `map_extra_function` | The `generator_id` points to a builtin function to generate the extra. See the `builtin_functions` function map in map_extras.cpp for the current list.
 | `mapgen`             | The `generator_id` points to a `om_terrain` string within a `mapgen` definition.
 | `update_mapgen`      | The `generator_id` points to a `update_mapgen_id` string within a `mapgen` definition.
+
+The `autonote_visibility` has 7 options:
+
+| Name          | Description
+| ------------- | ---
+| `"none"`      | Never shown.
+| `"always"`    | Shown as soon as it is generated.
+| `"vague"`     | Shown once the player's vision of the tile meets the corresponding vision level.
+| `"outlines"`  | Shown once the player's vision of the tile meets the corresponding vision level.
+| `"details"`   | Shown once the player's vision of the tile meets the corresponding vision level.
+| `"full"`      | Shown once the player's vision of the tile meets the corresponding vision level.
+| `"same_tile"` | Shown once the player enters the same overmap.
 
 ### Example: mx_science
 

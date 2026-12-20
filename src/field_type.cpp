@@ -13,6 +13,10 @@ const field_type_str_id fd_acid( "fd_acid" );
 const field_type_str_id fd_acid_vent( "fd_acid_vent" );
 const field_type_str_id fd_bile( "fd_bile" );
 const field_type_str_id fd_blood( "fd_blood" );
+const field_type_str_id fd_blood_footprint_e( "fd_blood_footprint_e" );
+const field_type_str_id fd_blood_footprint_n( "fd_blood_footprint_n" );
+const field_type_str_id fd_blood_footprint_s( "fd_blood_footprint_s" );
+const field_type_str_id fd_blood_footprint_w( "fd_blood_footprint_w" );
 const field_type_str_id fd_blood_insect( "fd_blood_insect" );
 const field_type_str_id fd_blood_invertebrate( "fd_blood_invertebrate" );
 const field_type_str_id fd_blood_veggy( "fd_blood_veggy" );
@@ -185,6 +189,7 @@ void field_effect::deserialize( const JsonObject &jo )
     optional( jo, false, "intensity", intensity );
     optional( jo, false, "body_part", bp, bodypart_str_id::NULL_ID() );
     optional( jo, false, "is_environmental", is_environmental );
+    optional( jo, false, "immune_inside", immune_inside );
     optional( jo, false, "immune_in_vehicle", immune_in_vehicle );
     optional( jo, false, "immune_inside_vehicle", immune_inside_vehicle );
     optional( jo, false, "immune_outside_vehicle", immune_outside_vehicle );
@@ -201,7 +206,6 @@ void field_effect::deserialize( const JsonObject &jo )
 
 void field_type::load( const JsonObject &jo, std::string_view )
 {
-    optional( jo, was_loaded, "legacy_enum_id", legacy_enum_id, -1 );
     for( const JsonObject jao : jo.get_array( "intensity_levels" ) ) {
         field_intensity_level intensity_level;
         field_intensity_level fallback_intensity_level = !intensity_levels.empty() ? intensity_levels.back()
@@ -241,6 +245,14 @@ void field_type::load( const JsonObject &jo, std::string_view )
                   fallback_intensity_level.monster_spawn_group );
         optional( jao, was_loaded, "light_emitted", intensity_level.light_emitted,
                   fallback_intensity_level.light_emitted );
+        if( jao.has_array( "light_color" ) ) {
+            JsonArray jarr = jao.get_array( "light_color" );
+            intensity_level.light_color.r = jarr.get_int( 0 ) / 255.0f;
+            intensity_level.light_color.g = jarr.get_int( 1 ) / 255.0f;
+            intensity_level.light_color.b = jarr.get_int( 2 ) / 255.0f;
+        } else {
+            intensity_level.light_color = fallback_intensity_level.light_color;
+        }
         optional( jao, was_loaded, "light_override", intensity_level.local_light_override,
                   fallback_intensity_level.local_light_override );
         optional( jao, was_loaded, "translucency", intensity_level.translucency,
@@ -284,6 +296,7 @@ void field_type::load( const JsonObject &jo, std::string_view )
     field_types::load_immunity( jid, immunity_data );
 
     optional( jo, was_loaded, "immune_mtypes", immune_mtypes );
+    optional( jo, was_loaded, "block_mtypes", block_mtypes );
     optional( jo, was_loaded, "underwater_age_speedup", underwater_age_speedup, 0_turns );
     optional( jo, was_loaded, "outdoor_age_speedup", outdoor_age_speedup, 0_turns );
     optional( jo, was_loaded, "decay_amount_factor", decay_amount_factor, 0 );
@@ -310,7 +323,6 @@ void field_type::load( const JsonObject &jo, std::string_view )
     optional( jo, was_loaded, "accelerated_decay", accelerated_decay, false );
     optional( jo, was_loaded, "display_items", display_items, true );
     optional( jo, was_loaded, "display_field", display_field, false );
-    optional( jo, was_loaded, "legacy_make_rubble", legacy_make_rubble, false );
     optional( jo, was_loaded, "wandering_field", wandering_field, field_type_str_id::NULL_ID() );
 
     optional( jo, was_loaded, "mopsafe", mopsafe, false );
@@ -347,6 +359,12 @@ void field_type::finalize()
     for( const mtype_id &m_id : immune_mtypes ) {
         if( !m_id.is_valid() ) {
             debugmsg( "Invalid mtype_id %s in immune_mtypes for field %s.", m_id.c_str(), id.c_str() );
+        }
+    }
+
+    for( const mtype_id &m_id : block_mtypes ) {
+        if( !m_id.is_valid() ) {
+            debugmsg( "Invalid mtype_id %s in block_mtypes for field %s.", m_id.c_str(), id.c_str() );
         }
     }
 
@@ -418,15 +436,4 @@ void field_types::load_immunity( const JsonObject &jid, field_immunity_data &fd 
 const std::vector<field_type> &field_types::get_all()
 {
     return get_all_field_types().get_all();
-}
-
-field_type field_types::get_field_type_by_legacy_enum( int legacy_enum_id )
-{
-    for( const field_type &ft : get_all_field_types().get_all() ) {
-        if( legacy_enum_id == ft.legacy_enum_id ) {
-            return ft;
-        }
-    }
-    debugmsg( "Cannot find field_type for legacy enum: %d.", legacy_enum_id );
-    return field_type();
 }

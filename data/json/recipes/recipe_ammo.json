@@ -3,6 +3,7 @@
     "type": "recipe",
     "activity_level": "MODERATE_EXERCISE",
     "result": "pebble",
+    "charges": 1,
     "category": "CC_*",
     "subcategory": "CSC_*_NESTED",
     "skill_used": "fabrication",
@@ -17,6 +18,7 @@
     "type": "recipe",
     "activity_level": "LIGHT_EXERCISE",
     "result": "pebble_clay",
+    "charges": 1,
     "category": "CC_*",
     "subcategory": "CSC_*_NESTED",
     "skill_used": "fabrication",
@@ -46,6 +48,7 @@
     "type": "recipe",
     "activity_level": "MODERATE_EXERCISE",
     "result": "bearing",
+    "charges": 50,
     "category": "CC_*",
     "subcategory": "CSC_*_NESTED",
     "skill_used": "fabrication",
@@ -62,6 +65,7 @@
     "type": "recipe",
     "activity_level": "LIGHT_EXERCISE",
     "result": "baseball",
+    "charges": 1,
     "category": "CC_AMMO",
     "subcategory": "CSC_AMMO_OTHER",
     "skill_used": "tailor",
@@ -624,7 +628,6 @@
         [ "motor_oil", 50, "NO_RECOVER" ],
         [ "chem_ethanol", 100, "NO_RECOVER" ],
         [ "denat_alcohol", 100, "NO_RECOVER" ],
-        [ "methed_alcohol", 100, "NO_RECOVER" ],
         [ "gasoline", 250, "NO_RECOVER" ],
         [ "diesel", 250, "NO_RECOVER" ],
         [ "biodiesel", 250, "NO_RECOVER" ]
@@ -635,6 +638,7 @@
     "type": "recipe",
     "activity_level": "LIGHT_EXERCISE",
     "result": "fishspear",
+    "charges": 4,
     "category": "CC_AMMO",
     "subcategory": "CSC_AMMO_OTHER",
     "skill_used": "fabrication",
@@ -649,6 +653,7 @@
     "type": "recipe",
     "activity_level": "LIGHT_EXERCISE",
     "result": "m_fishspear",
+    "charges": 4,
     "category": "CC_AMMO",
     "subcategory": "CSC_AMMO_OTHER",
     "skill_used": "fabrication",
@@ -678,6 +683,7 @@
     "type": "recipe",
     "activity_level": "LIGHT_EXERCISE",
     "result": "blun_shot",
+    "charges": 1,
     "category": "CC_*",
     "subcategory": "CSC_*_NESTED",
     "skill_used": "fabrication",
@@ -785,7 +791,8 @@
     "subcategory": "CSC_AMMO_OTHER",
     "skill_used": "fabrication",
     "skills_required": [ "gun", 1 ],
-    "difficulty": 2,
+    "difficulty": 4,
+    "charges": 83,
     "time": "180 m",
     "autolearn": true,
     "using": [ [ "blacksmithing_standard", 1 ], [ "steel_chunk_any", 1 ] ],
@@ -812,7 +819,7 @@
     "components": [
       [ [ "gasoline", 125 ], [ "diesel", 125 ], [ "biodiesel", 125 ] ],
       [ [ "plastic_chunk", 4 ] ],
-      [ [ "bleach", 2 ] ],
+      [ [ "bleach", 250 ] ],
       [ [ "oxy_powder", 15 ] ],
       [ [ "lye_powder", 15 ] ]
     ]
@@ -822,7 +829,7 @@
     "activity_level": "LIGHT_EXERCISE",
     "result": "gelled_gasoline",
     "id_suffix": "from_lye_and_rosin",
-    "//": [ "TM 21 210, Section V No. 4.1", "castor oil can be used instead of rosin" ],
+    "//": [ "TM 31-210, Section V No. 4.1", "castor oil can be used instead of rosin" ],
     "category": "CC_*",
     "subcategory": "CSC_*_NESTED",
     "skill_used": "chemistry",
@@ -833,7 +840,8 @@
     "qualities": [ { "id": "CONTAIN", "level": 1 }, { "id": "FINE_GRIND", "level": 1 } ],
     "book_learn": {
       "textbook_gaswarfare": { "skill_level": 2 },
-      "textbook_anarch": { "skill_level": 2, "recipe_name": "Stuff THE MAN doesn't want you to know" }
+      "textbook_anarch": { "skill_level": 2, "recipe_name": "Stuff THE MAN doesn't want you to know" },
+      "improvised_munition_handbook": { "skill_level": 1 }
     },
     "proficiencies": [ { "proficiency": "prof_intro_chemistry" }, { "proficiency": "prof_organic_chemistry" } ],
     "components": [
@@ -848,7 +856,7 @@
     "activity_level": "LIGHT_EXERCISE",
     "result": "gelled_gasoline",
     "id_suffix": "from_lye_alcohol_tallow",
-    "//": [ "TM 21 210, Section V No. 4.2" ],
+    "//": [ "TM 31-210, Section V No. 4.2" ],
     "category": "CC_*",
     "subcategory": "CSC_*_NESTED",
     "skill_used": "chemistry",
@@ -859,7 +867,8 @@
     "qualities": [ { "id": "CONTAIN", "level": 1 } ],
     "book_learn": {
       "textbook_gaswarfare": { "skill_level": 2 },
-      "textbook_anarch": { "skill_level": 2, "recipe_name": "Stuff THE MAN doesn't want you to know" }
+      "textbook_anarch": { "skill_level": 2, "recipe_name": "Stuff THE MAN doesn't want you to know" },
+      "improvised_munition_handbook": { "skill_level": 1 }
     },
     "proficiencies": [ { "proficiency": "prof_intro_chemistry" }, { "proficiency": "prof_organic_chemistry" } ],
     "components": [
@@ -875,7 +884,7 @@
     "activity_level": "LIGHT_EXERCISE",
     "result": "gelled_gasoline",
     "id_suffix": "from_lye_alcohol_tallow_substitute",
-    "//": [ "TM 21 210, Section V No. 4.2" ],
+    "//": [ "TM 31-210, Section V No. 4.2" ],
     "category": "CC_*",
     "subcategory": "CSC_*_NESTED",
     "skill_used": "chemistry",
@@ -886,7 +895,8 @@
     "qualities": [ { "id": "CONTAIN", "level": 1 } ],
     "book_learn": {
       "textbook_gaswarfare": { "skill_level": 2 },
-      "textbook_anarch": { "skill_level": 2, "recipe_name": "Stuff THE MAN doesn't want you to know" }
+      "textbook_anarch": { "skill_level": 2, "recipe_name": "Stuff THE MAN doesn't want you to know" },
+      "improvised_munition_handbook": { "skill_level": 1 }
     },
     "proficiencies": [ { "proficiency": "prof_intro_chemistry" }, { "proficiency": "prof_organic_chemistry" } ],
     "components": [
@@ -902,7 +912,7 @@
     "activity_level": "LIGHT_EXERCISE",
     "result": "gelled_gasoline",
     "id_suffix": "from_alcohol_soap",
-    "//": [ "TM 21 210, Section V No. 4.3" ],
+    "//": [ "TM 31-210, Section V No. 4.3" ],
     "category": "CC_*",
     "subcategory": "CSC_*_NESTED",
     "skill_used": "chemistry",
@@ -913,7 +923,8 @@
     "qualities": [ { "id": "CONTAIN", "level": 1 }, { "id": "CUT", "level": 1 } ],
     "book_learn": {
       "textbook_gaswarfare": { "skill_level": 2 },
-      "textbook_anarch": { "skill_level": 2, "recipe_name": "Stuff THE MAN doesn't want you to know" }
+      "textbook_anarch": { "skill_level": 2, "recipe_name": "Stuff THE MAN doesn't want you to know" },
+      "improvised_munition_handbook": { "skill_level": 1 }
     },
     "proficiencies": [ { "proficiency": "prof_intro_chemistry" }, { "proficiency": "prof_organic_chemistry" } ],
     "components": [
@@ -928,7 +939,7 @@
     "activity_level": "LIGHT_EXERCISE",
     "result": "gelled_gasoline",
     "id_suffix": "from_wax",
-    "//": [ "TM 21 210, Section V No. 4.6" ],
+    "//": [ "TM 31-210, Section V No. 4.6" ],
     "category": "CC_*",
     "subcategory": "CSC_*_NESTED",
     "skill_used": "chemistry",
@@ -939,7 +950,8 @@
     "qualities": [ { "id": "CONTAIN", "level": 1 }, { "id": "CUT", "level": 1 } ],
     "book_learn": {
       "textbook_gaswarfare": { "skill_level": 2 },
-      "textbook_anarch": { "skill_level": 2, "recipe_name": "Stuff THE MAN doesn't want you to know" }
+      "textbook_anarch": { "skill_level": 2, "recipe_name": "Stuff THE MAN doesn't want you to know" },
+      "improvised_munition_handbook": { "skill_level": 1 }
     },
     "proficiencies": [ { "proficiency": "prof_intro_chemistry" }, { "proficiency": "prof_organic_chemistry" } ],
     "tools": [ [ [ "water_boiling_heat", 4, "LIST" ] ] ],
@@ -955,7 +967,7 @@
     "activity_level": "LIGHT_EXERCISE",
     "result": "gelled_gasoline",
     "id_suffix": "from_blood",
-    "//": [ "TM 21 210, Section V No. 4.7" ],
+    "//": [ "TM 31-210, Section V No. 4.7" ],
     "category": "CC_*",
     "subcategory": "CSC_*_NESTED",
     "skill_used": "chemistry",
@@ -966,7 +978,8 @@
     "qualities": [ { "id": "CONTAIN", "level": 1 } ],
     "book_learn": {
       "textbook_gaswarfare": { "skill_level": 2 },
-      "textbook_anarch": { "skill_level": 2, "recipe_name": "Stuff THE MAN doesn't want you to know" }
+      "textbook_anarch": { "skill_level": 2, "recipe_name": "Stuff THE MAN doesn't want you to know" },
+      "improvised_munition_handbook": { "skill_level": 1 }
     },
     "proficiencies": [ { "proficiency": "prof_intro_chemistry" }, { "proficiency": "prof_organic_chemistry" } ],
     "components": [
@@ -989,7 +1002,28 @@
   {
     "type": "recipe",
     "activity_level": "LIGHT_EXERCISE",
+    "result": "gelled_gasoline",
+    "id_suffix": "from_styrofoam",
+    "category": "CC_*",
+    "subcategory": "CSC_*_NESTED",
+    "skill_used": "chemistry",
+    "difficulty": 3,
+    "autolearn": true,
+    "time": "20 m",
+    "charges": 500,
+    "batch_time_factors": [ 70, 5 ],
+    "qualities": [ { "id": "CONTAIN", "level": 1 }, { "id": "FINE_GRIND", "level": 1 } ],
+    "//": [
+      "For 100 L of styrofoam, 2 L of solvent is enough to form a sturdy, solid cake",
+      "we do not need it this dense, it has to be rather liquid, so 5 L of gasoline for 100 L of styrofoam"
+    ],
+    "components": [ [ [ "gasoline", 500 ], [ "avgas", 500 ] ], [ [ "material_styrofoam_chunk", 60 ] ] ]
+  },
+  {
+    "type": "recipe",
+    "activity_level": "LIGHT_EXERCISE",
     "result": "flamethrower_fuel",
+    "charges": 250,
     "category": "CC_*",
     "subcategory": "CSC_*_NESTED",
     "skill_used": "chemistry",
@@ -1009,6 +1043,7 @@
     "type": "recipe",
     "activity_level": "MODERATE_EXERCISE",
     "result": "spiked_rocket",
+    "charges": 1,
     "category": "CC_*",
     "subcategory": "CSC_*_NESTED",
     "skill_used": "fabrication",
@@ -1033,6 +1068,7 @@
     "type": "recipe",
     "activity_level": "MODERATE_EXERCISE",
     "result": "explosive_hm_rocket",
+    "charges": 1,
     "category": "CC_*",
     "subcategory": "CSC_*_NESTED",
     "skill_used": "fabrication",
@@ -1053,6 +1089,7 @@
     "type": "recipe",
     "activity_level": "MODERATE_EXERCISE",
     "result": "incendiary_hm_rocket",
+    "charges": 1,
     "category": "CC_*",
     "subcategory": "CSC_*_NESTED",
     "skill_used": "fabrication",
@@ -1074,6 +1111,7 @@
     "type": "recipe",
     "activity_level": "LIGHT_EXERCISE",
     "result": "gas_fungicidal",
+    "charges": 100,
     "category": "CC_*",
     "subcategory": "CSC_*_NESTED",
     "skill_used": "chemistry",
@@ -1090,6 +1128,7 @@
     "type": "recipe",
     "activity_level": "LIGHT_EXERCISE",
     "result": "gas_insecticidal",
+    "charges": 100,
     "category": "CC_*",
     "subcategory": "CSC_*_NESTED",
     "skill_used": "chemistry",
@@ -1106,6 +1145,7 @@
     "type": "recipe",
     "activity_level": "LIGHT_EXERCISE",
     "result": "gas_chloramine",
+    "charges": 100,
     "category": "CC_*",
     "subcategory": "CSC_*_NESTED",
     "skill_used": "chemistry",
@@ -1121,12 +1161,13 @@
     ],
     "proficiencies": [ { "proficiency": "prof_intro_chemistry" } ],
     "qualities": [ { "id": "CHEM", "level": 1 } ],
-    "components": [ [ [ "bleach", 1 ] ], [ [ "ammonia_hydroxide", 1 ] ] ]
+    "components": [ [ [ "bleach", 125 ] ], [ [ "ammonia_hydroxide", 1 ] ] ]
   },
   {
     "type": "recipe",
     "activity_level": "LIGHT_EXERCISE",
     "result": "tinder",
+    "charges": 50,
     "name": "soft %s",
     "category": "CC_OTHER",
     "subcategory": "CSC_OTHER_MATERIALS",
@@ -1159,6 +1200,7 @@
     "type": "recipe",
     "activity_level": "LIGHT_EXERCISE",
     "result": "tinder",
+    "charges": 50,
     "id_suffix": "softer",
     "name": "softer %s",
     "category": "CC_OTHER",
@@ -1174,6 +1216,7 @@
     "type": "recipe",
     "activity_level": "LIGHT_EXERCISE",
     "result": "tinder",
+    "charges": 50,
     "id_suffix": "softest",
     "name": "softest %s",
     "category": "CC_OTHER",

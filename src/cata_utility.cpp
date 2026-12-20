@@ -120,22 +120,18 @@ bool lcmatch( const translation &str, std::string_view qry )
     return lcmatch( str.translated(), qry );
 }
 
-bool match_include_exclude( std::string_view text, std::string filter )
+bool match_include_exclude( std::string_view text, std::string_view filter )
 {
-    size_t iPos;
     bool found = false;
 
-    if( filter.empty() ) {
-        return false;
-    }
+    for( std::string_view term : string_split( filter, ',' ) ) {
+        if( term.empty() ) {
+            continue;
+        }
 
-    do {
-        iPos = filter.find( ',' );
-
-        std::string term = iPos == std::string::npos ? filter : filter.substr( 0, iPos );
-        const bool exclude = term.substr( 0, 1 ) == "-";
+        const bool exclude = term.front() == '-';
         if( exclude ) {
-            term = term.substr( 1 );
+            term.remove_prefix( 1 );
         }
 
         if( ( !found || exclude ) && lcmatch( text, term ) ) {
@@ -145,11 +141,7 @@ bool match_include_exclude( std::string_view text, std::string filter )
 
             found = true;
         }
-
-        if( iPos != std::string::npos ) {
-            filter = filter.substr( iPos + 1, filter.size() );
-        }
-    } while( iPos != std::string::npos );
+    }
 
     return found;
 }
@@ -334,7 +326,7 @@ bool write_to_file( const cata_path &path, const std::function<void( std::ostrea
         if( fail_message ) {
             const std::string msg =
                 string_format( _( "Failed to write %1$s to \"%2$s\": %3$s" ),
-                               fail_message, path.generic_u8string(), err.what() );
+                               fail_message, path, err.what() );
             if( test_mode ) {
                 DebugLog( D_ERROR, DC_ALL ) << msg;
             } else {
@@ -460,7 +452,8 @@ bool read_from_file( const std::filesystem::path &path,
     try {
         reader( *finp );
     } catch( const std::exception &err ) {
-        debugmsg( _( "Failed to read from \"%1$s\": %2$s" ), path.generic_u8string().c_str(), err.what() );
+        debugmsg( "Failed to read from \"%1$s\": %2$s", path,
+                  err.what() );
         return false;
     }
     return true;
@@ -508,7 +501,8 @@ std::unique_ptr<std::istream> read_maybe_compressed_file( const std::filesystem:
         }
 
     } catch( const std::exception &err ) {
-        debugmsg( _( "Failed to read from \"%1$s\": %2$s" ), path.generic_u8string().c_str(), err.what() );
+        debugmsg( "Failed to read from \"%1$s\": %2$s", path,
+                  err.what() );
     }
     return nullptr;
 }
@@ -548,7 +542,8 @@ std::optional<std::string> read_whole_file( const std::filesystem::path &path )
 
         return std::optional<std::string>( std::move( outstring ) );
     } catch( const std::exception &err ) {
-        debugmsg( _( "Failed to read from \"%1$s\": %2$s" ), path.generic_u8string().c_str(), err.what() );
+        debugmsg( "Failed to read from \"%1$s\": %2$s", path,
+                  err.what() );
     }
     return std::nullopt;
 }
@@ -566,7 +561,7 @@ bool read_from_file_json( const cata_path &path,
         reader( jo );
         return true;
     } catch( const std::exception &err ) {
-        debugmsg( _( "Failed to read from \"%1$s\": %2$s" ), path.generic_u8string().c_str(),
+        debugmsg( "Failed to read from \"%1$s\": %2$s", path,
                   err.what() );
         return false;
     }
@@ -615,8 +610,7 @@ bool read_from_zzip_optional( const zzip &z,
         reader( sv );
         return true;
     } catch( const std::exception &err ) {
-        debugmsg( _( "Failed to read from \"%1$s\": %2$s" ), file.generic_u8string().c_str(),
-                  err.what() );
+        debugmsg( "Failed to read from \"%1$s\": %2$s", file, err.what() );
         return false;
     }
 }
@@ -634,7 +628,7 @@ bool read_from_zzip_optional( const std::shared_ptr<zzip_stack> &z,
         reader( sv );
         return true;
     } catch( const std::exception &err ) {
-        debugmsg( _( "Failed to read from \"%1$s\": %2$s" ), file.generic_u8string().c_str(),
+        debugmsg( "Failed to read from \"%1$s\": %2$s", file,
                   err.what() );
         return false;
     }
@@ -720,6 +714,8 @@ Integer svto( std::string_view s )
 {
     Integer result = 0;
     const char *end = s.data() + s.size();
+    // from_chars takes a [first, last) pointer pair, not a null-terminated string.
+    // NOLINTNEXTLINE(bugprone-suspicious-stringview-data-usage)
     std::from_chars_result r = std::from_chars( s.data(), end, result );
     if( r.ptr != end ) {
         cata_fatal( "could not parse string_view as an integer" );
@@ -909,16 +905,18 @@ std::string io::enum_to_string<aggregate_type>( aggregate_type agg )
 
 std::optional<double> svtod( std::string_view token, bool debugmsg_on_fail )
 {
+    // strtod requires a null-terminated string; copy through std::string.
+    std::string token_owned( token );
     char *pEnd = nullptr;
-    double const val = std::strtod( token.data(), &pEnd );
-    if( pEnd == token.data() + token.size() ) {
+    double const val = std::strtod( token_owned.c_str(), &pEnd );
+    if( pEnd == token_owned.data() + token_owned.size() ) {
         return { val };
     }
     char block = *pEnd;
     if( block == ',' || block == '.' ) {
         // likely localized with a different locale
-        std::string unlocalized( token );
-        unlocalized[pEnd - token.data()] = block == ',' ? '.' : ',';
+        std::string unlocalized = token_owned;
+        unlocalized[pEnd - token_owned.data()] = block == ',' ? '.' : ',';
         return svtod( unlocalized );
     }
     if( debugmsg_on_fail ) {

@@ -42,7 +42,6 @@ static const damage_type_id damage_stab( "stab" );
 
 static const json_character_flag json_flag_BIONIC_ARMOR_INTERFACE( "BIONIC_ARMOR_INTERFACE" );
 static const json_character_flag json_flag_INTANGIBLE_ARMOR( "INTANGIBLE_ARMOR" );
-static const json_character_flag json_flag_SEESLEEP( "SEESLEEP" );
 
 bool Character::can_interface_armor() const
 {
@@ -89,25 +88,21 @@ int Character::get_armor_type( const damage_type_id &dt, bodypart_id bp ) const
             ret += prot->second.type_resist( dt );
         }
     }
-    return ret + mutation_armor( bp, dt ) + bp->damage_resistance( dt );
+    return ret + mutation_armor( bp, dt ) + get_part( bp )->get_damage_resistance( dt );
 }
 
-std::map<bodypart_id, int> Character::get_all_armor_type( const damage_type_id &dt,
-        const std::map<bodypart_id, std::vector<const item *>> &clothing_map ) const
+std::map<bodypart_id, int> Character::get_all_armor_type( const damage_type_id &dt ) const
 {
     std::map<bodypart_id, int> ret;
     for( const bodypart_id &bp : get_all_body_parts() ) {
         ret.emplace( bp, get_armor_type( dt, bp ) );
-        for( const item *it : clothing_map.at( bp ) ) {
-            ret[bp] += it->resist( dt, false, bp );
-        }
     }
     return ret;
 }
 
 int Character::get_env_resist( bodypart_id bp ) const
 {
-    float ret = worn.get_env_resist( bp );
+    float ret = worn.get_env_resist( *this, bp );
 
     for( const bionic_id &bid : get_bionics() ) {
         const auto EP = bid->env_protec.find( bp.id() );
@@ -116,9 +111,6 @@ int Character::get_env_resist( bodypart_id bp ) const
         }
     }
 
-    if( bp == body_part_eyes && has_flag( json_flag_SEESLEEP ) ) {
-        ret += 8;
-    }
     return ret;
 }
 
@@ -156,6 +148,7 @@ const weakpoint *Character::absorb_hit( const weakpoint_attack &, const bodypart
         damage_mitigated = true;
     }
 
+    float extra_bash = 0.0f;
     for( damage_unit &elem : dam.damage_units ) {
         if( damage_mitigated ) {
             elem.amount = 0;
@@ -194,12 +187,21 @@ const weakpoint *Character::absorb_hit( const weakpoint_attack &, const bodypart
 
         adjust_taken_damage_by_enchantments( elem );
 
-        worn.absorb_damage( *this, elem, bp, worn_remains, armor_destroyed );
+        worn.absorb_damage( *this, elem, bp, worn_remains, armor_destroyed, extra_bash );
 
         passive_absorb_hit( bp, elem );
 
         adjust_taken_damage_by_enchantments_post_absorbed( elem );
         elem.amount = std::max( elem.amount, 0.0f );
+    }
+    if( extra_bash > 0.0f ) {
+        damage_unit bash( damage_bash, extra_bash );
+        passive_absorb_hit( bp, bash );
+        adjust_taken_damage_by_enchantments_post_absorbed( bash );
+        const int actual_bash_dealt = static_cast<int>( bash.amount );
+        if( bash.amount > 0.0f ) {
+            dam.add_damage( damage_bash, actual_bash_dealt );
+        }
     }
     map &here = get_map();
     for( item &remain : worn_remains ) {
@@ -252,7 +254,8 @@ bool Character::armor_absorb( damage_unit &du, item &armor, const bodypart_id &b
     // check if the armor was damaged
     item::armor_status damaged = armor.damage_armor_durability( du, pre_mitigation, bp,
                                  calculate_by_enchantment( 1,
-                                         enchant_vals::mod::EQUIPMENT_DAMAGE_CHANCE ) );
+                                         enchant_vals::mod::EQUIPMENT_DAMAGE_CHANCE ),
+                                 this );
 
     // describe what happened if the armor took damage
     if( damaged == item::armor_status::DAMAGED || damaged == item::armor_status::DESTROYED ) {
@@ -289,7 +292,8 @@ bool Character::armor_absorb( damage_unit &du, item &armor, const bodypart_id &b
     // check if the armor was damaged
     item::armor_status damaged = armor.damage_armor_durability( du, pre_mitigation, bp,
                                  calculate_by_enchantment( 1,
-                                         enchant_vals::mod::EQUIPMENT_DAMAGE_CHANCE ) );
+                                         enchant_vals::mod::EQUIPMENT_DAMAGE_CHANCE ),
+                                 this );
 
     // describe what happened if the armor took damage
     if( damaged == item::armor_status::DAMAGED || damaged == item::armor_status::DESTROYED ) {
@@ -331,7 +335,8 @@ bool Character::ablative_armor_absorb( damage_unit &du, item &armor, const sub_b
                 } else {
                     damaged = ablative_armor.damage_armor_durability( du, pre_mitigation, bp->parent,
                               calculate_by_enchantment( 1,
-                                                        enchant_vals::mod::EQUIPMENT_DAMAGE_CHANCE ) );
+                                                        enchant_vals::mod::EQUIPMENT_DAMAGE_CHANCE ),
+                              this );
                 }
 
                 if( damaged == item::armor_status::TRANSFORMED ) {

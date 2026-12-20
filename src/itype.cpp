@@ -11,13 +11,16 @@
 #include "debug.h"
 #include "generic_factory.h"
 #include "item.h"
+#include "item_group.h"
 #include "map.h"
 #include "material.h"
 #include "recipe.h"
-#include "requirements.h"
 #include "ret_val.h"
 #include "subbodypart.h"
 #include "translations.h"
+#include "units_utility.h"
+
+class item_location;
 
 static const flag_id json_flag_CAN_HAVE_CHARGES( "CAN_HAVE_CHARGES" );
 
@@ -85,6 +88,38 @@ std::string enum_to_string<itype_variant_kind>( itype_variant_kind data )
 }
 } // namespace io
 
+std::list<itype_id> islot_comestible::get_seasonings() const
+{
+    std::list<itype_id> ret;
+    for( const item_group_id &group : seasonings ) {
+        for( const itype *seasoning : item_group::every_possible_item_from( group ) ) {
+            ret.push_back( seasoning->id );
+        }
+    }
+    return ret;
+}
+
+const material_type &itype::get_base_material() const
+{
+    const material_type *m = &material_id::NULL_ID().obj();
+    int portion = 0;
+    for( const std::pair<const material_id, int> &mat : materials ) {
+        if( mat.second > portion ) {
+            portion = mat.second;
+            m = &mat.first.obj();
+        }
+    }
+    // Material portions all equal / not specified. Select first material.
+    if( portion == 1 ) {
+        return *default_mat;
+    }
+    return *m;
+}
+
+struct fuel_explosion_data itype::get_explosion_data() const {
+    return get_base_material().get_fuel_data().explosion_data;
+}
+
 std::string itype::get_item_type_string() const
 {
     if( tool ) {
@@ -103,6 +138,23 @@ std::string itype::get_item_type_string() const
         return "AMMO";
     }
     return "misc";
+}
+
+std::string itype::item_measure_prefix( unsigned int quantity ) const
+{
+    if( display_type == item_display_type::BY_WEIGHT ) {
+        return weight_to_string( weight * quantity, true, true );
+    } else if( display_type == item_display_type::BY_VOLUME ) {
+        units::volume volume_per_charge = volume;
+        if( count_by_charges() && stack_size > 0 ) {
+            volume_per_charge = volume / stack_size;
+        }
+        return vol_to_string( volume_per_charge * quantity, true, true );
+    } else if( display_type == item_display_type::BY_LENGTH ) {
+        // Note: item::length() has some special cases where this might not work well!
+        return length_to_string( longest_side * quantity, true );
+    }
+    return std::to_string( quantity );
 }
 
 std::string itype::nname( unsigned int quantity ) const
@@ -129,10 +181,10 @@ int itype::damage_level( int damage ) const
 bool itype::has_any_quality( std::string_view quality ) const
 {
     return std::any_of( qualities.begin(),
-    qualities.end(), [&quality]( const std::pair<quality_id, int> &e ) {
+    qualities.end(), [&quality]( const auto & e ) {
         return lcmatch( e.first->name, quality );
     } ) || std::any_of( charged_qualities.begin(),
-    charged_qualities.end(), [&quality]( const std::pair<quality_id, int> &e ) {
+    charged_qualities.end(), [&quality]( const auto & e ) {
         return lcmatch( e.first->name, quality );
     } );
 }
@@ -206,7 +258,7 @@ const use_function *itype::get_tick( const std::string &iuse_name ) const
     return iter != tick_action.end() ? &iter->second : nullptr;
 }
 
-int itype::tick( Character *p, item &it, const tripoint_bub_ms &pos ) const
+int itype::tick( Character *p, item_location &it, const tripoint_bub_ms &pos ) const
 {
     int charges_to_use = 0;
     for( const auto &method : tick_action ) {
@@ -216,12 +268,13 @@ int itype::tick( Character *p, item &it, const tripoint_bub_ms &pos ) const
     return charges_to_use;
 }
 
-std::optional<int> itype::invoke( Character *p, item &it, const tripoint_bub_ms &pos ) const
+std::optional<int> itype::invoke( Character *p, item_location &it,
+                                  const tripoint_bub_ms &pos ) const
 {
     return itype::invoke( p, it, &get_map(), pos );
 }
 
-std::optional<int> itype::invoke( Character *p, item &it, map *here,
+std::optional<int> itype::invoke( Character *p, item_location &it, map *here,
                                   const tripoint_bub_ms &pos ) const
 {
     if( !has_use() ) {
@@ -234,13 +287,14 @@ std::optional<int> itype::invoke( Character *p, item &it, map *here,
     }
 }
 
-std::optional<int> itype::invoke( Character *p, item &it, const tripoint_bub_ms &pos,
+std::optional<int> itype::invoke( Character *p, item_location &it, const tripoint_bub_ms &pos,
                                   const std::string &iuse_name ) const
 {
     return itype::invoke( p, it, &get_map(), pos, iuse_name );
 }
 
-std::optional<int> itype::invoke( Character *p, item &it, map *here, const tripoint_bub_ms &pos,
+std::optional<int> itype::invoke( Character *p, item_location &it, map *here,
+                                  const tripoint_bub_ms &pos,
                                   const std::string &iuse_name ) const
 {
     const use_function *use = get_use( iuse_name );

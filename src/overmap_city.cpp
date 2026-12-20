@@ -18,7 +18,6 @@
 #include "map_iterator.h"
 #include "map_scale_constants.h"
 #include "omdata.h"
-#include "options.h"
 #include "overmap.h"
 #include "overmap_connection.h"
 #include "overmapbuffer.h"
@@ -54,19 +53,20 @@ static pf::directed_path<point_om_omt> straight_path( const point_om_omt &source
 }
 
 /*: the root is overmap::place_cities()
-20:50 <kevingranade>: which is at overmap.cpp:1355 or so
-20:51 <kevingranade>: the key is cs = rng(4, 17), setting the "size" of the city
-20:51 <kevingranade>: which is roughly it's radius in overmap tiles
-20:52 <kevingranade>: then later overmap::place_mongroups() is called
-20:52 <kevingranade>: which creates a mongroup with radius city_size * 2.5 and population city_size * 80
-20:53 <kevingranade>: tadaa
+20:50 <mayagranade>: which is at overmap.cpp:1355 or so
+20:51 <mayagranade>: the key is cs = rng(4, 17), setting the "size" of the city
+20:51 <mayagranade>: which is roughly it's radius in overmap tiles
+20:52 <mayagranade>: then later overmap::place_mongroups() is called
+20:52 <mayagranade>: which creates a mongroup with radius city_size * 2.5 and population city_size * 80
+20:53 <mayagranade>: tadaa
 
 spawns happen at... <cue Clue music>
-20:56 <kevingranade>: game:pawn_mon() in game.cpp:7380*/
+20:56 <mayagranade>: game:pawn_mon() in game.cpp:7380*/
 void overmap::place_cities()
 {
-    int op_city_spacing = get_option<int>( "CITY_SPACING" );
-    int op_city_size = get_option<int>( "CITY_SIZE" );
+    const region_settings_city &city_settings = settings->get_settings_city();
+    int op_city_spacing = city_settings.city_spacing;
+    int op_city_size = city_settings.city_size;
     int max_urbanity = settings->max_urban;
     if( op_city_size <= 0 ) {
         return;
@@ -134,7 +134,7 @@ void overmap::place_cities()
 
     const size_t num_cities_on_this_overmap_count = num_cities_on_this_overmap;
 
-    if( get_option<bool>( "MEGACITY" ) ) {
+    if( city_settings.is_megacity ) {
         // Clang pls. These are separate variables for legibility.
         // NOLINTNEXTLINE(cata-combine-locals-into-point)
         const int quarter_OMAPX = OMAPX / 4;
@@ -166,7 +166,7 @@ void overmap::place_cities()
     while( cities.size() < num_cities_on_this_overmap_count && !city_candidates.empty() ) {
 
         tripoint_om_omt selected_point;
-        city tmp( SNIPPET.expand( settings->get_settings_city().name_snippet ) );
+        city tmp( SNIPPET.expand( city_settings.name_snippet ) );
         tmp.pos_om = pos();
         if( use_random_cities ) {
             // randomly make some cities smaller or larger

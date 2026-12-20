@@ -12,18 +12,18 @@
     "skill": "metaphysics",
     "flags": [ "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_DURATION", "NO_EXPLOSION_SFX" ],
     "difficulty": 1,
-    "max_level": { "math": [ "int_to_level(1)" ] },
+    "max_level": { "math": [ "mom_vitakinesis_max_power_formula()" ] },
     "effect": "effect_on_condition",
     "effect_str": "EOC_VITAKIN_HEALTH_POWER_INITIATE",
     "shape": "blast",
     "min_duration": {
       "math": [
-        "( ( (u_spell_level('vita_health_power') + u_spell_level('vita_health_power_knack') ) * 2100) + 35400) * (scaling_factor(u_val('intelligence') ) ) * u_nether_attunement_power_scaling"
+        "( ( (u_spell_level('vita_health_power') + u_spell_level('vita_health_power_knack') ) * 2100) + 35400) * psionic_power_modifiers()"
       ]
     },
     "max_duration": {
       "math": [
-        "( ( (u_spell_level('vita_health_power') + u_spell_level('vita_health_power_knack') ) * 29800) + 155000) * (scaling_factor(u_val('intelligence') ) ) * u_nether_attunement_power_scaling"
+        "( ( (u_spell_level('vita_health_power') + u_spell_level('vita_health_power_knack') ) * 29800) + 155000) * psionic_power_modifiers()"
       ]
     },
     "base_energy_cost": {
@@ -50,28 +50,20 @@
     "skill": "metaphysics",
     "flags": [ "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_DURATION", "NO_EXPLOSION_SFX" ],
     "difficulty": 1,
-    "max_level": { "math": [ "int_to_level(1)" ] },
+    "max_level": { "math": [ "mom_vitakinesis_max_power_formula()" ] },
     "effect": "effect_on_condition",
     "effect_str": "EOC_VITAKIN_SLOW_BLEEDING_INITIATE",
     "shape": "blast",
-    "min_duration": {
-      "math": [
-        "( (u_spell_level('vita_slow_bleeding') * 1800) + 29000) * (scaling_factor(u_val('intelligence') ) ) * u_nether_attunement_power_scaling"
-      ]
-    },
-    "max_duration": {
-      "math": [
-        "( (u_spell_level('vita_slow_bleeding') * 16300) + 117400) * (scaling_factor(u_val('intelligence') ) ) * u_nether_attunement_power_scaling"
-      ]
-    },
+    "min_duration": { "math": [ "( (u_spell_level('vita_slow_bleeding') * 1800) + 29000) * psionic_power_modifiers()" ] },
+    "max_duration": { "math": [ "( (u_spell_level('vita_slow_bleeding') * 16300) + 117400) * psionic_power_modifiers()" ] },
     "base_energy_cost": {
       "math": [
-        "u_effect_intensity('effect_vitakin_slow_bleeding') > -1 ? 0 : max((2500 - (u_spell_level('vita_health_power') * 95)), 1250)"
+        "u_effect_intensity('effect_vitakin_slow_bleeding') > -1 ? 0 : max((2500 - (u_spell_level('vita_slow_bleeding') * 95)), 1250)"
       ]
     },
     "base_casting_time": {
       "math": [
-        "u_effect_intensity('effect_vitakin_slow_bleeding') > -1 ? 10 : max((200 -(u_spell_level('vita_health_power') * 6.5)), 50)"
+        "u_effect_intensity('effect_vitakin_slow_bleeding') > -1 ? 10 : max((200 -(u_spell_level('vita_slow_bleeding') * 6.5)), 50)"
       ]
     }
   },
@@ -80,7 +72,7 @@
     "type": "SPELL",
     "name": "[Ψ]Staunch Wound",
     "description": "You concentrate on your injuries, and they close and the blood flow stops.",
-    "message": "You summon up the energy to close your wounds!",
+    "message": "",
     "teachable": false,
     "valid_targets": [ "self" ],
     "spell_class": "VITAKINETIC",
@@ -88,7 +80,7 @@
     "skill": "metaphysics",
     "flags": [ "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "NO_EXPLOSION_SFX" ],
     "difficulty": 2,
-    "max_level": { "math": [ "int_to_level(1)" ] },
+    "max_level": { "math": [ "mom_vitakinesis_max_power_formula()" ] },
     "effect": "effect_on_condition",
     "effect_str": "EOC_VITAKIN_STOP_BLEEDING_EOC",
     "shape": "blast",
@@ -99,69 +91,9 @@
     "base_energy_cost": 3000,
     "final_energy_cost": 750,
     "energy_increment": -125,
-    "base_casting_time": 50,
-    "final_casting_time": 20,
-    "casting_time_increment": -3
-  },
-  {
-    "id": "vita_stop_bleeding_01",
-    "type": "SPELL",
-    "name": { "str": "[Ψ]Staunch Wound #1", "//~": "NO_I18N" },
-    "description": {
-      "str": "The first of the Staunch Wound spells.  This summons a low-power bandage--it's a bug if you have it.",
-      "//~": "NO_I18N"
-    },
-    "valid_targets": [ "self" ],
-    "skill": "metaphysics",
-    "teachable": false,
-    "flags": [ "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "NO_EXPLOSION_SFX" ],
-    "effect": "spawn_item",
-    "effect_str": "vita_bandage_01",
-    "shape": "blast",
-    "min_damage": 1,
-    "max_damage": 1,
-    "min_duration": 200,
-    "max_duration": 200
-  },
-  {
-    "id": "vita_stop_bleeding_02",
-    "type": "SPELL",
-    "name": { "str": "[Ψ]Staunch Wound #2", "//~": "NO_I18N" },
-    "description": {
-      "str": "The first of the Staunch Wound spells.  This summons a medium-power bandage--it's a bug if you have it.",
-      "//~": "NO_I18N"
-    },
-    "valid_targets": [ "self" ],
-    "skill": "metaphysics",
-    "teachable": false,
-    "flags": [ "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "NO_EXPLOSION_SFX" ],
-    "effect": "spawn_item",
-    "effect_str": "vita_bandages_02",
-    "shape": "blast",
-    "min_damage": 1,
-    "max_damage": 1,
-    "min_duration": 200,
-    "max_duration": 200
-  },
-  {
-    "id": "vita_stop_bleeding_03",
-    "type": "SPELL",
-    "name": { "str": "[Ψ]Staunch Wound #3", "//~": "NO_I18N" },
-    "description": {
-      "str": "The first of the Staunch Wound spells.  This summons a high-power bandage--it's a bug if you have it.",
-      "//~": "NO_I18N"
-    },
-    "valid_targets": [ "self" ],
-    "skill": "metaphysics",
-    "teachable": false,
-    "flags": [ "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "NO_EXPLOSION_SFX" ],
-    "effect": "spawn_item",
-    "effect_str": "vita_bandages_03",
-    "shape": "blast",
-    "min_damage": 1,
-    "max_damage": 1,
-    "min_duration": 200,
-    "max_duration": 200
+    "base_casting_time": 3000,
+    "final_casting_time": 500,
+    "casting_time_increment": -50
   },
   {
     "id": "vita_concentrated_healing",
@@ -176,18 +108,18 @@
     "skill": "metaphysics",
     "flags": [ "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_DURATION", "NO_EXPLOSION_SFX" ],
     "difficulty": 2,
-    "max_level": { "math": [ "int_to_level(1)" ] },
+    "max_level": { "math": [ "mom_vitakinesis_max_power_formula()" ] },
     "effect": "effect_on_condition",
     "effect_str": "EOC_VITAKIN_CONCENTRATED_HEALING_INITIATE",
     "shape": "blast",
     "min_duration": {
       "math": [
-        "( ( (u_spell_level('vita_concentrated_healing') + u_spell_level('vita_concentrated_healing_knack') ) * 7300) + 46300) * (scaling_factor(u_val('intelligence') ) ) * u_nether_attunement_power_scaling"
+        "( ( (u_spell_level('vita_concentrated_healing') + u_spell_level('vita_concentrated_healing_knack') ) * 7300) + 46300) * psionic_power_modifiers()"
       ]
     },
     "max_duration": {
       "math": [
-        "( ( (u_spell_level('vita_concentrated_healing') + u_spell_level('vita_concentrated_healing_knack') ) * 28400) + 103400) * (scaling_factor(u_val('intelligence') ) ) * u_nether_attunement_power_scaling"
+        "( ( (u_spell_level('vita_concentrated_healing') + u_spell_level('vita_concentrated_healing_knack') ) * 28400) + 103400) * psionic_power_modifiers()"
       ]
     },
     "base_energy_cost": {
@@ -214,32 +146,16 @@
     "skill": "metaphysics",
     "flags": [ "PSIONIC", "SILENT", "TOUCH_REQUIRED", "NO_LEGS", "RANDOM_DURATION", "NO_EXPLOSION_SFX" ],
     "difficulty": 3,
-    "max_level": { "math": [ "int_to_level(1)" ] },
+    "max_level": { "math": [ "mom_vitakinesis_max_power_formula()" ] },
     "effect": "attack",
     "effect_str": "effect_vitakin_hurt",
     "shape": "blast",
     "damage_type": "biological",
-    "min_dot": {
-      "math": [
-        "min( ( ( (u_spell_level('vita_hurt_touch') * 0.002) + 0.03) * (scaling_factor(u_val('intelligence') ) ) * u_nether_attunement_power_scaling), 0.1)"
-      ]
-    },
-    "max_dot": {
-      "math": [
-        "min( ( ( (u_spell_level('vita_hurt_touch') * 0.002) + 0.03) * (scaling_factor(u_val('intelligence') ) ) * u_nether_attunement_power_scaling), 0.1)"
-      ]
-    },
+    "min_dot": { "math": [ "min( ( ( (u_spell_level('vita_hurt_touch') * 0.002) + 0.03) * psionic_power_modifiers()), 0.1)" ] },
+    "max_dot": { "math": [ "min( ( ( (u_spell_level('vita_hurt_touch') * 0.002) + 0.03) * psionic_power_modifiers()), 0.1)" ] },
     "min_range": 1,
-    "min_duration": {
-      "math": [
-        "( (u_spell_level('vita_hurt_touch') * 2900) + 1800) * (scaling_factor(u_val('intelligence') ) ) * u_nether_attunement_power_scaling"
-      ]
-    },
-    "max_duration": {
-      "math": [
-        "( (u_spell_level('vita_hurt_touch') * 7800) + 6100) * (scaling_factor(u_val('intelligence') ) ) * u_nether_attunement_power_scaling"
-      ]
-    },
+    "min_duration": { "math": [ "( (u_spell_level('vita_hurt_touch') * 2900) + 1800) * psionic_power_modifiers()" ] },
+    "max_duration": { "math": [ "( (u_spell_level('vita_hurt_touch') * 7800) + 6100) * psionic_power_modifiers()" ] },
     "base_energy_cost": 2000,
     "final_energy_cost": 950,
     "energy_increment": -65,
@@ -261,21 +177,13 @@
     "skill": "metaphysics",
     "flags": [ "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_DURATION", "NO_EXPLOSION_SFX" ],
     "difficulty": 3,
-    "max_level": { "math": [ "int_to_level(1)" ] },
+    "max_level": { "math": [ "mom_vitakinesis_max_power_formula()" ] },
     "effect": "attack",
     "effect_str": "effect_vita_health",
     "shape": "blast",
     "min_range": 1,
-    "min_duration": {
-      "math": [
-        "( (u_spell_level('vita_health_power_ally') * 2100) + 35400) * (scaling_factor(u_val('intelligence') ) ) * u_nether_attunement_power_scaling"
-      ]
-    },
-    "max_duration": {
-      "math": [
-        "( (u_spell_level('vita_health_power_ally') * 29800) + 155000) * (scaling_factor(u_val('intelligence') ) ) * u_nether_attunement_power_scaling"
-      ]
-    },
+    "min_duration": { "math": [ "( (u_spell_level('vita_health_power_ally') * 2100) + 35400) * psionic_power_modifiers()" ] },
+    "max_duration": { "math": [ "( (u_spell_level('vita_health_power_ally') * 29800) + 155000) * psionic_power_modifiers()" ] },
     "base_energy_cost": 4000,
     "final_energy_cost": 2000,
     "energy_increment": -75,
@@ -298,17 +206,17 @@
     "flags": [ "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "NO_EXPLOSION_SFX" ],
     "shape": "blast",
     "difficulty": 3,
-    "max_level": { "math": [ "int_to_level(1)" ] },
+    "max_level": { "math": [ "mom_vitakinesis_max_power_formula()" ] },
     "effect": "effect_on_condition",
     "effect_str": "EOC_VITAKIN_DEXTOXIFICATION_CHECK_1",
     "min_duration": {
       "math": [
-        "( ( (u_spell_level('vita_remove_poison') + u_spell_level('vita_remove_poison_knack') ) * 400) + 15600) * (scaling_factor(u_val('intelligence') ) ) * u_nether_attunement_power_scaling"
+        "( ( (u_spell_level('vita_remove_poison') + u_spell_level('vita_remove_poison_knack') ) * 400) + 15600) * psionic_power_modifiers()"
       ]
     },
     "max_duration": {
       "math": [
-        "( ( (u_spell_level('vita_remove_poison') + u_spell_level('vita_remove_poison_knack') ) * 3200) + 41800) * (scaling_factor(u_val('intelligence') ) ) * u_nether_attunement_power_scaling"
+        "( ( (u_spell_level('vita_remove_poison') + u_spell_level('vita_remove_poison_knack') ) * 3200) + 41800) * psionic_power_modifiers()"
       ]
     },
     "base_energy_cost": 3500,
@@ -331,7 +239,7 @@
     "skill": "metaphysics",
     "flags": [ "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_DAMAGE" ],
     "difficulty": 4,
-    "max_level": { "math": [ "int_to_level(1)" ] },
+    "max_level": { "math": [ "mom_vitakinesis_max_power_formula()" ] },
     "effect": "effect_on_condition",
     "effect_str": "EOC_VITAKIN_SLEEP",
     "shape": "blast",
@@ -342,7 +250,7 @@
     "id": "vita_cure_disease",
     "type": "SPELL",
     "name": "[Ψ]Immunostimulus (C)",
-    "description": "Kick your immune system into overdrive in order to overcome any illnesses you may be suffering from.\n\nThis power <color_yellow>is maintained by concentration</color> and <color_red>may fail</color> if <color_yellow>concentration is interrupted</color>.",
+    "description": "Kick your immune system into overdrive in order to overcome any illnesses you may be suffering from.  It can also clean your wounds.\n\nThis power <color_yellow>is maintained by concentration</color> and <color_red>may fail</color> if <color_yellow>concentration is interrupted</color>.",
     "message": "",
     "teachable": false,
     "valid_targets": [ "self" ],
@@ -351,18 +259,18 @@
     "skill": "metaphysics",
     "flags": [ "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_DURATION", "NO_EXPLOSION_SFX" ],
     "difficulty": 4,
-    "max_level": { "math": [ "int_to_level(1)" ] },
+    "max_level": { "math": [ "mom_vitakinesis_max_power_formula()" ] },
     "effect": "effect_on_condition",
     "effect_str": "EOC_VITAKIN_CURE_DISEASE_INITIATE",
     "shape": "blast",
     "min_duration": {
       "math": [
-        "( ( (u_spell_level('vita_cure_disease') + u_spell_level('vita_cure_disease_knack') ) * 4800) + 114800) * (scaling_factor(u_val('intelligence') ) ) * u_nether_attunement_power_scaling"
+        "( ( (u_spell_level('vita_cure_disease') + u_spell_level('vita_cure_disease_knack') ) * 4800) + 114800) * psionic_power_modifiers()"
       ]
     },
     "max_duration": {
       "math": [
-        "( ( (u_spell_level('vita_cure_disease') + u_spell_level('vita_cure_disease_knack') ) * 31100) + 283400) * (scaling_factor(u_val('intelligence') ) ) * u_nether_attunement_power_scaling"
+        "( ( (u_spell_level('vita_cure_disease') + u_spell_level('vita_cure_disease_knack') ) * 31100) + 283400) * psionic_power_modifiers()"
       ]
     },
     "base_energy_cost": {
@@ -389,7 +297,7 @@
     "skill": "metaphysics",
     "flags": [ "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "NO_EXPLOSION_SFX" ],
     "difficulty": 5,
-    "max_level": { "math": [ "int_to_level(1)" ] },
+    "max_level": { "math": [ "mom_vitakinesis_max_power_formula()" ] },
     "effect": "effect_on_condition",
     "effect_str": "EOC_VITAKIN_STOP_INFECTION_SWITCH",
     "shape": "blast",
@@ -461,6 +369,36 @@
     "max_duration": 200
   },
   {
+    "id": "vita_increased_hp",
+    "type": "SPELL",
+    "name": "[Ψ]Augment Durability (C)",
+    "description": "Increase your overall resilience against damage, allowing you to continue functioning for longer in the face of injury.\n\nThis power <color_yellow>is maintained by concentration</color> and <color_red>may fail</color> if <color_yellow>concentration is interrupted</color>.",
+    "message": "",
+    "teachable": false,
+    "valid_targets": [ "self" ],
+    "spell_class": "VITAKINETIC",
+    "magic_type": "mom_psionics",
+    "skill": "metaphysics",
+    "flags": [ "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_DURATION", "NO_EXPLOSION_SFX" ],
+    "difficulty": 5,
+    "max_level": { "math": [ "mom_vitakinesis_max_power_formula()" ] },
+    "effect": "effect_on_condition",
+    "effect_str": "EOC_VITAKIN_INCREASED_HP_INITIATE",
+    "shape": "blast",
+    "min_duration": { "math": [ "( ( u_spell_level('vita_increased_hp') * 28165) + 108450) * psionic_power_modifiers()" ] },
+    "max_duration": { "math": [ "( ( u_spell_level('vita_increased_hp') * 68196) + 290842) * psionic_power_modifiers()" ] },
+    "base_energy_cost": {
+      "math": [
+        "u_effect_intensity('effect_vita_increase_hp') > -1 ? 0 : max( (6500 - ( u_spell_level('vita_increased_hp') * 150) ), 3250)"
+      ]
+    },
+    "base_casting_time": {
+      "math": [
+        "u_effect_intensity('effect_vita_increased_hp') > -1 ? 10 : max( (125 - ( u_spell_level('vita_increased_hp') * 6)), 50)"
+      ]
+    }
+  },
+  {
     "id": "vita_healing_trance",
     "type": "SPELL",
     "name": "[Ψ]Revitalizing Meditation",
@@ -473,7 +411,7 @@
     "skill": "metaphysics",
     "flags": [ "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_DAMAGE" ],
     "difficulty": 6,
-    "max_level": { "math": [ "int_to_level(1)" ] },
+    "max_level": { "math": [ "mom_vitakinesis_max_power_formula()" ] },
     "effect": "effect_on_condition",
     "effect_str": "EOC_VITAKIN_HEALING_TRANCE",
     "shape": "blast",
@@ -493,33 +431,17 @@
     "skill": "metaphysics",
     "flags": [ "PSIONIC", "SILENT", "TOUCH_REQUIRED", "NO_LEGS", "RANDOM_DAMAGE", "RANDOM_DURATION", "NO_EXPLOSION_SFX" ],
     "difficulty": 6,
-    "max_level": { "math": [ "int_to_level(1)" ] },
+    "max_level": { "math": [ "mom_vitakinesis_max_power_formula()" ] },
     "effect": "attack",
     "shape": "blast",
     "damage_type": "biological",
-    "min_damage": {
-      "math": [
-        "( (u_spell_level('vita_attack_touch') * 2) + 12) * (scaling_factor(u_val('intelligence') ) ) * u_nether_attunement_power_scaling"
-      ]
-    },
-    "max_damage": {
-      "math": [
-        "( (u_spell_level('vita_attack_touch') * 4) + 35) * (scaling_factor(u_val('intelligence') ) ) * u_nether_attunement_power_scaling"
-      ]
-    },
+    "min_damage": { "math": [ "( (u_spell_level('vita_attack_touch') * 2) + 12) * psionic_power_modifiers()" ] },
+    "max_damage": { "math": [ "( (u_spell_level('vita_attack_touch') * 4) + 35) * psionic_power_modifiers()" ] },
     "min_dot": 1,
     "max_dot": 1,
     "min_range": 1,
-    "min_duration": {
-      "math": [
-        "( (u_spell_level('vita_attack_touch') * 50) + 400) * (scaling_factor(u_val('intelligence') ) ) * u_nether_attunement_power_scaling"
-      ]
-    },
-    "max_duration": {
-      "math": [
-        "( (u_spell_level('vita_attack_touch') * 150) + 800) * (scaling_factor(u_val('intelligence') ) ) * u_nether_attunement_power_scaling"
-      ]
-    },
+    "min_duration": { "math": [ "( (u_spell_level('vita_attack_touch') * 50) + 400) * psionic_power_modifiers()" ] },
+    "max_duration": { "math": [ "( (u_spell_level('vita_attack_touch') * 150) + 800) * psionic_power_modifiers()" ] },
     "base_energy_cost": 6000,
     "final_energy_cost": 2350,
     "energy_increment": -115,
@@ -541,7 +463,7 @@
     "skill": "metaphysics",
     "flags": [ "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_DURATION", "NO_EXPLOSION_SFX" ],
     "difficulty": 6,
-    "max_level": { "math": [ "int_to_level(1)" ] },
+    "max_level": { "math": [ "mom_vitakinesis_max_power_formula()" ] },
     "effect": "effect_on_condition",
     "effect_str": "EOC_VITAKIN_RAD_PURGE",
     "shape": "blast",
@@ -563,7 +485,7 @@
     "skill": "metaphysics",
     "flags": [ "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "NO_EXPLOSION_SFX" ],
     "difficulty": 7,
-    "max_level": { "math": [ "int_to_level(1)" ] },
+    "max_level": { "math": [ "mom_vitakinesis_max_power_formula()" ] },
     "effect": "attack",
     "effect_str": "cureall",
     "extra_effects": [ { "id": "vita_blood_purge_no_mutagens", "hit_self": true } ],
@@ -574,6 +496,32 @@
     "base_casting_time": 250,
     "final_casting_time": 100,
     "casting_time_increment": -8
+  },
+  {
+    "id": "vita_no_need_for_sleep",
+    "type": "SPELL",
+    "name": "[Ψ]Selective Autosomnia",
+    "description": "You can selectively allow portions of your brain to sleep, allowing you to receive all the benefits of sleep without the disadvantages of complete unconsciousness.  This does make it slightly harder for you to focus, however.\n\nThis power <color_yellow>is maintained by concentration</color> and <color_red>may fail</color> if <color_yellow>concentration is interrupted</color>.\n\nThis power <color_red>cannot be used</color> together with the Telepathic power Concentration Trance.",
+    "message": "",
+    "teachable": false,
+    "valid_targets": [ "self" ],
+    "spell_class": "VITAKINETIC",
+    "magic_type": "mom_psionics",
+    "skill": "metaphysics",
+    "flags": [ "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_DURATION", "NO_EXPLOSION_SFX" ],
+    "shape": "blast",
+    "difficulty": 7,
+    "max_level": { "math": [ "mom_vitakinesis_max_power_formula()" ] },
+    "effect": "effect_on_condition",
+    "effect_str": "EOC_VITAKIN_NO_NEED_FOR_SLEEP_INITIATE",
+    "min_duration": { "math": [ "( ( u_spell_level('vita_no_need_for_sleep') * 34000) + 195000) * psionic_power_modifiers()" ] },
+    "max_duration": { "math": [ "( ( u_spell_level('vita_no_need_for_sleep') * 79000) + 418000) * psionic_power_modifiers()" ] },
+    "base_energy_cost": 9500,
+    "final_energy_cost": 5550,
+    "energy_increment": -205,
+    "base_casting_time": 150,
+    "final_casting_time": 50,
+    "casting_time_increment": -5
   },
   {
     "id": "vita_blood_purge_no_mutagens",
@@ -602,7 +550,7 @@
     "skill": "metaphysics",
     "flags": [ "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "NO_EXPLOSION_SFX" ],
     "difficulty": 8,
-    "max_level": { "math": [ "int_to_level(1)" ] },
+    "max_level": { "math": [ "mom_vitakinesis_max_power_formula()" ] },
     "effect": "effect_on_condition",
     "effect_str": "EOC_VITAKIN_BANISH_ILLNESS_SELECTOR",
     "shape": "blast",
@@ -622,20 +570,12 @@
     "skill": "metaphysics",
     "flags": [ "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "NO_EXPLOSION_SFX" ],
     "difficulty": 9,
-    "max_level": { "math": [ "int_to_level(1)" ] },
+    "max_level": { "math": [ "mom_vitakinesis_max_power_formula()" ] },
     "effect": "effect_on_condition",
     "effect_str": "EOC_VITAKIN_SUPER_HEAL_INITIATE",
     "shape": "blast",
-    "min_duration": {
-      "math": [
-        "( (u_spell_level('vita_super_heal') * 2900) + 14600) * (scaling_factor(u_val('intelligence') ) ) * u_nether_attunement_power_scaling"
-      ]
-    },
-    "max_duration": {
-      "math": [
-        "( (u_spell_level('vita_super_heal') * 11000) + 37200) * (scaling_factor(u_val('intelligence') ) ) * u_nether_attunement_power_scaling"
-      ]
-    },
+    "min_duration": { "math": [ "( (u_spell_level('vita_super_heal') * 2900) + 14600) * psionic_power_modifiers()" ] },
+    "max_duration": { "math": [ "( (u_spell_level('vita_super_heal') * 11000) + 37200) * psionic_power_modifiers()" ] },
     "base_energy_cost": {
       "math": [
         "u_effect_intensity('effect_vita_super_heal') > -1 ? 0 : max((10000 - (u_spell_level('vita_super_heal') * 150)), 6500)"
@@ -656,20 +596,12 @@
     "skill": "metaphysics",
     "flags": [ "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "NO_EXPLOSION_SFX" ],
     "difficulty": 10,
-    "max_level": { "math": [ "int_to_level(1)" ] },
+    "max_level": { "math": [ "mom_vitakinesis_max_power_formula()" ] },
     "effect": "effect_on_condition",
     "effect_str": "EOC_VITAKIN_RESTORE_LIMB_SELECTOR",
     "shape": "blast",
-    "min_duration": {
-      "math": [
-        "( (u_spell_level('vita_limb_restore') * 3000) + 20000) * (scaling_factor(u_val('intelligence') ) ) * u_nether_attunement_power_scaling"
-      ]
-    },
-    "max_duration": {
-      "math": [
-        "( (u_spell_level('vita_limb_restore') * 6000) + 35000) * (scaling_factor(u_val('intelligence') ) ) * u_nether_attunement_power_scaling"
-      ]
-    },
+    "min_duration": { "math": [ "( (u_spell_level('vita_limb_restore') * 3000) + 20000) * psionic_power_modifiers()" ] },
+    "max_duration": { "math": [ "( (u_spell_level('vita_limb_restore') * 6000) + 35000) * psionic_power_modifiers()" ] },
     "base_energy_cost": 10000,
     "final_energy_cost": 8000,
     "energy_increment": -150,
@@ -688,21 +620,13 @@
     "skill": "metaphysics",
     "flags": [ "PSIONIC", "SILENT", "TOUCH_REQUIRED", "NO_LEGS", "RANDOM_DAMAGE", "RANDOM_DURATION", "NO_EXPLOSION_SFX" ],
     "difficulty": 9,
-    "max_level": { "math": [ "int_to_level(1)" ] },
+    "max_level": { "math": [ "mom_vitakinesis_max_power_formula()" ] },
     "effect": "effect_on_condition",
     "effect_str": "EOC_VITAKIN_DEGENERATING_TOUCH",
     "shape": "blast",
     "min_range": 1,
-    "min_duration": {
-      "math": [
-        "30 - ( (u_spell_level('vita_degenerating_touch') ) * scaling_factor(u_val('intelligence') ) * u_nether_attunement_power_scaling )"
-      ]
-    },
-    "max_duration": {
-      "math": [
-        "75 - ( (u_spell_level('vita_degenerating_touch') * 2 ) * scaling_factor(u_val('intelligence') ) * u_nether_attunement_power_scaling )"
-      ]
-    },
+    "min_duration": { "math": [ "30 - ( (u_spell_level('vita_degenerating_touch') ) * psionic_power_modifiers() )" ] },
+    "max_duration": { "math": [ "75 - ( (u_spell_level('vita_degenerating_touch') * 2 ) * psionic_power_modifiers() )" ] },
     "base_energy_cost": 8500,
     "final_energy_cost": 4500,
     "energy_increment": -250,
@@ -762,20 +686,12 @@
     "skill": "metaphysics",
     "flags": [ "PSIONIC", "SILENT", "NO_HANDS", "NO_LEGS", "RANDOM_DURATION", "NO_EXPLOSION_SFX" ],
     "difficulty": 10,
-    "max_level": { "math": [ "int_to_level(1)" ] },
+    "max_level": { "math": [ "mom_vitakinesis_max_power_formula()" ] },
     "effect": "effect_on_condition",
     "effect_str": "EOC_VITAKIN_RETURN_FROM_DEATH_INITIATE",
     "shape": "blast",
-    "min_duration": {
-      "math": [
-        "( (u_spell_level('vita_return_from_death') * 96200) + 397800) * (scaling_factor(u_val('intelligence') ) ) * u_nether_attunement_power_scaling"
-      ]
-    },
-    "max_duration": {
-      "math": [
-        "( (u_spell_level('vita_return_from_death') * 281900) + 1236000) * (scaling_factor(u_val('intelligence') ) ) * u_nether_attunement_power_scaling"
-      ]
-    },
+    "min_duration": { "math": [ "( (u_spell_level('vita_return_from_death') * 96200) + 397800) * psionic_power_modifiers()" ] },
+    "max_duration": { "math": [ "( (u_spell_level('vita_return_from_death') * 281900) + 1236000) * psionic_power_modifiers()" ] },
     "base_energy_cost": {
       "math": [
         "u_effect_intensity('effect_vita_return_from_death') > -1 ? 0 : max((9000 - (u_spell_level('vita_return_from_death') * 125)), 6000)"

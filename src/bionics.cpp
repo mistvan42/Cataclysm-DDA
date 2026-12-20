@@ -5,7 +5,6 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
-#include <forward_list>
 #include <functional>
 #include <iterator>
 #include <list>
@@ -36,7 +35,6 @@
 #include "dialogue.h"
 #include "dialogue_helpers.h"
 #include "dispersion.h"
-#include "effect.h"
 #include "effect_on_condition.h"
 #include "effect_source.h"
 #include "enums.h"
@@ -49,7 +47,6 @@
 #include "game.h"
 #include "generic_factory.h"
 #include "handle_liquid.h"
-#include "inventory.h"
 #include "item.h"
 #include "item_location.h"
 #include "itype.h"
@@ -63,7 +60,6 @@
 #include "monster.h"
 #include "mutation.h"
 #include "npc.h"
-#include "options.h"
 #include "output.h"
 #include "overmap_ui.h"
 #include "overmapbuffer.h"
@@ -85,6 +81,7 @@
 #include "value_ptr.h"
 #include "vehicle.h"
 #include "viewer.h"
+#include "visitable.h"
 #include "vpart_position.h"
 #include "weather.h"
 #include "weather_gen.h"
@@ -107,7 +104,6 @@ static const bionic_id bio_lighter( "bio_lighter" );
 static const bionic_id bio_lockpick( "bio_lockpick" );
 static const bionic_id bio_magnet( "bio_magnet" );
 static const bionic_id bio_meteorologist( "bio_meteorologist" );
-static const bionic_id bio_nanobots( "bio_nanobots" );
 static const bionic_id bio_painkiller( "bio_painkiller" );
 static const bionic_id bio_radscrubber( "bio_radscrubber" );
 static const bionic_id bio_remote( "bio_remote" );
@@ -121,7 +117,6 @@ static const damage_type_id damage_bash( "bash" );
 
 static const efftype_id effect_assisted( "assisted" );
 static const efftype_id effect_asthma( "asthma" );
-static const efftype_id effect_bleed( "bleed" );
 static const efftype_id effect_heating_bionic( "heating_bionic" );
 static const efftype_id effect_narcosis( "narcosis" );
 static const efftype_id effect_operating( "operating" );
@@ -139,7 +134,9 @@ static const itype_id itype_water_clean( "water_clean" );
 static const json_character_flag json_flag_BIONIC_ARMOR_INTERFACE( "BIONIC_ARMOR_INTERFACE" );
 static const json_character_flag json_flag_BIONIC_FAULTY( "BIONIC_FAULTY" );
 static const json_character_flag json_flag_BIONIC_GUN( "BIONIC_GUN" );
+static const json_character_flag json_flag_BIONIC_LIMB( "BIONIC_LIMB" );
 static const json_character_flag json_flag_BIONIC_POWER_SOURCE( "BIONIC_POWER_SOURCE" );
+static const json_character_flag json_flag_BIONIC_REMOVABLE( "BIONIC_REMOVABLE" );
 static const json_character_flag json_flag_BIONIC_TOGGLED( "BIONIC_TOGGLED" );
 static const json_character_flag json_flag_BIONIC_WEAPON( "BIONIC_WEAPON" );
 static const json_character_flag json_flag_ENHANCED_VISION( "ENHANCED_VISION" );
@@ -218,8 +215,9 @@ void bionic::initialize_pseudo_items( bool create_weapon )
             item pseudo( id );
             if( !pseudo.has_flag( flag_INTEGRATED ) ) {
                 pseudo.set_flag( flag_PSEUDO );
+                // integrated items already get worn in add_bionic, we don't need another copy
+                passive_pseudo_items.emplace_back( pseudo );
             }
-            passive_pseudo_items.emplace_back( pseudo );
         }
     }
 
@@ -343,6 +341,7 @@ void bionic_data::load( const JsonObject &jsobj, std::string_view src )
     optional( jsobj, was_loaded, "learned_spells", learned_spells );
     optional( jsobj, was_loaded, "learned_proficiencies", proficiencies );
     optional( jsobj, was_loaded, "canceled_mutations", canceled_mutations );
+    optional( jsobj, was_loaded, "replaced_bodyparts", replaced_bodyparts );
     optional( jsobj, was_loaded, "mutation_conflicts", mutation_conflicts );
     optional( jsobj, was_loaded, "give_mut_on_removal", give_mut_on_removal );
     optional( jsobj, was_loaded, "included_bionics", included_bionics );
@@ -364,6 +363,10 @@ void bionic_data::load( const JsonObject &jsobj, std::string_view src )
 
     optional( jsobj, was_loaded, "deactivated_close_ui", deactivated_close_ui, false );
 
+    optional( jsobj, was_loaded, "activate_remove_cbm", activate_remove_cbm, false );
+    if( activate_remove_cbm ) {
+        activated_close_ui = true;
+    }
     for( JsonValue jv : jsobj.get_array( "activated_eocs" ) ) {
         activated_eocs.push_back( effect_on_conditions::load_inline_eoc( jv, src ) );
     }
@@ -418,6 +421,7 @@ void bionic_data::load( const JsonObject &jsobj, std::string_view src )
     }
 
     activated = has_flag( json_flag_BIONIC_TOGGLED ) ||
+                has_flag( json_flag_BIONIC_REMOVABLE ) ||
                 has_flag( json_flag_BIONIC_GUN ) ||
                 power_activate > 0_kJ ||
                 spell_on_activate ||
@@ -721,6 +725,7 @@ void npc::check_or_use_weapon_cbm( const bionic_id &cbm_id )
 //
 // Well, because like diseases, which are also in a Big Switch, bionics don't
 // share functions....
+
 bool Character::activate_bionic( bionic &bio, bool eff_only, bool *close_bionics_ui )
 {
     const bool mounted = is_mounted();
@@ -728,6 +733,31 @@ bool Character::activate_bionic( bionic &bio, bool eff_only, bool *close_bionics
         add_msg( m_info, _( "Your %s is shorting out and can't be activated." ),
                  bio.info().name );
         return false;
+    }
+
+    if( !eff_only && bio.info().activate_remove_cbm ) {
+        // Close bionics UI if caller requested it
+        if( close_bionics_ui ) {
+            *close_bionics_ui = true;
+        }
+
+        int difficulty = 12;
+        if( item::type_is_defined( bio.id->itype() ) ) {
+            const itype *type = item::find_type( bio.id->itype() );
+            if( type->bionic ) {
+                difficulty = type->bionic->difficulty;
+            }
+        }
+
+        const int success_positive = 1;
+        const int pl_skill_big = INT_MAX / 4;
+
+        perform_uninstall( bio, difficulty, success_positive, pl_skill_big );
+
+        bio_flag_cache.clear();
+        calc_encumbrance();
+
+        return true;
     }
 
     // eff_only means only do the effect without messing with stats or displaying messages
@@ -913,7 +943,16 @@ bool Character::activate_bionic( bionic &bio, bool eff_only, bool *close_bionics
         conduct_blood_analysis();
     } else if( bio.id == bio_torsionratchet ) {
         add_msg_activate();
-        add_msg_if_player( m_info, _( "Your torsion ratchet locks onto your joints." ) );
+        bool has_bionic_limbs = false;
+        for( const bodypart_id &bp : get_all_body_parts() ) {
+            if( bp->has_flag( json_flag_BIONIC_LIMB ) ) {
+                has_bionic_limbs = true;
+            }
+        }
+        add_msg_if_player( m_info, _( "Your torsion ratchets lock onto your joints." ) );
+        if( has_bionic_limbs ) {
+            add_msg_if_player( m_bad, _( "Your torsion ratchets are straining your bionic limbs!" ) );
+        }
     } else if( bio.id == bio_jointservo ) {
         add_msg_activate();
         add_msg_if_player( m_info, _( "You can now run faster, assisted by joint servomotors." ) );
@@ -964,7 +1003,7 @@ bool Character::activate_bionic( bionic &bio, bool eff_only, bool *close_bionics
                                   colorize( it.tname(), it.color_in_inventory() ) ) ) {
                         item water( itype_water_clean, calendar::turn, avail );
                         water.set_item_temperature( it.temperature );
-                        if( liquid_handler::consume_liquid( water ) ) {
+                        if( liquid_handler::handle_liquid( liquid_wrapper( water ), std::nullopt, 1 ) ) {
                             add_msg_activate();
                             extracted = true;
                             it.set_var( "remaining_water", water.charges );
@@ -1089,7 +1128,9 @@ bool Character::activate_bionic( bionic &bio, bool eff_only, bool *close_bionics
                 ctr = item( itype_radiocontrol, calendar::turn_zero );
             }
             ctr.charges = units::to_kilojoule( get_power_level() );
-            int power_use = invoke_item( &ctr );
+            item_location loc( *this, &ctr );
+            invoke_item( loc );
+            int power_use = ctr.type->tool->charges_per_use;
             mod_power_level( units::from_kilojoule( static_cast<std::int64_t>( -power_use ) ) );
             bio.powered = ctr.active;
         } else {
@@ -1175,6 +1216,7 @@ bool Character::activate_bionic( bionic &bio, bool eff_only, bool *close_bionics
 
     return true;
 }
+
 
 ret_val<void> Character::can_deactivate_bionic( bionic &bio, bool eff_only ) const
 {
@@ -1636,42 +1678,6 @@ void Character::process_bionic( bionic &bio )
             add_msg_if_player( m_warning, _( "Your %s has lost connection and is turning off." ),
                                bio.info().name );
         }
-    } else if( bio.id == bio_nanobots ) {
-        std::forward_list<bodypart_id> bleeding_bp_parts;
-        for( const bodypart_id &bp : get_all_body_parts() ) {
-            if( has_effect( effect_bleed, bp.id() ) ) {
-                bleeding_bp_parts.push_front( bp );
-            }
-        }
-        std::vector<bodypart_id> damaged_hp_parts;
-        for( const std::pair<const bodypart_str_id, bodypart> &part : get_body() ) {
-            const int hp_cur = part.second.get_hp_cur();
-            if( hp_cur > 0 && hp_cur < part.second.get_hp_max() ) {
-                damaged_hp_parts.push_back( part.first.id() );
-            }
-        }
-        if( damaged_hp_parts.empty() && bleeding_bp_parts.empty() ) {
-            // Nothing to heal. Return the consumed power and exit early
-            mod_power_level( cost );
-            return;
-        }
-        for( const bodypart_id &i : bleeding_bp_parts ) {
-            // effectively reduces by 1 intensity level
-            if( get_stored_kcal() >= 15 ) {
-                get_effect( effect_bleed, i ).mod_duration( -get_effect( effect_bleed, i ).get_int_dur_factor() );
-                mod_stored_kcal( -15 );
-            } else {
-                bleeding_bp_parts.clear();
-                break;
-            }
-        }
-        if( calendar::once_every( 60_turns ) ) {
-            if( get_stored_kcal() >= 5 && !damaged_hp_parts.empty() ) {
-                const bodypart_id part_to_heal = damaged_hp_parts[ rng( 0, damaged_hp_parts.size() - 1 ) ];
-                heal( part_to_heal, 1 );
-                mod_stored_kcal( -5 );
-            }
-        }
     } else if( bio.id == bio_painkiller ) {
         const int pkill = get_painkiller();
         const int pain = get_pain();
@@ -1922,7 +1928,7 @@ bool Character::has_enough_anesth( const itype &cbm, Character &patient ) const
     const requirement_data req_anesth = *requirement_data_anesthetic *
                                         cbm.bionic->difficulty * 2 * weight;
 
-    return req_anesth.can_make_with_inventory( crafting_inventory(), is_crafting_component );
+    return req_anesth.can_make_with_inventory( this, crafting_inventory(), is_crafting_component );
 }
 
 bool Character::has_enough_anesth( const itype &cbm ) const
@@ -1934,7 +1940,7 @@ bool Character::has_enough_anesth( const itype &cbm ) const
     const int weight = units::to_kilogram( bodyweight() ) / 10;
     const requirement_data req_anesth = *requirement_data_anesthetic *
                                         cbm.bionic->difficulty * 2 * weight;
-    if( !req_anesth.can_make_with_inventory( crafting_inventory(),
+    if( !req_anesth.can_make_with_inventory( this, crafting_inventory(),
             is_crafting_component ) ) {
         std::string buffer = _( "You don't have enough anesthetic to perform the installation." );
         buffer += "\n";
@@ -1965,7 +1971,7 @@ bool Character::has_installation_requirement( const bionic_id &bid ) const
         return false;
     }
 
-    if( !bid->installation_requirement->can_make_with_inventory( crafting_inventory(),
+    if( !bid->installation_requirement->can_make_with_inventory( this, crafting_inventory(),
             is_crafting_component ) ) {
         std::string buffer = _( "You don't have the required components to perform the installation." );
         buffer += "\n";
@@ -2019,7 +2025,7 @@ int Character::bionics_pl_skill( bool autodoc, int skill_level ) const
 
     float pl_skill;
     if( skill_level == -1 ) {
-        pl_skill = int_cur                                  * 4 +
+        pl_skill = get_int()                                  * 4 +
                    get_greater_skill_or_knowledge_level( most_important_skill )  * 4 +
                    get_greater_skill_or_knowledge_level( important_skill )       * 3 +
                    get_greater_skill_or_knowledge_level( least_important_skill ) * 1;
@@ -2098,9 +2104,41 @@ bool Character::can_uninstall_bionic( const bionic &bio, Character &installer, b
     }
 
     if( bio.id->cant_remove_reason.has_value() ) {
-        popup( string_format( bio.id->cant_remove_reason.value().translated(), disp_name( true ),
+        std::string possessive_name;
+        if( is_avatar() ) {
+            possessive_name = _( "your" );
+        } else {
+            const std::string profession = disp_profession();
+            possessive_name = profession.empty() ? string_format( _( "%1$s's" ), get_name() ) :
+                              string_format( _( "%1$s, %2$s's" ), get_name(), profession );
+        }
+        popup( string_format( bio.id->cant_remove_reason.value().translated(), possessive_name,
                               disp_name() ) );
         return false;
+    }
+
+    // warn a player that removing a limb removes CBMs that touch that limb
+    std::vector<std::string> dependent_bionics;
+    if( !bio.id->replaced_bodyparts.empty() ) {
+        for( const bionic_id &installed : get_bionics() ) {
+            if( installed == bio.id ) {
+                continue;
+            }
+            for( const bodypart_str_id &bp : bio.id->replaced_bodyparts ) {
+                if( installed->occupied_bodyparts.count( bp ) > 0 ) {
+                    dependent_bionics.push_back( installed->name.translated() );
+                    break;
+                }
+            }
+        }
+    }
+
+    if( !dependent_bionics.empty() ) {
+        if( !player_character.query_yn(
+                _( "Removing %s will also remove: %s" ), bio.id->name.translated(), string_join( dependent_bionics,
+                        ", " ) ) ) {
+            return false;
+        }
     }
 
     // removal of bionics adds +2 difficulty over installation
@@ -2180,6 +2218,49 @@ void Character::perform_uninstall( const bionic &bio, int difficulty, int succes
         add_msg( m_good, _( "Successfully removed %s." ), bio.id.obj().name );
         const bionic_id bio_id = bio.id;
         remove_bionic( bio );
+        // remove dependent bionics
+        std::vector<bionic> dependent_bionics;
+        for( const bionic &installed : *my_bionics ) {
+            if( installed.id == bio_id ) {
+                continue;
+            }
+
+            bool conflicts = false;
+
+            for( const bodypart_str_id &bp : bio_id->replaced_bodyparts ) {
+                if( installed.id->occupied_bodyparts.count( bp ) > 0 ) {
+                    conflicts = true;
+                    break;
+                }
+            }
+            if( conflicts ) {
+                dependent_bionics.push_back( installed );
+            }
+        }
+
+        for( const bionic &dependent : dependent_bionics ) {
+            if( !find_bionic_by_uid( dependent.get_uid() ) ) {
+                continue;
+            }
+            add_msg( m_neutral, _( "%s removed with %s." ), dependent.id->name.translated(),
+                     bio_id->name.translated() );
+            get_event_bus().send<event_type::removes_cbm>( getID(), dependent.id );
+            remove_bionic( dependent );
+            for( const trait_id &mid : dependent.id->give_mut_on_removal ) {
+                if( !has_trait( mid ) ) {
+                    set_mutation( mid );
+                }
+            }
+            item dependent_cbm( itype_burnt_out_bionic );
+            if( item::type_is_defined( dependent.id->itype() ) ) {
+                dependent_cbm = item( dependent.id->itype() );
+            }
+            dependent_cbm.set_flag( flag_FILTHY );
+            dependent_cbm.set_flag( flag_NO_STERILE );
+            dependent_cbm.set_flag( flag_NO_PACKED );
+            dependent_cbm.set_fault( fault_bionic_salvaged );
+            here.add_item( pos_bub(), dependent_cbm );
+        }
 
         // give us any muts it's supposed to (silently) if removed
         for( const trait_id &mid : bio_id->give_mut_on_removal ) {
@@ -2326,6 +2407,23 @@ ret_val<void> Character::is_installable( const item *it, const bool by_autodoc )
         return ret_val<void>::make_failure( _( "Superior version installed." ) );
     }
 
+    if( !bid->replaced_bodyparts.empty() ) {
+        std::vector<std::string> conflicts;
+        for( const bionic_id &installed : get_bionics() ) {
+            for( const bodypart_str_id &bp : bid->replaced_bodyparts ) {
+                if( installed->replaced_bodyparts.count( bp ) > 0 ) {
+                    conflicts.push_back( installed->name.translated() );
+                    break;
+                }
+            }
+        }
+
+        if( !conflicts.empty() ) {
+            return ret_val<void>::make_failure( _( "CBM conflicts with: %s." ), string_join( conflicts,
+                                                ", " ) );
+        }
+    }
+
     return ret_val<void>::make_success( std::string() );
 }
 
@@ -2451,7 +2549,7 @@ bool Character::install_bionics( const itype &type, Character &installer, bool a
         return true;
     }
     const std::string installer_name = installer.has_trait( trait_PROF_MED ) ||
-                                       installer.has_trait( trait_PROF_AUTODOC ) ? installer.disp_name( true ) : "NOT_MED";
+                                       installer.has_trait( trait_PROF_AUTODOC ) ? installer.disp_name() : "NOT_MED";
 
     assign_activity( bionic_operation_activity_actor( true, success, autodoc, pl_skill,
                      difficulty, bioid, upbio_uid, installer_name ) );
@@ -2528,8 +2626,7 @@ void Character::bionics_install_failure( const bionic_id &bid, const std::string
 
     if( installer != "NOT_MED" ) {
         //~"Complications" is USian medical-speak for "unintended damage from a medical procedure".
-        add_msg( m_neutral, _( "%s training helps to minimize the complications." ),
-                 installer );
+        add_msg( m_neutral, _( "Medical training helps to minimize the complications." ) );
         // In addition to the bonus, medical residents know enough OR protocol to avoid botching.
         // Take MD and be immune to faulty bionics.
         if( fail_type > 3 ) {
@@ -2669,8 +2766,9 @@ bool Character::has_any_bionic() const
 int Character::get_used_bionics_slots( const bodypart_id &bp ) const
 {
     int used_slots = 0;
+    const bodypart_str_id slot_bp = bp->similar_bodypart.value_or( bp->id );
     for( const bionic_id &bid : get_bionics() ) {
-        auto search = bid->occupied_bodyparts.find( bp.id() );
+        auto search = bid->occupied_bodyparts.find( slot_bp );
         if( search != bid->occupied_bodyparts.end() ) {
             used_slots += search->second;
         }
@@ -2682,9 +2780,6 @@ int Character::get_used_bionics_slots( const bodypart_id &bp ) const
 std::map<bodypart_id, int> Character::bionic_installation_issues( const bionic_id &bioid ) const
 {
     std::map<bodypart_id, int> issues;
-    if( !get_option < bool >( "CBM_SLOTS_ENABLED" ) ) {
-        return issues;
-    }
     for( const std::pair<const string_id<body_part_type>, size_t> &elem : bioid->occupied_bodyparts ) {
         const int lacked_slots = elem.second - get_free_bionics_slots( elem.first );
         if( lacked_slots > 0 ) {
@@ -2701,7 +2796,13 @@ int Character::get_total_bionics_slots( const bodypart_id &bp ) const
     for( const trait_id &mut : get_functioning_mutations() ) {
         mut_bio_slots += mut->bionic_slot_bonus( id );
     }
-    return bp->bionic_slots() + mut_bio_slots;
+    int similar_bio_slots = 0;
+    for( const bodypart_str_id &similar : id->get_all_combined_similar_bodyparts() ) {
+        if( similar->similar_bodypart == id && has_part( similar.id() ) ) {
+            similar_bio_slots += similar->bionic_slots();
+        }
+    }
+    return bp->bionic_slots() + mut_bio_slots + similar_bio_slots;
 }
 
 int Character::get_free_bionics_slots( const bodypart_id &bp ) const
@@ -2849,9 +2950,15 @@ void Character::remove_bionic( const bionic &bio )
     }
 
     for( const itype_id &popped_armor : bio.id->passive_pseudo_items ) {
-        remove_worn_items_with( [&]( item & armor ) {
+        std::list<item> removed_items = remove_worn_items_with( [&]( const item & armor ) {
             return armor.typeId() == popped_armor;
         } );
+
+        for( item &armor : removed_items ) {
+            if( armor.can_unload() ) {
+                armor.spill_contents( *this );
+            }
+        }
     }
 
     const bool has_enchantments = !bio.id->enchantments.empty();
@@ -3142,12 +3249,7 @@ void bionic::deserialize( const JsonObject &jo )
     invlet = jo.get_int( "invlet" );
     powered = jo.get_bool( "powered" );
 
-    //Remove After 0.G
-    if( jo.has_int( "charge" ) ) {
-        charge_timer = time_duration::from_turns( jo.get_int( "charge" ) );
-    } else {
-        jo.read( "charge_timer", charge_timer );
-    }
+    jo.read( "charge", charge_timer );
 
     if( jo.has_int( "incapacitated_time" ) ) {
         incapacitated_time = 1_turns * jo.get_int( "incapacitated_time" );
@@ -3341,19 +3443,20 @@ std::vector<item *> Character::get_cable_ups()
 
     // There is no way to check which cable is connected to which ups
     // So if there are multiple cables and some of them are only partially connected this may add wrong ups
-    for( item_location it : all_items_loc() ) {
+    visit_items( [&n, &stored_fuels]( item_location it ) {
         if( it->has_flag( flag_IS_UPS ) && it->get_var( "cable" ) == "plugged_in" &&
-            it->ammo_remaining( ) ) {
+            it->ammo_remaining() ) {
             stored_fuels.emplace_back( it.get_item() );
             n--;
         }
         if( n == 0 ) {
-            break;
+            return VisitResponse::ABORT;
         }
-    }
+        return VisitResponse::NEXT;
+    } );
 
     if( n > 0 && weapon.has_flag( flag_IS_UPS ) && weapon.get_var( "cable" ) == "plugged_in" &&
-        weapon.ammo_remaining( ) ) {
+        weapon.ammo_remaining() ) {
         stored_fuels.emplace_back( &weapon.first_ammo() );
     }
 
@@ -3373,15 +3476,16 @@ std::vector<item *> Character::get_cable_solar()
 
     // There is no way to check which cable is connected to which solar pack
     // So if there are multiple cables and some of them are only partially connected this may add wrong solar pack
-    for( item_location it : all_items_loc() ) {
+    visit_items( [&n, &solar_sources]( item_location it ) {
         if( it->has_flag( flag_SOLARPACK_ON ) && it->get_var( "cable" ) == "plugged_in" ) {
             solar_sources.emplace_back( it.get_item() );
             n--;
         }
         if( n == 0 ) {
-            break;
+            return VisitResponse::ABORT;
         }
-    }
+        return VisitResponse::NEXT;
+    } );
 
     if( n > 0 && weapon.has_flag( flag_SOLARPACK_ON ) && weapon.get_var( "cable" ) == "plugged_in" ) {
         solar_sources.emplace_back( &weapon );

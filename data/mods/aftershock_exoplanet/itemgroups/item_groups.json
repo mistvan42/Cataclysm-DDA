@@ -46,10 +46,11 @@
     }
   },
   {
-    "id": "camping",
+    "id": "camping_lighting_electric",
     "type": "item_group",
-    "copy-from": "camping",
-    "extend": { "items": [ [ "afs_atomic_light", 1 ] ] }
+    "subtype": "distribution",
+    "copy-from": "camping_lighting_electric",
+    "extend": { "entries": [ { "item": "afs_atomic_light", "prob": 1 } ] }
   },
   {
     "id": "drugdealer",
@@ -226,7 +227,6 @@
         [ "schematics_sciencebot", 10 ],
         [ "schematics_tankbot", 5 ],
         [ "schematics_tripod", 5 ],
-        [ "schematics_molebot", 20 ],
         [ "schematics_dispatch", 25 ],
         [ "schematics_dispatch_military", 20 ],
         [ "schematics_antimateriel", 20 ],
@@ -256,8 +256,9 @@
     "id": "tools_medical",
     "//": "extension of vanilla itemgroup",
     "type": "item_group",
+    "subtype": "collection",
     "copy-from": "tools_medical",
-    "extend": { "items": [ [ "bionic_maintenance_toolkit", 20 ] ] }
+    "extend": { "entries": [ { "item": "bionic_maintenance_toolkit", "prob": 20 } ] }
   },
   {
     "id": "surgery",
@@ -277,20 +278,6 @@
       { "item": "spring", "prob": 20 },
       { "item": "material_aluminium_ingot", "prob": 20 }
     ]
-  },
-  {
-    "id": "swat_gear",
-    "type": "item_group",
-    "copy-from": "swat_gear",
-    "extend": {
-      "items": [
-        { "item": "xlswat_armor", "prob": 12 },
-        { "item": "afs_military_vestxl", "prob": 9 },
-        { "item": "xlboots_combat", "prob": 15 },
-        { "item": "xlgloves_tactical", "prob": 10 },
-        { "item": "tripaw_xlgloves_tactical", "prob": 8 }
-      ]
-    }
   },
   {
     "id": "mil_armor",

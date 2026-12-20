@@ -22,10 +22,13 @@
 #include "map.h"
 #include "map_helpers.h"
 #include "map_scale_constants.h"
+#include "options_helpers.h"
 #include "player_activity.h"
 #include "player_helpers.h"
 #include "point.h"
 #include "ret_val.h"
+#include "sounds.h"
+#include "tileray.h"
 #include "type_id.h"
 #include "units.h"
 #include "veh_appliance.h"
@@ -33,6 +36,7 @@
 #include "vehicle.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "weather_type.h"
 
 class activity_actor;
 
@@ -41,6 +45,8 @@ static const damage_type_id damage_pure( "pure" );
 static const efftype_id effect_grabbed( "grabbed" );
 
 static const flag_id json_flag_PUNCTURE_VEHICLE_WHEELS( "PUNCTURE_VEHICLE_WHEELS" );
+
+static const furn_str_id furn_f_scrap_bridge( "f_scrap_bridge" );
 
 static const itype_id itype_corpse_fake_TEST( "corpse_fake_TEST" );
 static const itype_id itype_corpse_fake_TEST_NODMG( "corpse_fake_TEST_NODMG" );
@@ -57,6 +63,10 @@ static const itype_id itype_test_guarantee_wheel_dmg( "test_guarantee_wheel_dmg"
 static const itype_id itype_test_power_cord( "test_power_cord" );
 static const itype_id itype_test_squishy_fruit( "test_squishy_fruit" );
 static const itype_id itype_test_standing_lamp( "test_standing_lamp" );
+static const itype_id itype_water( "water" );
+
+static const ter_str_id ter_t_puddle( "t_puddle" );
+static const ter_str_id ter_t_water_sh( "t_water_sh" );
 
 static const vpart_id vpart_ap_test_standing_lamp( "ap_test_standing_lamp" );
 static const vpart_id vpart_bike_rack( "bike_rack" );
@@ -70,6 +80,72 @@ static const vproto_id vehicle_prototype_unicycle_bike_wheel( "unicycle_bike_whe
 static const vproto_id vehicle_prototype_unicycle_normal_wheel( "unicycle_normal_wheel" );
 static const vproto_id vehicle_prototype_wheelchair( "wheelchair" );
 
+TEST_CASE( "vehicle_wheel_splashes", "[vehicle][sound]" )
+{
+    clear_avatar();
+    clear_map_without_vision();
+    scoped_weather_override clear_weather( WEATHER_CLEAR );
+    map &here = get_map();
+    avatar &u = get_avatar();
+    const tripoint_bub_ms start( 60, 60, 0 );
+    const tripoint_bub_ms front = start + tripoint_rel_ms( 2, 0, 0 );
+    const auto ride = [&]( int velocity, size_t expected_sounds ) {
+        vehicle *bike = here.add_vehicle( vehicle_prototype_bicycle, start, 0_degrees, 0,
+                                          veh_spawn_status::UNDAMAGED );
+        REQUIRE( bike );
+        bike->velocity = velocity;
+        const tripoint_rel_ms step = velocity > 0 ? tripoint_rel_ms::east : tripoint_rel_ms::west;
+        const tripoint_bub_ms leading_wheel = start + step + step;
+        u.setpos( here, leading_wheel + tripoint_rel_ms::south );
+        u.volume = 0;
+        sounds::reset_sounds();
+        here.move_vehicle( *bike, step, tileray( 0_degrees ) );
+        CHECK( here.veh_at( leading_wheel ).avail_part_with_feature( "WHEEL" ) );
+        const auto positions = sounds::get_monster_sounds().first;
+        sounds::process_sound_markers( &u );
+        sounds::reset_sounds();
+        here.detach_vehicle( bike );
+        CHECK( positions.size() == expected_sounds );
+        return u.volume;
+    };
+
+    SECTION( "splash volume follows speed in either direction" ) {
+        here.ter_set( front, ter_t_water_sh );
+        here.ter_set( start - tripoint_rel_ms( 2, 0, 0 ), ter_t_water_sh );
+        const int slow = ride( 300, 1 );
+        const int fast = ride( 2200, 1 );
+        CHECK( slow > 0 );
+        CHECK( fast > slow );
+        CHECK( ride( -2200, 1 ) == fast );
+        CHECK( here.ter( front ) == ter_t_water_sh );
+    }
+    SECTION( "two wet wheels make a single splash" ) {
+        here.ter_set( front, ter_t_water_sh );
+        here.ter_set( start, ter_t_water_sh );
+        ride( 1000, 1 );
+    }
+    SECTION( "dry ground" ) {
+        ride( 1000, 0 );
+    }
+    SECTION( "bridge over shallow water" ) {
+        here.ter_set( front, ter_t_water_sh );
+        here.furn_set( front, furn_f_scrap_bridge );
+        ride( 1000, 0 );
+    }
+    SECTION( "puddle before and after draining" ) {
+        // Clear weather can still be cold enough to freeze newly placed water.
+        item water( itype_water, calendar::turn, 10 );
+        water.set_item_temperature( 20_C );
+        // Place the water first, as swimmable terrain rejects dropped liquids.
+        const item &placed_water = here.add_item( front, std::move( water ) );
+        REQUIRE( placed_water.made_of( phase_id::LIQUID ) );
+        here.ter_set( front, ter_t_puddle );
+        ride( 1000, 1 );
+        here.i_clear( front );
+        ride( 1000, 0 );
+    }
+}
+
 TEST_CASE( "detaching_vehicle_unboards_passengers", "[vehicle]" )
 {
     clear_map_without_vision();
@@ -78,7 +154,7 @@ TEST_CASE( "detaching_vehicle_unboards_passengers", "[vehicle]" )
     map &here = get_map();
     Character &player_character = get_player_character();
     vehicle *veh_ptr = here.add_vehicle( vehicle_prototype_bicycle, vehicle_origin, -90_degrees, 0,
-                                         0 );
+                                         veh_spawn_status::UNDAMAGED );
     here.board_vehicle( test_origin, &player_character );
     REQUIRE( player_character.in_vehicle );
     here.detach_vehicle( veh_ptr );
@@ -94,7 +170,7 @@ TEST_CASE( "destroy_grabbed_vehicle_section", "[vehicle]" )
         player_character.setpos( here, test_origin );
         const tripoint_bub_ms vehicle_origin = test_origin + tripoint::south_east;
         vehicle *veh_ptr = here.add_vehicle( vehicle_prototype_bicycle, vehicle_origin, -90_degrees,
-                                             0, 0 );
+                                             0, veh_spawn_status::UNDAMAGED );
         REQUIRE( veh_ptr != nullptr );
         tripoint_bub_ms grab_point = test_origin + tripoint::east;
         player_character.grab( object_type::VEHICLE, tripoint_rel_ms::east );
@@ -118,7 +194,7 @@ TEST_CASE( "add_item_to_broken_vehicle_part", "[vehicle]" )
     const tripoint_bub_ms test_origin( 60, 60, 0 );
     const tripoint_bub_ms vehicle_origin = test_origin;
     vehicle *veh_ptr = here.add_vehicle( vehicle_prototype_bicycle, vehicle_origin, 0_degrees,
-                                         0, 0 );
+                                         0, veh_spawn_status::UNDAMAGED );
     REQUIRE( veh_ptr != nullptr );
 
     const tripoint_bub_ms pos = vehicle_origin + tripoint::west;
@@ -143,7 +219,7 @@ TEST_CASE( "starting_bicycle_damaged_pedal", "[vehicle]" )
     map &here = get_map();
     Character &player_character = get_player_character();
     vehicle *veh_ptr = here.add_vehicle( vehicle_prototype_bicycle, vehicle_origin, -90_degrees, 0,
-                                         0 );
+                                         veh_spawn_status::UNDAMAGED );
     here.board_vehicle( test_origin, &player_character );
     REQUIRE( player_character.in_vehicle );
     REQUIRE( veh_ptr->engines.size() == 1 );
@@ -167,11 +243,16 @@ TEST_CASE( "starting_bicycle_damaged_pedal", "[vehicle]" )
     here.detach_vehicle( veh_ptr );
 }
 
+namespace
+{
 struct vehicle_preset {
     itype_id vehicle_itype_id; // folding vehicle to test
     std::vector<itype_id> tool_itype_ids; // tool to grant
 };
+} // namespace
 
+namespace
+{
 struct damage_preset {
     int damage;
     int degradation;
@@ -179,6 +260,7 @@ struct damage_preset {
     int expect_degradation;
     int expect_hp;
 };
+} // namespace
 
 static void complete_activity( Character &u, const activity_actor &act )
 {
@@ -332,6 +414,8 @@ TEST_CASE( "Unfolding_vehicle_parts_and_testing_degradation", "[item][degradatio
     clear_vehicles( &get_map() );
 }
 
+namespace
+{
 struct folded_item_damage_preset {
     itype_id folded_vehicle_item;
     int item_damage_first_fold;
@@ -339,6 +423,7 @@ struct folded_item_damage_preset {
     int part_damage_second_unfold; // sum of damage over all parts
     int part_damage_third_unfold;  // sum of damage over all parts
 };
+} // namespace
 
 static void check_folded_item_to_parts_damage_transfer( const folded_item_damage_preset &preset )
 {
@@ -583,6 +668,8 @@ TEST_CASE( "power_cable_stretch_disconnect" )
     }
 }
 
+namespace
+{
 struct rack_activation {
     int racking_vehicle_index; // vehicle with the rack
     tripoint_bub_ms rack_pos;  // rack to activate
@@ -601,6 +688,7 @@ struct rack_preset {
     std::vector<rack_activation> rack_orders;   // racking orders
     std::vector<rack_activation> unrack_orders; // unracking orders
 };
+} // namespace
 
 static void rack_check( const rack_preset &preset )
 {
@@ -620,7 +708,7 @@ static void rack_check( const rack_preset &preset )
     for( size_t i = 0; i < preset.vehicles.size(); i++ ) {
         CAPTURE( preset.vehicles[i], preset.positions[i], preset.facings[i] );
         vehicle *veh_ptr = m.add_vehicle( preset.vehicles[i], preset.positions[i],
-                                          preset.facings[i], 0, 0 );
+                                          preset.facings[i], 0, veh_spawn_status::UNDAMAGED );
         REQUIRE( veh_ptr != nullptr );
         veh_ptr->refresh( );
         vehs.push_back( veh_ptr );
@@ -781,7 +869,8 @@ static int test_autopilot_moving( const vproto_id &veh_id, const vpart_id &extra
     player_character.setpos( here, tripoint_bub_ms::zero );
 
     const tripoint_bub_ms map_starting_point( 60, 60, 0 );
-    vehicle *veh_ptr = here.add_vehicle( veh_id, map_starting_point, -90_degrees, 100, 0, false );
+    vehicle *veh_ptr = here.add_vehicle( veh_id, map_starting_point, -90_degrees, 100,
+                                         veh_spawn_status::UNDAMAGED, false );
 
     REQUIRE( veh_ptr != nullptr );
 
@@ -833,7 +922,8 @@ TEST_CASE( "vehicle_enchantments", "[vehicle][enchantments]" )
     player_character.setpos( here, tripoint_bub_ms::zero );
 
     const tripoint_bub_ms map_starting_point( 60, 60, 0 );
-    vehicle *veh_ptr = here.add_vehicle( vehicle_prototype_car, map_starting_point, -90_degrees, 100, 0,
+    vehicle *veh_ptr = here.add_vehicle( vehicle_prototype_car, map_starting_point, -90_degrees, 100,
+                                         veh_spawn_status::UNDAMAGED,
                                          false );
 
     REQUIRE( veh_ptr != nullptr );
@@ -869,7 +959,8 @@ TEST_CASE( "vehicle_effects", "[vehicle][effects]" )
     player_character.setpos( here, tripoint_bub_ms::zero );
 
     const tripoint_bub_ms map_starting_point( 60, 60, 0 );
-    vehicle *veh_ptr = here.add_vehicle( vehicle_prototype_car, map_starting_point, -90_degrees, 100, 0,
+    vehicle *veh_ptr = here.add_vehicle( vehicle_prototype_car, map_starting_point, -90_degrees, 100,
+                                         veh_spawn_status::UNDAMAGED,
                                          false );
 
     REQUIRE( veh_ptr != nullptr );
@@ -946,7 +1037,7 @@ TEST_CASE( "vehicle_wheels_damaged_by_running_over_items", "[vehicle]" )
 
     SECTION( "Bicycle wheel vs variety of test items" ) {
         vehicle *veh_ptr = here.add_vehicle( vehicle_prototype_unicycle_bike_wheel,
-                                             test_point, 0_degrees, 100, 0, false );
+                                             test_point, 0_degrees, 100, veh_spawn_status::UNDAMAGED, false );
         vehicle_part *vp_wheel = setup_squish_test_return_wheel( here, test_point, veh_ptr );
 
         const std::map<itype_id, double> test_items = {
@@ -969,7 +1060,7 @@ TEST_CASE( "vehicle_wheels_damaged_by_running_over_items", "[vehicle]" )
 
     SECTION( "Normal wheel vs variety of test items" ) {
         vehicle *veh_ptr = here.add_vehicle( vehicle_prototype_unicycle_normal_wheel,
-                                             test_point, 0_degrees, 100, 0, false );
+                                             test_point, 0_degrees, 100, veh_spawn_status::UNDAMAGED, false );
         vehicle_part *vp_wheel = setup_squish_test_return_wheel( here, test_point, veh_ptr );
 
         const std::map<itype_id, double> test_items = {
@@ -986,7 +1077,7 @@ TEST_CASE( "vehicle_wheels_damaged_by_running_over_items", "[vehicle]" )
 
     SECTION( "Armored wheel vs variety of test items" ) {
         vehicle *veh_ptr = here.add_vehicle( vehicle_prototype_unicycle_armored_wheel,
-                                             test_point, 0_degrees, 100, 0, false );
+                                             test_point, 0_degrees, 100, veh_spawn_status::UNDAMAGED, false );
         vehicle_part *vp_wheel = setup_squish_test_return_wheel( here, test_point, veh_ptr );
 
         const std::map<itype_id, double> test_items = {

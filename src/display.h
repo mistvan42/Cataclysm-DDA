@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -13,6 +14,8 @@
 #include "coordinates.h"
 #include "point.h"
 #include "type_id.h"
+
+template <typename E> struct enum_traits;
 
 class Character;
 class Creature;
@@ -32,6 +35,18 @@ enum class bodygraph_var : int {
     wet,         // wetness
     last // END OF ENUMS
 };
+
+template<>
+struct enum_traits<bodygraph_var> {
+    static constexpr bodygraph_var first = bodygraph_var::hp;
+    static constexpr bodygraph_var last = bodygraph_var::last;
+};
+
+namespace io
+{
+template<>
+std::string enum_to_string<bodygraph_var>( bodygraph_var bgvar );
+} // namespace io
 
 struct disp_overmap_cache {
     private:
@@ -64,16 +79,23 @@ struct disp_overmap_cache {
         const std::string &get_val() const {
             return _om_wgt_str;
         }
+
+        // Mark the cache as stale so it will be rebuilt on next access.
+        void invalidate() {
+            _center = tripoint_abs_omt::invalid;
+        }
 };
 
 struct disp_bodygraph_cache {
     private:
         bodygraph_var _var;
         std::map<bodypart_id, int> _bp_cur_max;
+        //TODO: these fields should use a string_id
         std::string _graph_id;
         std::string _graph_wgt_str;
 
     public:
+        disp_bodygraph_cache() = default;
         explicit disp_bodygraph_cache( bodygraph_var var );
 
         // Returns true if the stored map of current/max HP values differ from the character.
@@ -87,6 +109,11 @@ struct disp_bodygraph_cache {
         const std::string &get_val() const {
             return _graph_wgt_str;
         }
+
+        static std::string get_cache_id( bodygraph_id bid, bodygraph_var bmode );
+        static void clear( bodygraph_id bid, bodygraph_var bmode );
+        // clear all cached bodygraphs
+        static void clear_all();
 };
 
 // The display namespace contains UI string output and colorization functions
@@ -127,6 +154,8 @@ std::string vehicle_azimuth_text( const Character &u );
 std::pair<std::string, nc_color> vehicle_cruise_text_color( const Character &u );
 // Vehicle percent of fuel remaining for currently running engine
 std::pair<std::string, nc_color> vehicle_fuel_percent_text_color( const Character &u );
+// Vehicle remaining battery percent
+std::pair<std::string, nc_color> vehicle_battery_percent_text_color( const Character &u );
 
 // Functions returning (text, color) pairs
 std::pair<translation, nc_color> weariness_text_color( size_t weariness );
@@ -160,6 +189,7 @@ std::pair<std::string, nc_color> power_balance_text_color( const avatar &u );
 
 std::pair<std::string, nc_color> safe_mode_text_color( bool classic_mode );
 std::pair<std::string, nc_color> wind_text_color( const Character &u );
+std::pair<std::string, nc_color> snow_depth_text_color( const Character &u );
 std::pair<std::string, nc_color> weather_text_color( const Character &u );
 
 // Get visible threats by cardinal direction - Already colorized
@@ -168,7 +198,8 @@ std::string colorized_compass_legend_text( int width, int max_height, int &heigh
 
 // Get color-coded body graph representing body part HP
 std::string colorized_bodygraph_text( const Character &u, const std::string &graph_id,
-                                      bodygraph_var var, int width, int max_height, int &height );
+                                      bodygraph_var var, int width, int max_height, int &height,
+                                      bool blink_selected = false, const std::optional<std::string> &selected_part = std::nullopt );
 
 // Get color for bodygraph part
 nc_color get_bodygraph_bp_color( const Character &u, const bodypart_id &bid,
@@ -207,6 +238,9 @@ std::string weight_string( const Character &u );
 // Functions returning colorized string
 // gets the string that describes your health
 std::string health_string( const Character &u );
+
+// Force the overmap widget cache to rebuild on next access.
+void invalidate_overmap_cache();
 } // namespace display
 
 #endif // CATA_SRC_DISPLAY_H

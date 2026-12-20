@@ -48,6 +48,7 @@
 #include "faction_camp.h"
 #include "fault.h"
 #include "field_type.h"
+#include "mapgen_post_process.h"
 #include "filesystem.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
@@ -94,6 +95,7 @@
 #include "overmap_connection.h"
 #include "overmap_location.h"
 #include "overmap_map_data_cache.h"
+#include "overmap_worldgen.h"
 #include "profession.h"
 #include "profession_group.h"
 #include "proficiency.h"
@@ -274,6 +276,7 @@ void DynamicDataLoader::initialize()
     add( "var_migration", &global_variables::load_migrations );
     add( "connect_group", &connect_group::load );
     add( "fault", &faults::load_fault );
+    add( "pp_generator", &pp_generators::load );
     add( "fault_fix", &faults::load_fix );
     add( "fault_group", &faults::load_group );
     add( "relic_procgen_data", &relic_procgen_data::load_relic_procgen_data );
@@ -284,7 +287,6 @@ void DynamicDataLoader::initialize()
     add( "weather_generator", &weather_generator::load_weather_generator );
     add( "ammo_effect", &ammo_effects::load );
     add( "emit", &emit::load_emit );
-    add( "help", &help::load );
     add( "activity_type", &activity_type::load_all );
     add( "addiction_type", &add_type::load_add_types );
     add( "movement_mode", &move_mode::load_move_mode );
@@ -333,6 +335,9 @@ void DynamicDataLoader::initialize()
     // Non Static Function Access
     add( "snippet", []( const JsonObject & jo, const std::string & src ) {
         SNIPPET.load_snippet( jo, src );
+    } );
+    add( "help", []( const JsonObject & jo, const std::string & src ) {
+        get_help().load( jo, src );
     } );
     add( "item_group", []( const JsonObject & jo ) {
         item_controller->load_item_group( jo );
@@ -438,6 +443,8 @@ void DynamicDataLoader::initialize()
     add( "map_extra_collection",
          &map_extra_collection::load_map_extra_collection );
     add( "region_settings", &region_settings::load_region_settings );
+    add( "dimension", &dimension_world::load_dimensions );
+    add( "dimension_region_layout", &dimension_region_layout::load_dimension_regions );
 
     add( "ITEM_BLACKLIST", []( const JsonObject & jo ) {
         item_controller->load_item_blacklist( jo );
@@ -664,7 +671,7 @@ void DynamicDataLoader::unload_data()
     disease_type::reset();
     dreams.clear();
     emit::reset();
-    help::reset();
+    get_help().reset();
     enchantment::reset();
     event_statistic::reset();
     effect_on_conditions::reset();
@@ -672,6 +679,7 @@ void DynamicDataLoader::unload_data()
     faction_mission::reset();
     faction_template::reset();
     faults::reset();
+    pp_generators::reset();
     field_types::reset();
     field_type_migrations::reset();
     gates::reset();
@@ -824,6 +832,7 @@ void DynamicDataLoader::finalize_loaded_data()
             { _( "Crafting Categories" ), &crafting_category::finalize_all },
             { _( "Damage Types" ), &damage_type::finalize_all },
             { _( "Damage info orders" ), &damage_info_order::finalize_all },
+            { _( "Dimensions" ), &dimension_world::finalize_all },
             { _( "Diseases" ), &disease_type::finalize_all },
             { _( "Weather types" ), &weather_types::finalize_all },
             { _( "Weather generators" ), &weather_generator::finalize_all },
@@ -835,6 +844,7 @@ void DynamicDataLoader::finalize_loaded_data()
             { _( "Event Statistics" ), &event_statistic::finalize_all },
             { _( "Event Transformations" ), &event_transformation::finalize_all },
             { _( "Faults" ), &faults::finalize },
+            { _( "Post-process generators" ), &pp_generators::finalize },
             { _( "Furniture" ), &finalize_furniture },
             { _( "Gates" ), &gates::finalize },
             { _( "Harvest Drop Types" ), &harvest_drop_type::finalize_all },
@@ -882,8 +892,9 @@ void DynamicDataLoader::finalize_loaded_data()
                 }
             },
             { _( "Monster groups" ), &MonsterGroupManager::FinalizeMonsterGroups },
-            { _( "Monster factions" ), &monfactions::finalize },
+            // monfactions rely on npc_factions being finalized, so monfactions should always finalize afterwards.
             { _( "Factions" ), &npc_factions::finalize },
+            { _( "Monster factions" ), &monfactions::finalize },
             { _( "Move modes" ), &move_mode::finalize_all },
             { _( "Constructions" ), &finalize_constructions },
             { _( "Crafting recipes" ), &recipe_dictionary::finalize },
@@ -969,6 +980,7 @@ void DynamicDataLoader::check_consistency()
             { _( "Items" ), &items::check_consistency },
             { _( "Materials" ), &materials::check },
             { _( "Faults" ), &faults::check_consistency },
+            { _( "Post-process generators" ), &pp_generators::check_consistency },
             { _( "Proficiency migration" ), &proficiency_migration::check },
             { _( "Vehicle parts" ), &vehicles::parts::check },
             { _( "Vehicle part locations" ), &vpart_location::check_all },
@@ -1036,7 +1048,8 @@ void DynamicDataLoader::check_consistency()
             { _( "Wounds" ), &wound_type::check_consistency },
             { _( "Wound fixes" ), &wound_fix::check_consistency },
             { _( "Faction missions" ), &faction_mission::check_consistency },
-            { _( "Relic Procedural Generations" ), &relic_procgen_data::check_consistency }
+            { _( "Relic Procedural Generations" ), &relic_procgen_data::check_consistency },
+            { _( "Skills" ), &Skill::check_consistency }
         }
     };
 

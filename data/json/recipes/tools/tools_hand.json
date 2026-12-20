@@ -37,7 +37,7 @@
     ],
     "qualities": [ { "id": "SAW_M", "level": 2 }, { "id": "CUT", "level": 2 } ],
     "tools": [ [ [ "hotcut_any", 1, "LIST" ] ] ],
-    "components": [ [ [ "plastic_chunk", 2 ], [ "2x4", 1 ], [ "stick", 2 ] ] ]
+    "components": [ [ [ "2x4", 1 ], [ "stick", 1 ] ] ]
   },
   {
     "type": "recipe",
@@ -310,6 +310,20 @@
   },
   {
     "type": "recipe",
+    "activity_level": "LIGHT_EXERCISE",
+    "result": "temper_block",
+    "category": "CC_OTHER",
+    "subcategory": "CSC_OTHER_TOOLS",
+    "skill_used": "fabrication",
+    "difficulty": 3,
+    "time": "1 h",
+    "autolearn": true,
+    "proficiencies": [ { "proficiency": "prof_metalworking" } ],
+    "using": [ [ "blacksmithing_standard", 1 ], [ "mc_steel_standard", 2 ] ],
+    "qualities": [ { "id": "HAMMER", "level": 3 }, { "id": "GRIND", "level": 2 } ]
+  },
+  {
+    "type": "recipe",
     "activity_level": "BRISK_EXERCISE",
     "result": "hammer",
     "category": "CC_OTHER",
@@ -324,7 +338,7 @@
       { "proficiency": "prof_blacksmithing" },
       { "proficiency": "prof_toolsmithing" }
     ],
-    "components": [ [ [ "2x4", 1 ], [ "stick", 2 ] ] ]
+    "components": [ [ [ "short_handle", 1 ] ] ]
   },
   {
     "type": "recipe",
@@ -346,7 +360,7 @@
     ],
     "tools": [ [ [ "crucible", -1 ], [ "crucible_clay", -1 ] ], [ [ "casting_mold_small", -1 ] ] ],
     "qualities": [ { "id": "ANVIL", "level": 2 }, { "id": "HAMMER", "level": 2 } ],
-    "components": [ [ [ "2x4", 1 ], [ "stick", 2 ] ], [ [ "scrap_bronze", 2 ] ] ]
+    "components": [ [ [ "short_handle", 1 ] ], [ [ "scrap_bronze", 2 ] ] ]
   },
   {
     "result": "bronze_axe",
@@ -371,7 +385,7 @@
     "components": [
       [ [ "leather", 1 ], [ "fur", 1 ], [ "cordage_short", 2, "LIST" ] ],
       [ [ "scrap_bronze", 10 ] ],
-      [ [ "stick", 1 ], [ "2x4", 1 ] ]
+      [ [ "long_handle", 1 ] ]
     ]
   },
   {
@@ -416,7 +430,7 @@
     ],
     "tools": [ [ [ "casting_mold", -1 ] ] ],
     "qualities": [ { "id": "ANVIL", "level": 2 }, { "id": "HAMMER", "level": 2 } ],
-    "components": [ [ [ "scrap_bronze", 20 ] ], [ [ "stick", 1 ], [ "2x4", 1 ] ] ]
+    "components": [ [ [ "scrap_bronze", 20 ] ], [ [ "short_handle", 1 ] ] ]
   },
   {
     "type": "recipe",
@@ -434,7 +448,7 @@
       { "proficiency": "prof_blacksmithing" },
       { "proficiency": "prof_toolsmithing" }
     ],
-    "components": [ [ [ "2x4", 1 ], [ "stick", 2 ], [ "splinter", 6 ] ] ]
+    "components": [ [ [ "2x4", 1 ], [ "stick", 1 ] ] ]
   },
   {
     "type": "recipe",
@@ -675,7 +689,7 @@
       { "proficiency": "prof_metalworking" },
       { "proficiency": "prof_blacksmithing" },
       { "proficiency": "prof_toolsmithing" },
-      { "proficiency": "prof_quenching" }
+      { "proficiency": "prof_tempering" }
     ],
     "book_learn": [ [ "manual_mechanics", 3 ], [ "manual_fabrication", 3 ], [ "textbook_fabrication", 4 ] ],
     "tools": [ [ [ "hotcut_any", 1, "LIST" ] ], [ [ "metal_tank", -1 ] ], [ [ "water", -120 ], [ "water_clean", -120 ] ] ],
@@ -825,7 +839,7 @@
     ],
     "book_learn": [ [ "textbook_fabrication", 4 ] ],
     "qualities": [ { "id": "GRIND", "level": 2 } ],
-    "components": [ [ [ "2x4", 1 ], [ "stick", 2 ] ] ]
+    "components": [ [ [ "long_handle", 1 ] ] ]
   },
   {
     "type": "recipe",
@@ -844,7 +858,7 @@
       { "proficiency": "prof_blacksmithing" },
       { "proficiency": "prof_toolsmithing" }
     ],
-    "components": [ [ [ "2x4", 2 ], [ "stick", 4 ] ] ]
+    "components": [ [ [ "short_handle", 2 ] ] ]
   },
   {
     "type": "recipe",
@@ -864,7 +878,7 @@
       { "proficiency": "prof_toolsmithing" }
     ],
     "qualities": [ { "id": "CUT", "level": 2 } ],
-    "components": [ [ [ "2x4", 2 ] ] ]
+    "components": [ [ [ "short_handle", 2 ] ] ]
   },
   {
     "type": "recipe",
@@ -884,7 +898,7 @@
       { "proficiency": "prof_blacksmithing" },
       { "proficiency": "prof_toolsmithing" }
     ],
-    "components": [ [ [ "2x4", 1 ] ] ]
+    "components": [ [ [ "long_handle", 1 ] ] ]
   },
   {
     "type": "recipe",
@@ -900,7 +914,7 @@
     "byproducts": [ [ "splinter", 4 ] ],
     "qualities": [ { "id": "CUT", "level": 2 }, { "id": "FILE", "level": 1 } ],
     "proficiencies": [ { "proficiency": "prof_carving" } ],
-    "components": [ [ [ "2x4", 1 ] ], [ [ "hammer_sledge_short", 1 ] ] ]
+    "components": [ [ [ "long_handle", 1 ] ], [ [ "hammer_sledge_short", 1 ] ] ]
   },
   {
     "type": "recipe",
@@ -920,7 +934,7 @@
       { "proficiency": "prof_blacksmithing" },
       { "proficiency": "prof_toolsmithing" }
     ],
-    "components": [ [ [ "2x4", 1 ] ] ]
+    "components": [ [ [ "long_handle", 1 ] ] ]
   },
   {
     "type": "recipe",
@@ -954,7 +968,7 @@
       { "proficiency": "prof_blacksmithing" },
       { "proficiency": "prof_toolsmithing" }
     ],
-    "components": [ [ [ "2x4", 1 ] ] ]
+    "components": [ [ [ "long_handle", 1 ] ] ]
   },
   {
     "type": "recipe",
@@ -973,7 +987,7 @@
       { "proficiency": "prof_blacksmithing" },
       { "proficiency": "prof_toolsmithing" }
     ],
-    "components": [ [ [ "2x4", 1 ] ] ]
+    "components": [ [ [ "short_handle", 1 ] ] ]
   },
   {
     "type": "recipe",
@@ -1009,7 +1023,7 @@
     "using": [ [ "blacksmithing_standard", 4 ], [ "steel_standard", 1 ] ],
     "qualities": [ { "id": "GRIND", "level": 2 } ],
     "tools": [ [ [ "hotcut_any", 1, "LIST" ] ] ],
-    "components": [ [ [ "2x4", 1 ], [ "stick", 2 ] ] ]
+    "components": [ [ [ "short_handle", 1 ] ] ]
   },
   {
     "type": "recipe",
@@ -1031,22 +1045,58 @@
   },
   {
     "type": "recipe",
-    "activity_level": "BRISK_EXERCISE",
     "result": "machete",
     "category": "CC_WEAPON",
     "subcategory": "CSC_WEAPON_CUTTING",
     "skill_used": "fabrication",
     "difficulty": 4,
-    "time": "6 h",
     "autolearn": true,
-    "proficiencies": [
-      { "proficiency": "prof_blacksmithing", "required": false, "time_multiplier": 3.0 },
-      { "proficiency": "prof_bladesmith" }
-    ],
-    "using": [ [ "blacksmithing_standard", 8 ], [ "steel_standard", 2 ] ],
-    "qualities": [ { "id": "GRIND", "level": 2 } ],
-    "tools": [ [ [ "hotcut_any", 1, "LIST" ] ] ],
-    "components": [ [ [ "2x4", 1 ], [ "stick", 2 ] ], [ [ "fur", 2 ], [ "leather", 2 ] ] ]
+    "using": [ [ "blacksmithing_standard", 8 ], [ "mc_steel_standard", 2 ] ],
+    "components": [ [ [ "short_handle", 1 ] ], [ [ "fur", 2 ], [ "leather", 2 ] ] ],
+    "steps": [
+      {
+        "name": "Forge welding & cutting steel",
+        "time": "30 m",
+        "activity_level": "MODERATE_EXERCISE",
+        "tools": [ [ [ "hotcut", -1 ], [ "hotcut_bronze", -1 ] ] ],
+        "proficiencies": [ { "proficiency": "prof_metalworking" } ]
+      },
+      {
+        "name": "Forging profile and tang",
+        "time": "2 h 30 m",
+        "activity_level": "BRISK_EXERCISE",
+        "qualities": [ { "id": "HAMMER", "level": 3 } ],
+        "proficiencies": [ { "proficiency": "prof_blacksmithing" }, { "proficiency": "prof_bladesmith" } ]
+      },
+      {
+        "name": "Forging bevels and tapering",
+        "time": "1 h 10 m",
+        "activity_level": "BRISK_EXERCISE",
+        "tools": [ [ [ "hammer", -1 ] ] ],
+        "proficiencies": [ { "proficiency": "prof_blacksmithing" }, { "proficiency": "prof_bladesmith" } ]
+      },
+      {
+        "name": "Truing the profile.  Flattening bevel.",
+        "time": "3 h",
+        "activity_level": "BRISK_EXERCISE",
+        "qualities": [ { "id": "GRIND", "level": 2 } ],
+        "proficiencies": [ { "proficiency": "prof_blacksmithing" }, { "proficiency": "prof_bladesmith" } ]
+      },
+      { "name": "Normalizing steel", "time": "45 m", "activity_level": "NO_EXERCISE" },
+      {
+        "name": "Filing, sharpening, and polishing",
+        "time": "3 h 30 m",
+        "activity_level": "BRISK_EXERCISE",
+        "qualities": [ [ { "id": "FILE", "level": 2 } ] ],
+        "proficiencies": [ { "proficiency": "prof_blacksmithing" } ]
+      },
+      {
+        "name": "Shaping and attaching handle",
+        "time": "30 m",
+        "activity_level": "LIGHT_EXERCISE",
+        "qualities": [ { "id": "FILE", "level": 2 } ]
+      }
+    ]
   },
   {
     "type": "recipe",
@@ -1090,7 +1140,7 @@
     ],
     "using": [ [ "blacksmithing_standard", 16 ], [ "steel_standard", 4 ] ],
     "qualities": [ { "id": "GRIND", "level": 2 } ],
-    "components": [ [ [ "2x4", 2 ], [ "stick", 4 ] ] ]
+    "components": [ [ [ "long_handle", 2 ] ] ]
   },
   {
     "type": "recipe",
@@ -1225,7 +1275,7 @@
       { "proficiency": "prof_carving" }
     ],
     "qualities": [ { "id": "GRIND", "level": 2 } ],
-    "components": [ [ [ "2x4", 1 ], [ "stick", 2 ] ] ]
+    "components": [ [ [ "short_handle", 1 ] ] ]
   },
   {
     "result": "bronze_sickle",
@@ -1250,7 +1300,7 @@
     "components": [
       [ [ "leather", 1 ], [ "fur", 1 ], [ "cordage_short", 2, "LIST" ] ],
       [ [ "scrap_bronze", 6 ] ],
-      [ [ "stick", 1 ], [ "2x4", 1 ] ]
+      [ [ "short_handle", 1 ] ]
     ]
   },
   {
@@ -1271,7 +1321,7 @@
     "using": [ [ "blacksmithing_standard", 8 ], [ "steel_standard", 2 ] ],
     "qualities": [ { "id": "GRIND", "level": 2 } ],
     "tools": [ [ [ "hotcut_any", 1, "LIST" ] ] ],
-    "components": [ [ [ "2x4", 1 ], [ "stick", 1 ] ], [ [ "fur", 2 ], [ "leather", 2 ] ] ]
+    "components": [ [ [ "short_handle", 1 ] ], [ [ "fur", 2 ], [ "leather", 2 ] ] ]
   },
   {
     "type": "recipe",
@@ -1285,7 +1335,7 @@
     "time": "5 m",
     "autolearn": true,
     "qualities": [ { "id": "SAW_W", "level": 2 } ],
-    "byproducts": [ [ "2x4", 1 ] ],
+    "byproducts": [ [ "short_handle", 1 ] ],
     "components": [ [ [ "brush_axe", 1 ] ] ]
   },
   {
@@ -1321,7 +1371,7 @@
     "using": [ [ "blacksmithing_standard", 8 ], [ "steel_standard", 2 ] ],
     "qualities": [ { "id": "GRIND", "level": 2 } ],
     "tools": [ [ [ "hotcut_any", 1, "LIST" ] ] ],
-    "components": [ [ [ "2x4", 1 ], [ "stick", 2 ] ], [ [ "fur", 2 ], [ "leather", 2 ] ] ]
+    "components": [ [ [ "long_handle", 1 ] ], [ [ "leather", 2 ] ] ]
   },
   {
     "type": "recipe",
@@ -1337,12 +1387,7 @@
     "proficiencies": [ { "proficiency": "prof_carving", "time_multiplier": 1.5, "skill_penalty": 0 } ],
     "qualities": [ { "id": "DRILL", "level": 2 } ],
     "byproducts": [ [ "splinter", 1 ] ],
-    "components": [
-      [ [ "brush_handaxe", 1 ] ],
-      [ [ "nails", 4, "LIST" ] ],
-      [ [ "2x4", 1 ], [ "stick", 2 ] ],
-      [ [ "fur", 2 ], [ "leather", 2 ] ]
-    ]
+    "components": [ [ [ "brush_handaxe", 1 ] ], [ [ "nails", 4, "LIST" ] ], [ [ "long_handle", 1 ] ], [ [ "fur", 2 ], [ "leather", 2 ] ] ]
   },
   {
     "type": "recipe",
@@ -1400,7 +1445,7 @@
     "using": [ [ "forging_standard", 2 ], [ "bronzesmithing_tools", 1 ] ],
     "tools": [ [ [ "casting_mold", -1 ] ] ],
     "qualities": [ { "id": "GRIND", "level": 2 } ],
-    "components": [ [ [ "2x4", 1 ], [ "stick", 2 ] ], [ [ "fur", 2 ], [ "leather", 2 ] ], [ [ "scrap_bronze", 10 ] ] ]
+    "components": [ [ [ "short_handle", 1 ] ], [ [ "fur", 2 ], [ "leather", 2 ] ], [ [ "scrap_bronze", 10 ] ] ]
   },
   {
     "type": "recipe",
@@ -1419,7 +1464,7 @@
     ],
     "using": [ [ "forging_standard", 2 ], [ "bronzesmithing_tools", 1 ] ],
     "tools": [ [ [ "casting_mold", -1 ] ] ],
-    "components": [ [ [ "2x4", 1 ], [ "stick", 2 ] ], [ [ "fur", 2 ], [ "leather", 2 ] ] ]
+    "components": [ [ [ "short_handle", 1 ] ], [ [ "fur", 2 ], [ "leather", 2 ] ], [ [ "scrap_bronze", 10 ] ] ]
   },
   {
     "result": "bronze_brush_pole",
@@ -1604,7 +1649,7 @@
       { "proficiency": "prof_blacksmithing" },
       { "proficiency": "prof_toolsmithing" }
     ],
-    "components": [ [ [ "2x4", 2 ], [ "stick", 4 ] ] ]
+    "components": [ [ [ "long_handle", 1 ] ] ]
   },
   {
     "result": "bronze_pickaxe",
@@ -1629,7 +1674,7 @@
     "components": [
       [ [ "leather", 2 ], [ "fur", 2 ], [ "cordage_short", 4, "LIST" ] ],
       [ [ "scrap_bronze", 20 ] ],
-      [ [ "stick", 4 ], [ "2x4", 2 ] ]
+      [ [ "long_handle", 1 ] ]
     ]
   },
   {
@@ -1761,7 +1806,7 @@
       { "proficiency": "prof_blacksmithing" },
       { "proficiency": "prof_toolsmithing" }
     ],
-    "components": [ [ [ "2x4", 1 ], [ "stick", 1 ] ] ]
+    "components": [ [ [ "long_handle", 1 ] ] ]
   },
   {
     "result": "shovel_snow_plastic",
@@ -1776,7 +1821,7 @@
     "using": [ [ "plastic_molding", 5 ] ],
     "qualities": [ { "id": "HAMMER", "level": 1 }, { "id": "CUT", "level": 2 } ],
     "proficiencies": [ { "proficiency": "prof_plasticworking" } ],
-    "components": [ [ [ "2x4", 1 ], [ "stick", 1 ] ] ]
+    "components": [ [ [ "long_handle", 1 ] ] ]
   },
   {
     "result": "rake",
@@ -1796,10 +1841,7 @@
       { "proficiency": "prof_blacksmithing" },
       { "proficiency": "prof_toolsmithing" }
     ],
-    "components": [
-      [ [ "steel_lump_any", 1, "LIST" ], [ "steel_chunk_any", 4, "LIST" ], [ "scrap", 20 ] ],
-      [ [ "2x4", 1 ], [ "stick", 1 ] ]
-    ]
+    "components": [ [ [ "steel_lump_any", 1, "LIST" ], [ "steel_chunk_any", 4, "LIST" ], [ "scrap", 20 ] ], [ [ "long_handle", 1 ] ] ]
   },
   {
     "result": "rake_plastic",
@@ -1814,7 +1856,7 @@
     "qualities": [ { "id": "HAMMER", "level": 1 }, { "id": "CUT", "level": 2 } ],
     "using": [ [ "plastic_molding", 5 ] ],
     "proficiencies": [ { "proficiency": "prof_plasticworking" } ],
-    "components": [ [ [ "2x4", 1 ], [ "stick", 1 ] ] ]
+    "components": [ [ [ "long_handle", 1 ] ] ]
   },
   {
     "type": "recipe",
@@ -1984,7 +2026,7 @@
       { "proficiency": "prof_blacksmithing" },
       { "proficiency": "prof_toolsmithing" }
     ],
-    "components": [ [ [ "2x4", 2 ], [ "stick", 2 ] ] ]
+    "components": [ [ [ "short_handle", 2 ] ] ]
   },
   {
     "type": "recipe",
@@ -2027,5 +2069,76 @@
       { "id": "DRILL", "level": 2 }
     ],
     "tools": [ [ [ "casting_mold", -1 ] ], [ [ "hotcut_any", 1, "LIST" ] ] ]
+  },
+  {
+    "type": "recipe",
+    "result": "makeshift_steel_kiln",
+    "category": "CC_OTHER",
+    "subcategory": "CSC_OTHER_TOOLS",
+    "skill_used": "fabrication",
+    "skills_required": [ "electronics", 3 ],
+    "difficulty": 5,
+    "autolearn": false,
+    "using": [ [ "welding_standard", 60 ], [ "soldering_standard", 10 ], [ "steel_standard", 2 ] ],
+    "book_learn": [ [ "textbook_fabrication", 4 ], [ "manual_electronics", 2 ] ],
+    "components": [
+      [ [ "sheet_metal", 6 ] ],
+      [ [ "fire_brick", 30 ] ],
+      [ [ "thermometer", 2 ] ],
+      [ [ "cable", 4 ] ],
+      [ [ "mortar_build", 150 ] ],
+      [ [ "water", 20 ], [ "water_clean", 20 ] ],
+      [ [ "small_lcd_screen", 1 ] ],
+      [ [ "element", 4 ], [ "crude_heating_element", 6 ] ],
+      [ [ "hinge", 2 ] ],
+      [ [ "amplifier", 1 ] ],
+      [ [ "motor_micro", 1 ] ],
+      [ [ "fanblade_metal", 1 ] ]
+    ],
+    "steps": [
+      {
+        "name": "Mixing the mortar and carefully lining the fire bricks.",
+        "time": "1 h 20 m",
+        "activity_level": "LIGHT_EXERCISE"
+      },
+      {
+        "name": "Cutting and welding the hinges and sheet metal to form outer shell",
+        "time": "50 m",
+        "qualities": [ { "id": "SAW_M", "level": 2 } ],
+        "activity_level": "MODERATE_EXERCISE",
+        "proficiencies": [ { "proficiency": "prof_welding_basic" } ]
+      },
+      {
+        "name": "Grinding grooves for the heating elements",
+        "time": "1 h",
+        "qualities": [ { "id": "GRIND", "level": 2 } ],
+        "activity_level": "BRISK_EXERCISE"
+      },
+      {
+        "name": "Inserting thermometers in the heating chamber.  Installing the fan.",
+        "time": "20 m",
+        "qualities": [ { "id": "DRILL", "level": 2 } ],
+        "activity_level": "LIGHT_EXERCISE"
+      },
+      {
+        "name": "Soldering connections for PID temperature controller and fan",
+        "time": "50 m",
+        "activity_level": "MODERATE_EXERCISE",
+        "proficiencies": [ { "proficiency": "prof_elec_soldering" }, { "proficiency": "prof_welding_basic" } ]
+      },
+      {
+        "name": "Making small control box to protect electronics.",
+        "time": "40 m",
+        "activity_level": "BRISK_EXERCISE",
+        "qualities": [ { "id": "SAW_M", "level": 2 } ],
+        "proficiencies": [ { "proficiency": "prof_welding_basic" } ]
+      },
+      {
+        "name": "Fit shell over forge.  Assembling door, and performing a low-temp burn to cure the mortar.",
+        "time": "1 h",
+        "activity_level": "LIGHT_EXERCISE",
+        "proficiencies": [ { "proficiency": "prof_welding_basic" } ]
+      }
+    ]
   }
 ]

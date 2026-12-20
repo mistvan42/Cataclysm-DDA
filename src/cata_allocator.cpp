@@ -18,16 +18,15 @@
 #ifdef __ANDROID__
 #define MALLOC_USABLE_SIZE_QUALIFIER const
 #endif
+#if defined(__clang__) || defined(__GNUC__)
+#define SNMALLOC_EXPORT __attribute__((visibility("default")))
+#endif
 #include <snmalloc/override/new.cc> // NOLINT(bugprone-suspicious-include)
 #endif
 
 #if defined(TILES) || defined(SDL_SOUND)
 #define SDL_SET_MEMORY_FUNCTIONS
-#if defined(_MSC_VER) && defined(USE_VCPKG)
-#include <SDL2/SDL_stdinc.h>
-#else
-#include <SDL_stdinc.h>
-#endif
+#include <SDL3/SDL_stdinc.h>
 #endif
 
 void cata::init_allocator()

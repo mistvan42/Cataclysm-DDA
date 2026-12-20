@@ -39,13 +39,14 @@
 #include "game.h"
 #include "game_constants.h"
 #include "game_inventory.h"
-#include "help.h"
 #include "inventory.h"
+#include "inventory_ui.h"
 #include "item.h"
 #include "item_location.h"
 #include "itype.h"
 #include "iuse.h"
 #include "json.h"
+#include "level_cache.h"
 #include "map.h"
 #include "map_memory.h"
 #include "map_scale_constants.h"
@@ -55,6 +56,7 @@
 #include "move_mode.h"
 #include "npc.h"
 #include "npc_opinion.h"
+#include "options.h"
 #include "output.h"
 #include "overmapbuffer.h"
 #include "pathfinding.h"
@@ -69,6 +71,7 @@
 #include "string_formatter.h"
 #include "talker.h"
 #include "talker_avatar.h"
+#include "text_snippets.h"
 #include "timed_event.h"
 #include "translations.h"
 #include "type_id.h"
@@ -76,6 +79,7 @@
 #include "units.h"
 #include "value_ptr.h"
 #include "vehicle.h"
+#include "visitable.h"
 #include "vpart_position.h"
 
 static const bionic_id bio_cloak( "bio_cloak" );
@@ -104,6 +108,7 @@ static const itype_id itype_guidebook( "guidebook" );
 static const itype_id itype_mut_longpull( "mut_longpull" );
 
 static const json_character_flag json_flag_ALARMCLOCK( "ALARMCLOCK" );
+static const json_character_flag json_flag_CANNOT_READ_SPELLBOOKS( "CANNOT_READ_SPELLBOOKS" );
 static const json_character_flag json_flag_PAIN_IMMUNE( "PAIN_IMMUNE" );
 static const json_character_flag json_flag_WEBBED_HANDS( "WEBBED_HANDS" );
 
@@ -124,7 +129,6 @@ static const trait_id trait_ARACHNID_ARMS_OK( "ARACHNID_ARMS_OK" );
 static const trait_id trait_CHITIN2( "CHITIN2" );
 static const trait_id trait_CHITIN3( "CHITIN3" );
 static const trait_id trait_CHITIN_FUR3( "CHITIN_FUR3" );
-static const trait_id trait_COMPOUND_EYES( "COMPOUND_EYES" );
 static const trait_id trait_DEBUG_CLOAK( "DEBUG_CLOAK" );
 static const trait_id trait_INSECT_ARMS( "INSECT_ARMS" );
 static const trait_id trait_INSECT_ARMS_OK( "INSECT_ARMS_OK" );
@@ -139,11 +143,11 @@ static const trait_id trait_WHISKERS_RAT( "WHISKERS_RAT" );
 avatar::avatar()
 {
     player_map_memory = std::make_unique<map_memory>();
-    show_map_memory = true;
     active_mission = nullptr;
     grab_type = object_type::NONE;
     calorie_diary.emplace_front( );
     a_diary = nullptr;
+    desired_move_mode = move_mode_walk;
 }
 
 avatar::~avatar() = default;
@@ -177,6 +181,9 @@ void avatar::control_npc( npc &np, const bool debug )
     np.set_fac( faction_your_followers );
     // perception and mutations may have changed, so reset light level caches
     g->reset_light_level();
+    for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; z++ ) {
+        get_map().set_lightmap_cache_dirty( z );
+    }
     // center the map on the new avatar character
     const bool z_level_changed = g->vertical_shift( posz() );
     g->update_map( *this, z_level_changed );
@@ -222,11 +229,6 @@ void avatar::longpull( const std::string &name )
     Creature::longpull( name, traj.back() );
 }
 
-void avatar::toggle_map_memory()
-{
-    show_map_memory = !show_map_memory;
-}
-
 bool avatar::is_map_memory_valid() const
 {
     return player_map_memory->is_valid();
@@ -237,7 +239,7 @@ bool avatar::should_show_map_memory() const
     if( !you_know_where_you_are() ) {
         return false;
     }
-    return show_map_memory;
+    return true;
 }
 
 bool avatar::save_map_memory()
@@ -253,6 +255,11 @@ void avatar::load_map_memory()
 void avatar::clear_map_memory()
 {
     player_map_memory->clear();
+}
+
+void avatar::ensure_portrait_valid()
+{
+    debugmsg( "No support for avatar portrait (yet)" );
 }
 
 void avatar::prepare_map_memory_region( const tripoint_abs_ms &p1, const tripoint_abs_ms &p2 )
@@ -324,6 +331,28 @@ mission *avatar::get_active_mission() const
 point_of_interest avatar::get_active_point_of_interest() const
 {
     return active_point_of_interest;
+}
+
+// moving further than this from the anchor counts as travelling
+static constexpr int relocation_radius = 6;
+
+void avatar::on_move( const tripoint_abs_ms &old_pos )
+{
+    Character::on_move( old_pos );
+    const tripoint_abs_ms now_pos = pos_abs();
+    if( !relocation_anchor || now_pos.z() != relocation_anchor->z() ||
+        rl_dist( now_pos, *relocation_anchor ) > relocation_radius ) {
+        relocation_anchor = now_pos;
+        relocated_at = calendar::turn;
+    }
+}
+
+time_duration avatar::time_since_relocated() const
+{
+    if( !relocation_anchor ) {
+        return 0_turns;
+    }
+    return std::max( calendar::turn - relocated_at, 0_turns );
 }
 
 void avatar::reset_all_missions()
@@ -506,10 +535,13 @@ bool avatar::read( item_location &book, item_location ereader )
     // spells are handled in a different place
     // src/iuse_actor.cpp -> learn_spell_actor::use
     if( book->get_use( "learn_spell" ) ) {
-        book->get_use( "learn_spell" )->call( this, *book, pos_bub() );
+        if( has_flag( json_flag_CANNOT_READ_SPELLBOOKS ) ) {
+            return false;
+        }
+
+        book->get_use( "learn_spell" )->call( this, book, pos_bub() );
         return true;
     }
-
     bool continuous = false;
     const time_duration time_taken = time_to_read( *book, *reader );
     add_msg_debug( debugmode::DF_ACT_READ, "avatar::read time_taken = %s",
@@ -943,7 +975,7 @@ void avatar::vomit()
 
 bool avatar::try_break_relax_gas( const std::string &msg_success, const std::string &msg_failure )
 {
-    const effect &pacify = get_effect( effect_relax_gas, body_part_mouth );
+    const effect &pacify = get_effect( effect_relax_gas, get_only_body_part_of_type( bp_type::mouth ) );
     if( pacify.is_null() ) {
         return true;
     } else if( one_in( pacify.get_intensity() ) ) {
@@ -992,13 +1024,9 @@ int avatar::print_info( const catacurses::window &w, int vStart, int, int column
                                     get_name() ) - 1;
 }
 
-std::string avatar::display_name( bool possessive, bool capitalize_first ) const
+std::string avatar::display_name( bool capitalize_first ) const
 {
-    if( !possessive ) {
-        return capitalize_first ? _( "You" ) : _( "you" );
-    } else {
-        return capitalize_first ? _( "Your" ) : _( "your" );
-    }
+    return capitalize_first ? _( "You" ) : _( "you" );
 }
 
 mfaction_id avatar::get_monster_faction() const
@@ -1016,9 +1044,6 @@ void avatar::reset_stats()
     }
     if( has_trait( trait_CHITIN2 ) || has_trait( trait_CHITIN3 ) || has_trait( trait_CHITIN_FUR3 ) ) {
         add_miss_reason( _( "Your chitin gets in the way." ), 1 );
-    }
-    if( has_trait( trait_COMPOUND_EYES ) && !wearing_something_on( bodypart_id( "eyes" ) ) ) {
-        mod_per_bonus( 2 );
     }
     if( has_trait( trait_INSECT_ARMS ) ) {
         add_miss_reason( _( "Your insect limbs get in the way." ), 2 );
@@ -1134,18 +1159,18 @@ void avatar::reset_stats()
     }
     // Spider hair is basically a full-body set of whiskers, once you get the brain for it
     if( has_trait( trait_CHITIN_FUR3 ) ) {
-        static const std::array<bodypart_str_id, 5> parts {
-            body_part_head, body_part_arm_r, body_part_arm_l,
-            body_part_leg_r, body_part_leg_l
-        };
-        for( const bodypart_str_id &bp : parts ) {
-            if( !wearing_something_on( bp ) ) {
-                mod_dodge_bonus( +1 );
+        // todo: figure how it can be moved to enchantment
+        // probably with some eoc math, if wearing_something_on() will be exposed
+        for( const bodypart_id &bp : get_all_body_parts() ) {
+            const bool arm_leg_or_head = bp->has_type( bp_type::arm ) ||
+                                         bp->has_type( bp_type::leg ) ||
+                                         bp->has_type( bp_type::head );
+            if( arm_leg_or_head && !wearing_something_on( bp ) ) {
+                mod_dodge_bonus( 1 );
+            } else if( bp->has_type( bp_type::torso ) &&
+                       !wearing_something_on( bp ) ) {
+                mod_dodge_bonus( 4 );
             }
-        }
-        // Torso handled separately, bigger bonus
-        if( !wearing_something_on( bodypart_id( "torso" ) ) ) {
-            mod_dodge_bonus( 4 );
         }
     }
 
@@ -1206,6 +1231,12 @@ bool avatar::cant_see( const tripoint_bub_ms &p ) const
     }
 
     return aim_cache[p.x()][p.y()];
+}
+
+void avatar::mark_aim_cache_dirty()
+{
+    aim_cache_dirty = true;
+    aim_cache_generation = next_cache_generation();
 }
 
 void avatar::rebuild_aim_cache() const
@@ -1274,7 +1305,6 @@ void avatar::rebuild_aim_cache() const
 
 void avatar::set_movement_mode( const move_mode_id &new_mode )
 {
-    map &here = get_map();
 
     if( can_switch_to( new_mode ) ) {
         if( is_hauling() && new_mode->stop_hauling() ) {
@@ -1284,42 +1314,12 @@ void avatar::set_movement_mode( const move_mode_id &new_mode )
         move_mode = new_mode;
         // Enchantments based on move modes can stack inappropriately without a recalc here
         recalculate_enchantment_cache();
-        // crouching affects visibility
-        //TODO: Replace with dirtying vision_transparency_cache
-        here.set_transparency_cache_dirty( pos_bub() );
-        here.set_seen_cache_dirty( posz() );
         recoil = MAX_RECOIL;
     } else {
         add_msg( new_mode->change_message( false, get_steed_type() ) );
     }
 }
 
-void avatar::toggle_run_mode()
-{
-    if( is_running() ) {
-        set_movement_mode( move_mode_walk );
-    } else {
-        set_movement_mode( move_mode_run );
-    }
-}
-
-void avatar::toggle_crouch_mode()
-{
-    if( is_crouching() ) {
-        set_movement_mode( move_mode_walk );
-    } else {
-        set_movement_mode( move_mode_crouch );
-    }
-}
-
-void avatar::toggle_prone_mode()
-{
-    if( is_prone() ) {
-        set_movement_mode( move_mode_walk );
-    } else {
-        set_movement_mode( move_mode_prone );
-    }
-}
 void avatar::activate_crouch_mode()
 {
     if( !is_crouching() ) {
@@ -1334,23 +1334,102 @@ void avatar::reset_move_mode()
     }
 }
 
-void avatar::cycle_move_mode()
+bool avatar::is_waiting_to_change_mode_mode()
 {
-    const move_mode_id next = current_movement_mode()->cycle();
-    set_movement_mode( next );
-    // if a movemode is disabled then just cycle to the next one
-    if( !movement_mode_is( next ) ) {
-        set_movement_mode( next->cycle() );
+    return move_mode != desired_move_mode;
+}
+
+void avatar::set_desired_movement_mode( const move_mode_id &new_mode )
+{
+    if( can_switch_to( new_mode ) ) {
+        add_msg( new_mode->prepare_message( get_steed_type() ) );
+        desired_move_mode = new_mode;
+    } else {
+        add_msg( new_mode->change_message( false, get_steed_type() ) );
     }
 }
 
-void avatar::cycle_move_mode_reverse()
+move_mode_id avatar::get_desired_move_mode() const
 {
-    const move_mode_id prev = current_movement_mode()->cycle_reverse();
-    set_movement_mode( prev );
-    // if a movemode is disabled then just cycle to the previous one
-    if( !movement_mode_is( prev ) ) {
-        set_movement_mode( prev->cycle_reverse() );
+    return this->desired_move_mode;
+}
+
+bool avatar::is_run_mode_desired() const
+{
+    return desired_move_mode->type() == move_mode_type::RUNNING;
+}
+
+void avatar::toggle_run_mode_desired()
+{
+    if( is_run_mode_desired() ) {
+        set_desired_movement_mode( move_mode_walk );
+    } else {
+        set_desired_movement_mode( move_mode_run );
+    }
+}
+
+bool avatar::is_crouch_mode_desired() const
+{
+    return get_desired_move_mode()->type() == move_mode_type::CROUCHING;
+}
+
+void avatar::toggle_crouch_mode_desired()
+{
+    if( is_crouching() ) {
+        set_desired_movement_mode( move_mode_walk );
+    } else {
+        set_desired_movement_mode( move_mode_crouch );
+    }
+}
+
+bool avatar::is_prone_mode_desired() const
+{
+    return get_desired_move_mode()->type() == move_mode_type::PRONE;
+}
+
+void avatar::toggle_prone_mode_desired()
+{
+    if( is_prone() ) {
+        set_desired_movement_mode( move_mode_walk );
+    } else {
+        set_desired_movement_mode( move_mode_prone );
+    }
+}
+
+
+bool avatar::is_walk_mode_desired() const
+{
+    return get_desired_move_mode()->type() == move_mode_type::WALKING;
+}
+
+void avatar::set_walk_mode_desired()
+{
+    if( !is_walk_mode_desired() ) {
+        set_desired_movement_mode( move_mode_walk );
+    }
+}
+
+void avatar::cycle_desired_move_mode()
+{
+    move_mode_id next = get_desired_move_mode()->cycle();
+    while( next != get_desired_move_mode() ) {
+        if( can_switch_to( next ) ) {
+            set_desired_movement_mode( next );
+            return;
+        }
+        next = next->cycle();
+    }
+}
+
+void avatar::cycle_desired_move_mode_reverse()
+{
+    move_mode_id prev = get_desired_move_mode()->cycle_reverse();
+    while( prev != get_desired_move_mode() ) {
+        if( can_switch_to( prev ) ) {
+            set_desired_movement_mode( prev );
+            return;
+        }
+        prev = prev->cycle_reverse();
     }
 }
 
@@ -1381,7 +1460,7 @@ item::reload_option avatar::select_ammo( const item_location &base, bool prompt,
     return game_menus::inv::select_ammo( *this, base, prompt, empty );
 }
 
-bool avatar::invoke_item( item *used, const tripoint_bub_ms &pt, int pre_obtain_moves )
+bool avatar::invoke_item( item_location &used, const tripoint_bub_ms &pt, int pre_obtain_moves )
 {
     const std::map<std::string, use_function> &use_methods = used->type->use_methods;
     const int num_methods = use_methods.size();
@@ -1401,7 +1480,7 @@ bool avatar::invoke_item( item *used, const tripoint_bub_ms &pt, int pre_obtain_
     umenu.hilight_disabled = true;
 
     for( const auto &e : use_methods ) {
-        const auto res = e.second.can_call( *this, *used, pt );
+        const auto res = e.second.can_call( *this, used, pt );
         umenu.addentry_desc( MENU_AUTOASSIGN, res.success(), MENU_AUTOASSIGN, e.second.get_name(),
                              res.str() );
     }
@@ -1431,12 +1510,12 @@ bool avatar::invoke_item( item *used, const tripoint_bub_ms &pt, int pre_obtain_
     return invoke_item( used, method, pt, pre_obtain_moves );
 }
 
-bool avatar::invoke_item( item *used )
+bool avatar::invoke_item( item_location &used )
 {
     return Character::invoke_item( used );
 }
 
-bool avatar::invoke_item( item *used, const std::string &method, const tripoint_bub_ms &pt,
+bool avatar::invoke_item( item_location &used, const std::string &method, const tripoint_bub_ms &pt,
                           int pre_obtain_moves )
 {
     if( pre_obtain_moves == -1 ) {
@@ -1445,7 +1524,7 @@ bool avatar::invoke_item( item *used, const std::string &method, const tripoint_
     return Character::invoke_item( used, method, pt, pre_obtain_moves );
 }
 
-bool avatar::invoke_item( item *used, const std::string &method )
+bool avatar::invoke_item( item_location &used, const std::string &method )
 {
     return Character::invoke_item( used, method );
 }
@@ -1720,6 +1799,16 @@ std::string avatar::total_daily_calories_string() const
     return ret;
 }
 
+std::set<character_id> avatar::get_followers() const
+{
+    return follower_ids;
+}
+
+std::set<character_id> avatar::get_known_faction_representatives() const
+{
+    return faction_representatives;
+}
+
 std::unique_ptr<talker> get_talker_for( avatar &me )
 {
     return std::make_unique<talker_avatar>( &me );
@@ -1729,27 +1818,39 @@ std::unique_ptr<talker> get_talker_for( avatar *me )
     return std::make_unique<talker_avatar>( me );
 }
 
+void avatar::reassign_item_cache( item &it, char invlet, bool remove_old )
+{
+    if( it.invlet == invlet ) { // no change needed
+        return;
+    }
+    if( remove_old && it.invlet ) {
+        invlet_cache.erase( it.invlet );
+    }
+    it.invlet = invlet;
+    update_cache_with_item( it );
+}
+
 void avatar::reassign_item( item &it, int invlet )
 {
     bool remove_old = true;
     if( invlet ) {
-        item *prev = invlet_to_item( invlet );
-        if( prev != nullptr ) {
+        item_location prev = invlet_to_item( invlet );
+        if( prev.valid() ) {
             remove_old = it.typeId() != prev->typeId();
-            inv->reassign_item( *prev, it.invlet, remove_old );
+            reassign_item_cache( *prev, it.invlet, remove_old );
         }
     }
 
     if( !invlet || inv_chars.valid( invlet ) ) {
-        const auto iter = inv->assigned_invlet.find( it.invlet );
-        bool found = iter != inv->assigned_invlet.end();
+        const auto iter = assigned_invlet.find( it.invlet );
+        bool found = iter != assigned_invlet.end();
         if( found ) {
-            inv->assigned_invlet.erase( iter );
+            assigned_invlet.erase( iter );
         }
         if( invlet && ( !found || it.invlet != invlet ) ) {
-            inv->assigned_invlet[invlet] = it.typeId();
+            assigned_invlet[invlet] = it.typeId();
         }
-        inv->reassign_item( it, invlet, remove_old );
+        reassign_item_cache( it, invlet, remove_old );
     }
 }
 
@@ -1866,4 +1967,176 @@ void monster_visible_info::remove_npc( npc *n )
             t.erase( it );
         }
     }
+}
+
+char avatar::find_usable_cached_invlet( const itype_id &item_type )
+{
+
+    for( char invlet : invlet_cache.invlets_for( item_type ) ) {
+        // Don't overwrite user assignments.
+        if( assigned_invlet.count( invlet ) ) {
+            continue;
+        }
+        // Check if anything is using this invlet.
+        if( invlet_to_item( invlet ).valid() ) {
+            continue;
+        }
+        return invlet;
+    }
+
+    return 0;
+}
+
+void avatar::update_cache_with_item( item &newit )
+{
+    // This function does two things:
+    // 1. It adds newit's invlet to the list of favorite letters for newit's item type.
+    // 2. It removes newit's invlet from the list of favorite letters for all other item types.
+
+    // no invlet item, just return.
+    // TODO: Should we instead remember that the invlet was cleared?
+    if( newit.invlet == 0 ) {
+        return;
+    }
+
+    invlet_cache.set( newit.invlet, newit.typeId() );
+}
+
+bool avatar::invlet_is_assigned( const char invlet ) const
+{
+    return assigned_invlet.count( invlet ) != 0;
+}
+
+void avatar::add_invlet_to_new_item( item &newit )
+{
+    update_invlet( newit );
+    update_cache_with_item( newit );
+}
+
+void avatar::update_invlet( item &newit, const item *ignore_invlet_collision_with )
+{
+    if( newit.invlet ) {
+        // Avoid letters that have been manually assigned to other things.
+        if( assigned_invlet.find( newit.invlet ) != assigned_invlet.end() ) {
+            if( assigned_invlet[newit.invlet] != newit.typeId() ) {
+                newit.invlet = '\0';
+            }
+
+            // Remove letters that are not in the favorites cache
+        } else if( !invlet_cache.contains( newit.invlet, newit.typeId() ) ) {
+            newit.invlet = '\0';
+        }
+    }
+
+    // Remove letters that have been assigned to other items in the inventory
+    if( newit.invlet ) {
+        char tmp_invlet = newit.invlet;
+        newit.invlet = '\0';
+        item_location collidingItem = invlet_to_item( tmp_invlet );
+
+        if( !collidingItem.valid() || collidingItem.get_item() == ignore_invlet_collision_with ) {
+            newit.invlet = tmp_invlet;
+        }
+    }
+
+    // Assign a cached letter to the item
+    if( !newit.invlet ) {
+        newit.invlet = find_usable_cached_invlet( newit.typeId() );
+    }
+
+    // Give the item an invlet if it has none
+    if( !newit.invlet ) {
+        assign_empty_invlet( newit );
+    }
+}
+
+itype_id avatar::get_itype_by_invlet( const char invlet ) const
+{
+    auto iter = assigned_invlet.find( invlet );
+    if( iter == assigned_invlet.end() ) {
+        return null_item_reference().typeId();
+    }
+    return iter->second;
+}
+
+char avatar::free_assigned_invlet( const itype_id &id )
+{
+
+    const invlets_bitset cur_inv = allocated_invlets();
+    for( const auto &iter : assigned_invlet ) {
+        if( iter.second == id && !cur_inv[iter.first] ) {
+            return iter.first;
+        }
+    }
+    return 0;
+}
+
+void avatar::assign_empty_invlet( item &it, const bool force )
+{
+    const std::string auto_setting = get_option<std::string>( "AUTO_INV_ASSIGN" );
+    if( auto_setting == "disabled" || ( ( auto_setting == "favorites" ) && !it.is_favorite ) ) {
+        return;
+    }
+
+    itype_id target_type = it.typeId();
+    if( const char invlet = free_assigned_invlet( target_type ) ) {
+        it.invlet = invlet;
+        return;
+    }
+    const invlets_bitset cur_inv = allocated_invlets();
+    if( cur_inv.count() < inv_chars.size() ) {
+        // XXX YUCK I don't know how else to get the keybindings
+        // FIXME: Find a better way to get bound keys
+        inventory_selector selector( *this );
+
+        for( const char &inv_char : inv_chars ) {
+            if( assigned_invlet.count( inv_char ) ) {
+                // don't overwrite assigned keys
+                continue;
+            }
+            if( selector.action_bound_to_key( inv_char ) != "ERROR" ) {
+                // don't auto-assign bound keys
+                continue;
+            }
+            if( !cur_inv[inv_char] ) {
+                it.invlet = inv_char;
+                return;
+            }
+        }
+    }
+    if( !force ) {
+        it.invlet = 0;
+        return;
+    }
+    bool found = false;
+    // No free hotkey exist, re-use some of the existing ones
+    visit_items(
+    [&it, &found]( item_location node ) {
+        if( node->invlet != 0 ) {
+            it.invlet = node->invlet;
+            node->invlet = 0;
+            found = true;
+            return VisitResponse::ABORT;
+        }
+        return VisitResponse::NEXT;
+    }
+    );
+    if( !found ) {
+        debugmsg( "could not find a hotkey for %s", it.tname() );
+    }
+}
+
+invlets_bitset avatar::allocated_invlets() const
+{
+    invlets_bitset invlets;
+
+    visit_items(
+    [&invlets]( item_location node ) {
+        invlets.set( node->invlet );
+        return VisitResponse::NEXT;
+    }
+    );
+
+    invlets[0] = false;
+    return invlets;
 }

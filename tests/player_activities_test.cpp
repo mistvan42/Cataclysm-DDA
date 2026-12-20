@@ -17,7 +17,6 @@
 #include "enums.h"
 #include "flag.h"
 #include "handle_liquid.h"
-#include "inventory.h"
 #include "item.h"
 #include "item_group.h"
 #include "item_location.h"
@@ -26,11 +25,11 @@
 #include "iuse_actor.h"
 #include "map.h"
 #include "map_helpers.h"
+#include "map_helpers_tests.h"
 #include "mapdata.h"
 #include "monster.h"
 #include "monster_helpers.h"
 #include "options_helpers.h"
-#include "pimpl.h"
 #include "player_activity.h"
 #include "player_helpers.h"
 #include "pocket_type.h"
@@ -52,6 +51,7 @@ static const activity_id ACT_PRYING( "ACT_PRYING" );
 static const activity_id ACT_SHEARING( "ACT_SHEARING" );
 
 static const bionic_id bio_ears( "bio_ears" );
+static const bionic_id bio_power_storage( "bio_power_storage" );
 
 static const efftype_id effect_pet( "pet" );
 static const efftype_id effect_tied( "tied" );
@@ -135,6 +135,8 @@ static const ter_str_id ter_test_t_prying2( "test_t_prying2" );
 static const ter_str_id ter_test_t_prying3( "test_t_prying3" );
 static const ter_str_id ter_test_t_prying4( "test_t_prying4" );
 
+struct bionic;
+
 TEST_CASE( "safecracking", "[activity][safecracking]" )
 {
     avatar &dummy = get_avatar();
@@ -144,7 +146,8 @@ TEST_CASE( "safecracking", "[activity][safecracking]" )
 
         auto safecracking_setup = [&dummy]( int perception,
         int skill_level, bool has_proficiency ) -> void {
-            dummy.per_max = perception;
+            dummy.set_per_base( perception );
+            dummy.set_per_bonus( 0 );
             dummy.set_skill_level( skill_traps, skill_level );
 
             REQUIRE( dummy.get_per() == perception );
@@ -254,7 +257,11 @@ TEST_CASE( "safecracking", "[activity][safecracking]" )
         GIVEN( "player has a stethoscope" ) {
             dummy.clear_worn();
             dummy.remove_weapon();
+            dummy.add_bionic( bio_power_storage );
+            dummy.set_power_level( dummy.get_max_power_level() );
             dummy.add_bionic( bio_ears );
+            std::optional<bionic *> bio_opt = dummy.find_bionic_by_type( bio_ears );
+            dummy.activate_bionic( **bio_opt );
             here.furn_set( safe, furn_f_safe_l );
             REQUIRE( !dummy.cache_has_item_with( flag_SAFECRACK ) );
             REQUIRE( dummy.has_flag( json_flag_SAFECRACK_NO_TOOL ) );
@@ -420,7 +427,8 @@ TEST_CASE( "shearing", "[activity][shearing][animals]" )
             const use_function *use = elec_shears.type->get_use( "transform" );
             REQUIRE( use != nullptr );
             const iuse_transform *actor = dynamic_cast<const iuse_transform *>( use->get_actor_ptr() );
-            actor->use( &dummy, elec_shears, &get_map(), dummy.pos_bub() );
+            item_location loc( *dummy.as_character(), &elec_shears );
+            actor->use( &dummy, loc, &get_map(), dummy.pos_bub() );
 
             dummy.i_add( elec_shears );
             REQUIRE( dummy.max_quality( qual_SHEAR ) == 3 );
@@ -468,7 +476,8 @@ TEST_CASE( "shearing", "[activity][shearing][animals]" )
             const use_function *use = elec_shears.type->get_use( "transform" );
             REQUIRE( use != nullptr );
             const iuse_transform *actor = dynamic_cast<const iuse_transform *>( use->get_actor_ptr() );
-            actor->use( &dummy, elec_shears, &get_map(), dummy.pos_bub() );
+            item_location loc( *dummy.as_character(), &elec_shears );
+            actor->use( &dummy, loc, &get_map(), dummy.pos_bub() );
 
             dummy.i_add( elec_shears );
             REQUIRE( dummy.max_quality( qual_SHEAR ) == 3 );
@@ -1971,7 +1980,7 @@ static const std::vector<std::function<player_activity()>> test_activities {
     //player_activity( longsalvage_activity_actor() ),
     [] { return player_activity( meditate_activity_actor() ); },
     [] { return player_activity( migration_cancel_activity_actor() ); },
-    [] { return player_activity( milk_activity_actor( 1, 3000, get_avatar().pos_abs(), dest_opt, false ) ); },
+    [] { return player_activity( milk_activity_actor( 1, 30_seconds, get_avatar().pos_abs(), dest_opt, false ) ); },
     [] { return player_activity( mop_activity_actor( 1 ) ); },
     //player_activity( move_furniture_activity_actor( p, false ) ),
     [] { return player_activity( move_items_activity_actor( {}, {}, false, tripoint_rel_ms::north ) ); },
@@ -1986,7 +1995,7 @@ static const std::vector<std::function<player_activity()>> test_activities {
         dummy->wear_item( item( itype_test_backpack, calendar::turn ), false );
         item_location target = dummy->i_add( item( itype_test_oxytorch, calendar::turn ) );
         item_location ammo = dummy->i_add( item( itype_test_weldtank, calendar::turn ) );
-        item::reload_option opt( dummy, target, ammo );
+        item::reload_option opt( dummy, target, ammo, item::reload_option::POCKET_FALLBACK );
         return player_activity( reload_activity_actor( std::move( opt ) ) );
     },
     [] { return player_activity( safecracking_activity_actor( get_avatar().pos_bub() + tripoint_rel_ms::north ) ); },
@@ -2004,7 +2013,6 @@ static const std::vector<std::function<player_activity()>> test_activities {
 
 static void cleanup( avatar &dummy )
 {
-    dummy.inv->clear();
     clear_map_without_vision();
 
     REQUIRE( dummy.activity.get_distractions().empty() );
@@ -2141,4 +2149,18 @@ TEST_CASE( "activity_interruption_by_distractions", "[activity][interruption]" )
             CHECK( dists.find( distraction_type::dangerous_field ) != dists.end() );
         }
     }
+}
+
+TEST_CASE( "clear_avatar_ends_a_walk_an_earlier_test_left", "[activities]" )
+{
+    clear_avatar();
+    avatar &u = get_avatar();
+    u.set_destination( { u.pos_bub() + tripoint::east },
+                       player_activity( multi_farm_activity_actor() ) );
+    REQUIRE( u.has_destination() );
+    REQUIRE_FALSE( u.get_destination_activity().is_null() );
+    clear_avatar();
+    CHECK_FALSE( u.has_destination() );
+    CHECK( u.get_destination_activity().is_null() );
+    CHECK_FALSE( u.destination_point );
 }

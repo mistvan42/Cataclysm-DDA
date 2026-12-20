@@ -34,7 +34,7 @@
   },
   {
     "type": "mapgen",
-    "om_terrain": [ "animalpound" ],
+    "om_terrain": "animalpound",
     "object": {
       "fill_ter": "t_floor",
       "rows": [
@@ -43,11 +43,11 @@
         "'''''''''''~~     ,     ",
         "''~~~~~~~~~~~~    ,     ",
         "''###########~    ,     ",
-        "''#].y|]%C..+~    ,     ",
+        "''#]§y|]%C..+~    ,     ",
         "''#%c.|]cC..#~    ,     ",
         "'4#d..|r.C..###########'",
-        "'##||i|R.C........|llt#'",
-        "'#<|..............+lll#*",
+        "'##||i|R.C..§.....|llt#'",
+        "'#<|§.............+lll#*",
         "'#.+..............|lls#*",
         "*#|||||||||++|||||||||#'",
         "*#======-F|ll|FFsshkkk#'",
@@ -150,12 +150,13 @@
         { "group": "GROUP_ANIMALPOUND_DOGS", "x": 7, "y": 17, "chance": 80 },
         { "group": "GROUP_ANIMALPOUND_DOGS", "x": 3, "y": 19, "chance": 80 },
         { "group": "GROUP_ANIMALPOUND_DOGS", "x": 7, "y": 19, "chance": 80 }
-      ]
+      ],
+      "nested": { "§": { "chunks": [ "fire_extinguisher" ] } }
     }
   },
   {
     "type": "mapgen",
-    "om_terrain": [ "animalpound_roof" ],
+    "om_terrain": "animalpound_roof",
     "object": {
       "fill_ter": "t_tar_flat_roof",
       "rows": [

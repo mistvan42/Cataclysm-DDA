@@ -1,7 +1,7 @@
 [
   {
     "type": "mapgen",
-    "om_terrain": [ "afs_enforcer_station_a1" ],
+    "om_terrain": "afs_enforcer_station_a1",
     "object": {
       "fill_ter": "t_metal_floor",
       "rows": [
@@ -71,13 +71,13 @@
   },
   {
     "type": "mapgen",
-    "om_terrain": [ "afs_enforcer_station_a1_floor2" ],
+    "om_terrain": "afs_enforcer_station_a1_floor2",
     "object": {
       "fill_ter": "t_metal_floor",
       "rows": [
         "                        ",
         " //////==/////--)--/)-- ",
-        " /~/~/.hc/>>/❶-@.~-@.~- ",
+        " /~/~/.hÓ/>>/❶-@.~-@.~- ",
         " /:/:/.'k/../❺-@..-@..- ",
         " =...//://../:-...-...- ",
         " /á..:...'....-))!-))!- ",
@@ -141,12 +141,19 @@
           "x": 0,
           "y": 0
         }
-      ]
+      ],
+      "computers": {
+        "Ó": {
+          "name": "ColNet access point",
+          "eocs": [ "EOC_GENERIC_SALVAGE_COMPUTER" ],
+          "chat_topics": [ "COMPUTER_GENERIC_SALVAGE_LOCKED" ]
+        }
+      }
     }
   },
   {
     "type": "mapgen",
-    "om_terrain": [ "afs_enforcer_station_a1_roof" ],
+    "om_terrain": "afs_enforcer_station_a1_roof",
     "object": {
       "fill_ter": "t_metal_floor",
       "rows": [

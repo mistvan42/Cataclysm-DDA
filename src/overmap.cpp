@@ -34,6 +34,7 @@
 #include "map_extras.h"
 #include "map_iterator.h"
 #include "mapbuffer.h"
+#include "mapgen_post_process.h"
 #include "math_defines.h"
 #include "messages.h"
 #include "mongroup.h"
@@ -247,13 +248,7 @@ tripoint displace( cube_direction d )
 // *** BEGIN overmap FUNCTIONS ***
 overmap::overmap( const point_abs_om &p ) : loc( p )
 {
-    const region_settings_id region_type( overmap_buffer.current_region_type );
-    if( overmap_buffer.current_region_type == "default" || !region_type.is_valid() ) {
-        const region_settings_id default_settings = overmap_buffer.get_default_settings( p ).id;
-        settings = default_settings;
-    } else {
-        settings = region_type;
-    }
+    settings = overmap_buffer.get_overmap_region( tripoint_abs_om( p, 0 ) );
     init_layers();
     hordes.set_location( loc );
 }
@@ -262,18 +257,8 @@ overmap::~overmap() = default;
 
 void overmap::populate( overmap_special_batch &enabled_specials )
 {
-    try {
-        open( enabled_specials );
-    } catch( const std::exception &err ) {
-        debugmsg( "overmap (%d,%d) failed to load: %s", loc.x(), loc.y(), err.what() );
-    }
-}
 
-void overmap::populate()
-{
-    overmap_special_batch enabled_specials = overmap_specials::get_default_batch( loc );
     const region_settings_feature_flag &overmap_feature_flag = settings->overmap_feature_flag;
-
     const bool should_blacklist = !overmap_feature_flag.blacklist.empty();
     const bool should_whitelist = !overmap_feature_flag.whitelist.empty();
 
@@ -303,7 +288,17 @@ void overmap::populate()
             }
         }
     }
+    try {
+        open( enabled_specials );
+    } catch( const std::exception &err ) {
+        debugmsg( "overmap (%d,%d) failed to load: %s", loc.x(), loc.y(), err.what() );
+    }
+}
 
+void overmap::populate()
+{
+    overmap_special_batch enabled_specials = overmap_specials::get_default_batch( loc,
+            settings->get_settings_city().city_size );
     populate( enabled_specials );
 }
 
@@ -396,6 +391,15 @@ std::optional<mapgen_arguments> *overmap::mapgen_args( const tripoint_om_omt &p 
     return it->second;
 }
 
+std::vector<pp_resolved_generator> *overmap::pp_decisions( const tripoint_om_omt &p )
+{
+    auto it = pp_decisions_index.find( p );
+    if( it == pp_decisions_index.end() ) {
+        return nullptr;
+    }
+    return it->second;
+}
+
 std::string *overmap::join_used_at( const om_pos_dir &p )
 {
     auto it = joins_used.find( p );
@@ -426,9 +430,7 @@ void overmap::set_seen( const tripoint_om_omt &p, om_vision_level val, bool forc
 
     layer[p.z() + OVERMAP_DEPTH].visible[p.xy()] = val;
 
-    if( val > om_vision_level::details ) {
-        add_extra_note( p );
-    }
+    add_extra_note( p );
 }
 
 om_vision_level overmap::seen( const tripoint_om_omt &p ) const
@@ -685,12 +687,10 @@ void overmap::add_extra( const tripoint_om_omt &p, const map_extra_id &id )
     }
 }
 
-void overmap::add_extra_note( const tripoint_om_omt &p )
+void overmap::add_extra_note( const tripoint_om_omt &p, bool force_add )
 {
-    if( seen( p ) < om_vision_level::details ) {
-        return;
-    }
-
+    // overmap::add_extra_note is called from overmap::set_seen - to add notes for already generated,
+    // but as yet unseen, tiles.
     const std::vector<om_map_extra> &layer_extras = layer[p.z() + OVERMAP_DEPTH].extras;
     auto extrait = std::find_if( layer_extras.begin(),
     layer_extras.end(), [&p]( const om_map_extra & extra ) {
@@ -700,6 +700,18 @@ void overmap::add_extra_note( const tripoint_om_omt &p )
         return;
     }
     const map_extra_id &extra = extrait->id;
+
+    if( !force_add && !extra->potentially_visible_at( seen( p ) ) ) {
+        return;
+    }
+
+    if( !force_add && extra->visibility == map_extra_visibility::same_tile ) {
+        tripoint_abs_omt target = project_combine( this->pos(), p );
+        if( target != get_avatar().pos_abs_omt() ) {
+            return;
+        }
+    }
+
 
     auto_notes::auto_note_settings &auto_note_settings = get_auto_notes_settings();
 
@@ -1420,7 +1432,9 @@ void overmap::place_special_forced( const overmap_special_id &special_id,
                                     const tripoint_om_omt &p,
                                     om_direction::type dir )
 {
-    static city invalid_city;
+    // Dummy city for place_special's road-connection fallback.
+    // "" avoids city() default ctor that eats RNG via SNIPPET.
+    static const city invalid_city( "" );
     place_special( *special_id, p, dir, invalid_city, false, true );
 }
 /**
@@ -1979,7 +1993,7 @@ void overmap::place_forest_trails()
 void overmap::place_forest_trailheads()
 {
     // No trailheads if there are no cities.
-    const int city_size = get_option<int>( "CITY_SIZE" );
+    const int city_size = settings->get_settings_city().city_size;
     if( city_size <= 0 ) {
         return;
     }
@@ -2076,11 +2090,14 @@ bool overmap::guess_has_lake( const point_abs_om &p, const double noise_threshol
     const om_noise::om_noise_layer_lake noise_func( origin, g->get_seed() );
 
     int lake_tiles = 0;
-    for( int i = 0; i < OMAPX; i++ ) {
+    for( int i = 0; i < OMAPX && lake_tiles < max_tile_count; i++ ) {
         for( int j = 0; j < OMAPY; j++ ) {
             const point_om_omt seed_point( i, j );
             if( omt_lake_noise_threshold( origin, seed_point, noise_threshold ) ) {
                 lake_tiles++;
+                if( lake_tiles >= max_tile_count ) {
+                    break;
+                }
             }
         }
     }
@@ -2146,7 +2163,7 @@ void overmap::place_swamps()
 
 void overmap::place_roads( const std::vector<const overmap *> &neighbor_overmaps )
 {
-    int op_city_size = get_option<int>( "CITY_SIZE" );
+    int op_city_size = settings->get_settings_city().city_size;
     if( op_city_size <= 0 ) {
         return;
     }
@@ -2206,7 +2223,7 @@ void overmap::place_roads( const std::vector<const overmap *> &neighbor_overmaps
 void overmap::place_railroads( const std::vector<const overmap *> &neighbor_overmaps )
 {
     // no railroads if there are no cities
-    int op_city_size = get_option<int>( "CITY_SIZE" );
+    int op_city_size = settings->get_settings_city().city_size;
     if( op_city_size <= 0 ) {
         return;
     }
@@ -2345,7 +2362,7 @@ void overmap::calculate_forestosity()
 
 void overmap::calculate_urbanity()
 {
-    int op_city_size = get_option<int>( "CITY_SIZE" );
+    int op_city_size = settings->get_settings_city().city_size;
     if( op_city_size <= 0 ) {
         return;
     }
@@ -2413,7 +2430,7 @@ void overmap::place_ravines()
 
     const oter_id rift( "ravine" );
     const oter_id rift_edge( "ravine_edge" );
-    const oter_id rift_floor( "ravine_floor" );
+    const oter_id rift_floor = settings_ravine.ravine_bottom_terrain_str_id.id();
     const oter_id rift_floor_edge( "ravine_floor_edge" );
 
     std::set<point_om_omt> rift_points;
@@ -3049,6 +3066,46 @@ std::vector<tripoint_om_omt> overmap::place_special(
             safe_at_worldgen.emplace( location );
         }
     }
+
+    // Collect unique pp_generators referenced by any OMT of this special.
+    std::set<pp_generator_id> special_pp_gens;
+    for( const tripoint_om_omt &location : result.omts_used ) {
+        for( const pp_generator_id &gen_id : ter( location )->get_post_process_generators() ) {
+            special_pp_gens.insert( gen_id );
+        }
+    }
+    if( !special_pp_gens.empty() ) {
+        std::vector<pp_resolved_generator> decisions;
+        for( const pp_generator_id &gen_id : special_pp_gens ) {
+            const pp_generator &gen = gen_id.obj();
+            pp_resolved_generator resolved;
+            resolved.generator = gen_id;
+            std::map<sub_generator_type, uint8_t> type_counts;
+            for( const pp_sub_generator &sg : gen.sub_generators() ) {
+                const uint8_t ord = type_counts[sg.type];
+                if( sg.scope == pp_sub_generator_scope::overmap_special ) {
+                    pp_sub_decision dec;
+                    dec.type = sg.type;
+                    dec.ordinal = ord;
+                    dec.st = pp_sub_decision::status::not_evaluated;
+                    dec.seed = rng_bits();
+                    resolved.sub_decisions.push_back( dec );
+                }
+                type_counts[sg.type]++;
+            }
+            if( !resolved.sub_decisions.empty() ) {
+                decisions.push_back( std::move( resolved ) );
+            }
+        }
+        if( !decisions.empty() ) {
+            std::vector<pp_resolved_generator> *decisions_p =
+                &*pp_decision_storage.emplace( std::move( decisions ) );
+            for( const tripoint_om_omt &location : result.omts_used ) {
+                pp_decisions_index[location] = decisions_p;
+            }
+        }
+    }
+
     // Place spawns.
     const overmap_special_spawns &spawns = special.get_monster_spawns();
     if( spawns.group ) {
@@ -3110,6 +3167,11 @@ bool overmap::place_special_attempt(
                 continue;
             }
             const overmap_special_placement_constraints &constraints = special.get_constraints();
+            // Deck-draw losers are kept in the batch for chain-spawned descendants
+            // but must not be placed on this overmap.
+            if( iter->instances_placed >= constraints.occurrences.max ) {
+                continue;
+            }
             // If we haven't finished placing minimum instances of all specials,
             // skip specials that are at their minimum count already.
             if( !place_optional && iter->instances_placed >= constraints.occurrences.min ) {
@@ -3126,6 +3188,11 @@ bool overmap::place_special_attempt(
             }
 
             place_special( special, p, rotation, nearest_city, false, must_be_unexplored );
+
+            // Only this call site participates in deck accounting.
+            if( special.has_flag( "OVERMAP_UNIQUE" ) || special.has_flag( "GLOBALLY_UNIQUE" ) ) {
+                overmap_buffer.consume_deck_placement( special.id );
+            }
 
             if( ++iter->instances_placed >= constraints.occurrences.max ) {
                 enabled_specials.erase( iter );
@@ -3166,7 +3233,7 @@ void overmap::place_specials_pass(
 }
 
 // Split map into sections, iterate through sections iterate through specials,
-// check if special is valid  pick & place special.
+// check if special is valid pick & place special.
 // When a sector is populated it's removed from the list,
 // and when a special reaches max instances it is also removed.
 void overmap::place_specials( overmap_special_batch &enabled_specials )
@@ -3209,26 +3276,63 @@ void overmap::place_specials( overmap_special_batch &enabled_specials )
         const bool globally_unique = iter->special_details->has_flag( "GLOBALLY_UNIQUE" );
         if( unique || globally_unique ) {
             const overmap_special_id &id = iter->special_details->id;
-            const overmap_special_placement_constraints &constraints = iter->special_details->get_constraints();
-            const float special_count = overmap_buffer.get_unique_special_count( id );
-            const float overmap_count = overmap_buffer.get_overmap_count();
-            const float min = special_count > 0 ? constraints.occurrences.min / special_count :
-                              constraints.occurrences.min;
-            const float max = std::max( overmap_count > 0 ? constraints.occurrences.max / overmap_count :
-                                        constraints.occurrences.max, min );
-            if( x_in_y( min, max ) && ( !overmap_buffer.contains_unique_special( id ) ) ) {
-                // Min and max are overloaded to be the chance of occurrence,
-                // so reset instances placed to one short of max so we don't place several.
-                iter->instances_placed = constraints.occurrences.max - 1;
-            } else {
+            const overmap_special_placement_constraints &constraints =
+                iter->special_details->get_constraints();
+            const int occ_min = constraints.occurrences.min;
+            const int occ_max = constraints.occurrences.max;
+
+            // Specials with no success cards or empty deck never spawn via this path.
+            if( occ_min <= 0 || occ_max <= 0 ) {
                 iter = enabled_specials.erase( iter );
                 continue;
+            }
+
+            // GLOBALLY_UNIQUE already placed -- done forever.
+            if( globally_unique && overmap_buffer.contains_unique_special( id ) ) {
+                iter = enabled_specials.erase( iter );
+                continue;
+            }
+
+            unique_special_deck_state &deck =
+                overmap_buffer.get_deck_state( id, occ_min, occ_max );
+
+            // Draw only when nothing is pending -- prevents unbounded backlog.
+            if( deck.to_place <= 0 ) {
+                // successes_remain > 0 guard: x_in_y(0, N) can return true when rng_float is 0.0.
+                if( deck.successes_remain > 0 && x_in_y( deck.successes_remain, deck.cards_remain ) ) {
+                    deck.successes_remain--;
+                    deck.cards_remain--;
+                    deck.to_place++;
+                } else {
+                    deck.cards_remain--;
+                }
+
+                // Deck exhausted -- reshuffle (start a new cycle).
+                if( deck.cards_remain <= 0 ) {
+                    deck.successes_remain = occ_min;
+                    deck.cards_remain = occ_max;
+                }
+            }
+
+            if( deck.to_place > 0 ) {
+                // Allow exactly one placement attempt on this overmap.
+                iter->instances_placed = constraints.occurrences.max - 1;
+            } else {
+                // Sentinel: max marks "deck said no for this overmap" while keeping
+                // the entry alive for chain-spawned descendants to draw fresh.
+                iter->instances_placed = constraints.occurrences.max;
             }
         }
         ++iter;
     }
-    // Bail out early if we have nothing to place.
-    if( enabled_specials.empty() ) {
+    // Bail out early if we have nothing to place.  Deck-draw losers stay in
+    // the batch (instances_placed == max) for chain-spawned descendants, so
+    // check for actual candidates rather than batch emptiness.
+    const bool any_candidates = std::any_of( enabled_specials.begin(), enabled_specials.end(),
+    []( const overmap_special_placement & p ) {
+        return p.instances_placed < p.special_details->get_constraints().occurrences.max;
+    } );
+    if( !any_candidates ) {
         return;
     }
     om_special_sectors sectors = get_sectors( OMSPEC_FREQ );
@@ -3276,22 +3380,22 @@ void overmap::place_specials( overmap_special_batch &enabled_specials )
             point_abs_om new_om_addr = random_entry( nearest_candidates );
             overmap_buffer.create_custom_overmap( new_om_addr, custom_overmap_specials );
         } else {
-            std::string msg =
-                "The following specials could not be placed, some missions may fail to initialize: ";
+            std::string unplaced_specials;
             int n = 0;
             for( auto iter = custom_overmap_specials.begin(); iter != custom_overmap_specials.end(); ) {
                 if( iter->instances_placed < iter->special_details->get_constraints().occurrences.min ) {
-                    msg.append( iter->special_details->id.c_str() ).append( ", " );
+                    unplaced_specials.append( iter->special_details->id.c_str() ).append( ", " );
                     n++;
                 }
                 ++iter;
             }
             if( n > 0 ) {
-                msg = msg.substr( 0, msg.length() - 2 );
+                unplaced_specials = unplaced_specials.substr( 0, unplaced_specials.length() - 2 );
             } else {
-                msg = msg.append( "<unknown>" );
+                unplaced_specials = _( "<unknown>" );
             }
-            add_msg( _( msg ) );
+            add_msg( _( "The following specials could not be placed, "
+                        "some missions may fail to initialize: %s" ), unplaced_specials );
         }
     }
     // Then fill in non-mandatory specials.
@@ -3659,7 +3763,7 @@ void overmap::save() const
             throw std::runtime_error(
                 string_format(
                     "Failed to open %s",
-                    zzip_path.get_unrelative_path().generic_u8string().c_str()
+                    zzip_path.generic_u8string()
                 )
             );
         }
@@ -3669,7 +3773,7 @@ void overmap::save() const
 
         if( !z->add_file( terfilename_path, s.str() ) ) {
             throw std::runtime_error( string_format( "Failed to save omap %d.%d to %s", loc.x(),
-                                      loc.y(), zzip_path.get_unrelative_path().generic_u8string().c_str() ) );
+                                      loc.y(), zzip_path.generic_u8string() ) );
         }
         cata_path tmp_path = zzip_path + ".tmp";
         if( z->compact_to( tmp_path.get_unrelative_path(), 2.0 ) ) {
@@ -3802,12 +3906,11 @@ shared_ptr_fast<npc> overmap::find_npc_by_unique_id( const std::string &id ) con
 
 void overmap::add_camp( const point_abs_omt &p, const basecamp &camp )
 {
-    //TODO: After 0.I stable this should debugmsg on failed emplace
-    //auto it = camps.emplace( p, camp );
-    //if( !it.second ) {
-    //  debugmsg( "Tried to add a basecamp %s at %s when basecamp %s is already present", camp.camp_name(), p.to_string(), it.first->second.camp_name() );
-    //}
-    camps.emplace( p, camp );
+    auto it = camps.emplace( p, camp );
+    if( !it.second ) {
+        debugmsg( "Tried to add a basecamp %s at %s when basecamp %s is already present", camp.camp_name(),
+                  p.to_string(), it.first->second.camp_name() );
+    }
 }
 
 std::optional<basecamp *> overmap::find_camp( const point_abs_omt &p )

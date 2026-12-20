@@ -24,11 +24,6 @@
 
 enum class vitamin_type : int;
 
-namespace catacurses
-{
-class window;
-}  // namespace catacurses
-
 // TODO: Redefine?
 constexpr int MAX_FAC_NAME_SIZE = 40;
 
@@ -114,6 +109,15 @@ struct faction_epilogue_data {
 };
 
 
+// food taken out of a faction's larder, kept by the expiry of its source stock
+struct camp_food_portion {
+    std::map<time_point, nutrients> by_expiry;
+
+    nutrients total() const;
+    // removes and returns 1/eaters of each expiry bucket, rounded up; calories in whole kcal
+    camp_food_portion take_share( int eaters );
+};
+
 class faction_template
 {
     protected:
@@ -131,8 +135,8 @@ class faction_template
         nutrients food_supply() const;
         void add_kcal( int kcal, time_point expires );
         void empty_food_supply();
-        // returns what could not be consumed
-        nutrients consume_food_supply( const nutrients &consumed );
+        // returns what was taken, perishable stock first
+        camp_food_portion consume_food_supply( const nutrients &consumed );
         nutrients add_to_food_supply( const std::map<time_point, nutrients> &added );
 
         // remove rotted items in the food supply
@@ -158,6 +162,9 @@ class faction_template
         translation desc;
         int size; // How big is our sphere of influence?
         int power; // General measure of our power
+        // Three steal states: Always, Never, Ask
+        // Always = true, Never = false, Ask = std::nullopt
+        std::optional<bool> steal_persist;
     protected:
         // Sorted list of nutrients and when they expire
         // The time_point == 0 mod 1_days, and calendar::turn_zero is non-perishable food
@@ -172,7 +179,7 @@ class faction_template
         std::vector<faction_price_rule> price_rules; // additional pricing rules
         std::map<std::string, std::bitset<static_cast<size_t>( npc_factions::relationship::rel_types )>>
                 relations;
-        mfaction_str_id mon_faction; // mon_faction_id of the monster faction; defaults to human
+        mfaction_str_id mon_faction; // associated monster faction, if any
         std::vector<faction_epilogue_data> epilogue_data;
 };
 
@@ -184,7 +191,6 @@ class faction : public faction_template
 
         void deserialize( const JsonObject &jo );
         void serialize( JsonOut &json ) const;
-        void faction_display( const catacurses::window &fac_w, int width ) const;
 
 
         std::string describe() const;
@@ -193,6 +199,10 @@ class faction : public faction_template
 
         std::string food_supply_text() const;
         nc_color food_supply_color() const;
+
+        bool guaranteed_hostile() const;
+
+        bool wont_talk_to_you() const;
 
         std::pair<nc_color, std::string> vitamin_stores( vitamin_type vit );
 

@@ -113,6 +113,7 @@
     "int_add_val": 2,
     "int_decay_tick": 1,
     "int_decay_remove": true,
+    "immune_flags": [ "HEADBLIND" ],
     "flags": [ "NO_PSIONICS" ]
   },
   {
@@ -124,11 +125,21 @@
     "apply_message": "You feel a dull pain behind your eyes and a terrible sense of loss.",
     "remove_message": "You have a sudden sense of regaining something you had lost.",
     "rating": "bad",
+    "immune_flags": [ "HEADBLIND" ],
     "flags": [ "NO_PSIONICS" ]
   },
   {
     "type": "effect_type",
     "id": "effect_psi_turn_off_powers",
+    "//": "This exists to trigger EoCs or as a rider on other psi effects",
+    "name": [ "" ],
+    "desc": [ "" ],
+    "immune_flags": [ "HEADBLIND" ],
+    "flags": [ "NO_PSIONICS" ]
+  },
+  {
+    "type": "effect_type",
+    "id": "effect_psi_dimensionally_anchored",
     "//": "This exists to trigger EoCs or as a rider on other psi effects",
     "name": [ "" ],
     "desc": [ "" ],
@@ -238,6 +249,8 @@
       "effect_vitakinetic_healing_down",
       "psi_vitakinetic_degeneration",
       "pigeon_aura",
+      "effect_monster_physical_enhancement",
+      "effect_monster_physical_enhancement_improved",
       "effect_feral_heightened_senses",
       "effect_feral_heightened_senses_2",
       "effect_feral_heightened_senses_3",
@@ -255,6 +268,7 @@
       "eff_mind_seeing_bonus_30"
     ],
     "max_duration": "24 hours",
+    "immune_flags": [ "HEADBLIND" ],
     "flags": [ "NO_PSIONICS" ]
   },
   {
@@ -264,6 +278,7 @@
     "desc": [ "You can't use your powers." ],
     "apply_message": "You're in so much pain you can't concentrate to use your powers!",
     "rating": "bad",
+    "immune_flags": [ "HEADBLIND" ],
     "flags": [ "NO_PSIONICS" ]
   },
   {
@@ -462,7 +477,13 @@
     "scaling_mods": { "sleepiness_min": [ 1 ], "health_min": [ -1 ] },
     "enchantments": [
       {
-        "values": [ { "value": "REGEN_HP", "multiply": { "math": [ "-0.125 - ( u_vitamin('vitamin_psionic_drain') * -0.0035)" ] } } ]
+        "values": [
+          { "value": "REGEN_HP", "multiply": { "math": [ "-0.125 - ( u_vitamin('vitamin_psionic_drain') * -0.0035)" ] } },
+          {
+            "value": "REGEN_WOUND",
+            "multiply": { "math": [ "-0.125 - ( u_vitamin('vitamin_psionic_drain') * -0.0035)" ] }
+          }
+        ]
       },
       { "values": [ { "value": "MENDING_MODIFIER", "multiply": -0.5 } ] }
     ],
@@ -491,5 +512,16 @@
     "show_in_info": true,
     "removes_effects": [ "hay_fever" ],
     "base_mods": { "per_mod": [ -4 ], "int_mod": [ -3 ], "stamina_min": [ -75 ], "stamina_max": [ -225 ], "stamina_chance": [ 200 ] }
+  },
+  {
+    "type": "effect_type",
+    "id": "effect_mom_dimensionally_anchored_eventually_cancel_concentration",
+    "name": [ "" ],
+    "desc": [ "" ],
+    "rating": "bad",
+    "max_intensity": 100,
+    "int_add_val": 1,
+    "int_decay_step": 1,
+    "int_decay_tick": 1
   }
 ]

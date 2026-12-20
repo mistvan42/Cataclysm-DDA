@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <iterator>
-#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -59,7 +58,7 @@ void npc_class::reset_npc_classes()
 
 // Copies the value under the key "ALL" to all unassigned skills
 template <typename T>
-void apply_all_to_unassigned( T &skills )
+static void apply_all_to_unassigned( T &skills )
 {
     auto iter = std::find_if( skills.begin(), skills.end(),
     []( decltype( *begin( skills ) ) &pr ) {
@@ -212,7 +211,8 @@ bool shopkeeper_item_group::can_restock( npc const &guy ) const
 std::string shopkeeper_item_group::get_refusal() const
 {
     if( refusal.empty() ) {
-        return _( "<npc_faction> faction does not trust you enough." );
+        //~Unspecified refusal reason. Mostly a fallback, the important thing here is to convey that the reason is ambiguous or unknown.
+        return _( "<npc_faction> will not trade this." );
     }
 
     return refusal.translated();
@@ -271,10 +271,13 @@ void npc_class::load( const JsonObject &jo, std::string_view )
     optional( jo, was_loaded, SHOPKEEPER_WHITELIST, shop_whitelist_id,
               shopkeeper_whitelist_id::NULL_ID() );
     optional( jo, was_loaded, "restock_interval", restock_interval, 6_days );
+    if( jo.has_array( "work_hours" ) ) {
+        JsonArray arr = jo.get_array( "work_hours" );
+        work_hours_ = { arr.get_int( 0 ), arr.get_int( 1 ) };
+    }
     optional( jo, was_loaded, "worn_override", worn_override );
     optional( jo, was_loaded, "carry_override", carry_override );
     optional( jo, was_loaded, "weapon_override", weapon_override );
-    optional( jo, was_loaded, "bye_message_override", bye_message_override );
 
     if( jo.has_member( "traits" ) ) {
         traits = trait_group::load_trait_group( jo.get_member( "traits" ), "collection" );
@@ -424,6 +427,20 @@ faction_price_rule const *npc_class::get_price_rules( item const &it, npc const 
 const time_duration &npc_class::get_shop_restock_interval() const
 {
     return restock_interval;
+}
+
+const std::pair<int, int> &npc_class::get_work_hours() const
+{
+    return work_hours_;
+}
+
+bool is_within_work_hours( int hour, int start, int end )
+{
+    if( start <= end ) {
+        return hour >= start && hour < end;
+    }
+    // wraps midnight
+    return hour >= start || hour < end;
 }
 
 int npc_class::roll_strength() const

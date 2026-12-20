@@ -60,6 +60,14 @@ users:
     - SittingDucken
     - ShnitzelX2
     - BalthazarArgall
+    - dobbry-vechur
+    - thaelina
+    - Tektolnes
+    - gettingusedto
+    - Uwuewsky
+    - armaswiss
+    - kuutekitty
+    - FarFarLakeSea
 
 keywords:
   - name: confirm-bug
@@ -78,3 +86,7 @@ keywords:
   - name: help-wanted
     # example: /help-wanted
     value: '\/(H|h)elp[\s-]*(W|w)anted.*'
+
+  - name: retry-jobs
+    # example: /retry, /rerun
+    value: '\/(([Rr])etry|([Rr])erun).*'

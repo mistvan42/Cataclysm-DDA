@@ -96,6 +96,11 @@ void player_activity::synchronize_type_with_actor()
     }
 }
 
+bool player_activity::render_blocked() const
+{
+    return type->render_blocked();
+}
+
 bool player_activity::rooted() const
 {
     return type->rooted();
@@ -362,16 +367,19 @@ void player_activity::do_turn( Character &you )
         if( actor ) {
             actor->finish( *this, you );
         } else {
-            if( !type->call_finish( this, &you ) ) {
-                // "Finish" is never a misnomer for any activity without a finish function
-                set_to_null();
-            }
+            set_to_null();
         }
     }
     if( !*this ) {
         // Make sure data of previous activity is cleared
         you.activity = player_activity();
-        you.resume_backlog_activity();
+        // Don't resume backlog while auto-moving to a destination --
+        // the destination_activity will restore the right activity on
+        // arrival. Resuming now would re-trigger the same fetch/route
+        // cycle within the same frame.
+        if( !you.has_destination() ) {
+            you.resume_backlog_activity();
+        }
         // If whatever activity we were doing forced us to pick something up to
         // handle it, drop any overflow that may have caused
         you.drop_invalid_inventory();
@@ -402,7 +410,7 @@ float player_activity::exertion_level() const
 }
 
 template <typename T>
-bool containers_equal( const T &left, const T &right )
+static bool containers_equal( const T &left, const T &right )
 {
     if( left.size() != right.size() ) {
         return false;

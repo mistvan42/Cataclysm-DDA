@@ -1,5 +1,16 @@
 [
   {
+    "type": "dimension",
+    "id": "dimension_perk_closetland",
+    "region_layout": "dimension_perk_closetland"
+  },
+  {
+    "type": "dimension_region_layout",
+    "id": "dimension_perk_closetland",
+    "generation_mode": "UNIFORM",
+    "uniform_region": "dimension_perk_closetland_settings"
+  },
+  {
     "type": "region_settings",
     "//": "We only need one Overmap, if in the future that's possible",
     "id": "dimension_perk_closetland_settings",
@@ -10,7 +21,7 @@
     "forests": null,
     "forest_trails": null,
     "highways": null,
-    "cities": null,
+    "cities": "no_cities",
     "forest_composition": "no_forests",
     "map_extras": "no_map_extras",
     "terrain_furniture": "default",
@@ -54,7 +65,7 @@
   },
   {
     "type": "mapgen",
-    "om_terrain": [ "closetland_nether_glass" ],
+    "om_terrain": "closetland_nether_glass",
     "weight": 3,
     "object": { "fill_ter": "t_nether_glass_floor" }
   },
@@ -69,7 +80,7 @@
   },
   {
     "type": "mapgen",
-    "om_terrain": [ "perk_closetland_closet_area" ],
+    "om_terrain": "perk_closetland_closet_area",
     "object": {
       "fill_ter": "t_open_air",
       "rows": [
@@ -112,7 +123,7 @@
   },
   {
     "type": "mapgen",
-    "om_terrain": [ "perk_closetland_closet_area_roof" ],
+    "om_terrain": "perk_closetland_closet_area_roof",
     "object": {
       "fill_ter": "t_open_air",
       "rows": [

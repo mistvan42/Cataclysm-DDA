@@ -55,7 +55,7 @@
       [ [ "pipe", 16 ] ],
       [ [ "hose", 2 ] ],
       [ [ "power_supply", 2 ] ],
-      [ [ "cable", 40 ] ]
+      [ [ "cable", 14 ] ]
     ]
   },
   {
@@ -79,7 +79,7 @@
       [ [ "pipe", 16 ] ],
       [ [ "hose", 2 ] ],
       [ [ "power_supply", 4 ] ],
-      [ [ "cable", 200 ] ]
+      [ [ "cable", 67 ] ]
     ]
   },
   {
@@ -134,7 +134,8 @@
       "wire_draw_machine",
       "casserole",
       "tongs",
-      "metalworking_tongs"
+      "metalworking_tongs",
+      "dremel"
     ],
     "item": "veh_tools_abstract",
     "location": "center",

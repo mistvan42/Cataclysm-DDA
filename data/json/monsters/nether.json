@@ -35,6 +35,76 @@
     "armor": { "bash": 6, "cut": 2, "bullet": 2 }
   },
   {
+    "id": "mon_wells_machine",
+    "type": "MONSTER",
+    "name": "labyrinth warlord",
+    "description": "A massive aperture eye tirelessly scans the labyrinth corridors in accordance to lost protocol, and mounted beneath it an arsenal bristles ready to unleash death on the unwary.  Its brazen armor lies contrast to the rust-stricken halls it traverses, but it remains impossible to know whether this is a machine purposefully built or if it has torn itself from the canvases of an imagined war.",
+    "default_faction": "nether",
+    "volume": "930 L",
+    "weight": "8282 kg",
+    "diff": 40,
+    "speed": 60,
+    "material": [ "steel" ],
+    "symbol": "T",
+    "aggression": 100,
+    "morale": 100,
+    "color": "dark_gray",
+    "luminance": 20,
+    "anger_triggers": [ "FRIEND_ATTACKED", "FRIEND_DIED", "HURT" ],
+    "path_settings": { "max_dist": 60, "max_length": 120, "avoid_traps": true, "avoid_sharp": true },
+    "hp": 2400,
+    "flags": [
+      "SEES",
+      "HEARS",
+      "GOODHEARING",
+      "NOHEAD",
+      "NO_BREATHE",
+      "PACIFIST",
+      "ELECTRONIC",
+      "CLIMBS",
+      "NOT_HALLUCINATION",
+      "ALWAYS_SEES_YOU",
+      "DESTROYS",
+      "FIREPROOF",
+      "PATH_AVOID_DANGER"
+    ],
+    "special_attacks": [
+      { "id": "wells_machine_control", "cooldown": 2, "condition": { "math": [ "u_heat_ray_iteration < 1" ] } },
+      { "id": "smash", "throw_strength": 96, "cooldown": 5, "condition": { "math": [ "u_heat_ray_iteration < 1" ] } },
+      { "type": "leap", "cooldown": 12, "max_range": 2, "condition": { "math": [ "u_heat_ray_iteration < 1" ] } },
+      { "id": "heat_ray_continue", "cooldown": 0, "condition": { "math": [ "u_heat_ray_iteration != 0" ] } }
+    ],
+    "death_function": { "corpse_type": "BROKEN", "message": "The warlord collapses, dead at last.", "eoc": "EOC_WELLS_MACHINE_DIES" },
+    "weakpoint_sets": [ "wps_yrax_quadraphract" ],
+    "armor": { "bash": 20, "cut": 40, "acid": 100, "heat": 500, "electric": 100, "bullet": 50 }
+  },
+  {
+    "id": "mon_wells_machine_leg",
+    "type": "MONSTER",
+    "name": { "str": "warlord leg" },
+    "description": "One of the three legs of a labyrinth warlord, clad in thin brass plates.",
+    "default_faction": "nether",
+    "copy-from": "mon_wells_machine",
+    "symbol": "s",
+    "hp": 120,
+    "proportional": { "dodge": 0.25, "speed": 1.2 },
+    "melee_dice": 6,
+    "melee_dice_sides": 15,
+    "vision_day": 2,
+    "vision_night": 2,
+    "melee_skill": 6,
+    "special_attacks": [ { "id": "smash", "throw_strength": 96 } ],
+    "armor": { "bash": 20, "cut": 40, "acid": 100, "heat": 500, "electric": 100, "bullet": 50 },
+    "death_function": {
+      "corpse_type": "BROKEN",
+      "message": "The warlord stumbles as one of its legs falls limp.",
+      "eoc": "EOC_WELLS_MACHINE_HURT"
+    },
+    "weakpoint_sets": [ "wps_yrax_quadraphract_leg" ],
+    "delete": { "flags": [ "PACIFIST" ] },
+    "extend": { "flags": [ "DESTROYS", "FLIES" ] }
+  },
+  {
     "id": "mon_amigara_horror",
     "type": "MONSTER",
     "name": { "str": "amigara horror" },
@@ -60,7 +130,7 @@
     "bleed_rate": 50,
     "harvest": "demihuman",
     "families": [ "prof_gross_anatomy", "prof_intro_biology", "prof_physiology" ],
-    "weakpoint_sets": [ "wps_humanoid_body" ],
+    "weakpoint_sets": [ "wps_humanoid_body", "wps_eyes" ],
     "special_attacks": [ { "type": "spell", "cooldown": 0, "spell_data": { "id": "fear_paralyze" }, "monster_message": "" } ],
     "death_function": { "eoc": "EOC_last_amigara_death" },
     "dissect": "dissect_human_sample_single",
@@ -91,9 +161,27 @@
     "dodge": 1,
     "harvest": "demihuman",
     "families": [ "prof_wp_netherium_abomination" ],
-    "weakpoint_sets": [ "wps_humanoid_body" ],
-    "special_attacks": [ [ "SHRIEK", 10 ] ],
+    "weakpoint_sets": [ "wps_humanoid_body", "wps_vital_organs", "wps_eyes" ],
+    "special_attacks": [
+      [ "SHRIEK", 10 ],
+      {
+        "type": "spell",
+        "cooldown": 50,
+        "spell_data": { "id": "blank_body_avatar_copy", "hit_self": true },
+        "allow_no_target": true,
+        "monster_message": ""
+      }
+    ],
     "flags": [ "SMELLS", "HEARS", "HAS_MIND", "WARM", "ANIMAL", "PATH_AVOID_DANGER", "SUNDEATH", "NO_BREATHE", "HUMAN" ]
+  },
+  {
+    "id": "mon_blank_avatar_copy",
+    "copy-from": "mon_blank",
+    "type": "MONSTER",
+    "name": { "str": "blank body?", "str_pl": "blank bodies?" },
+    "description": "This was some form of unnatural changeling creature, but now it's you.  It looks like you.  It moves like you.  It even smiles like you.",
+    "extend": { "flags": [ "COPY_AVATAR_LOOK" ] },
+    "special_attacks": [ [ "SHRIEK", 10 ] ]
   },
   {
     "id": "mon_blood_sacrifice",
@@ -632,7 +720,14 @@
         "attack_type": "melee",
         "id": "star_vampire_blood_drinking",
         "damage_max_instance": [ { "damage_type": "stab", "amount": 5, "armor_penetration": 5, "armor_multiplier": 0.5 } ],
-        "condition": { "and": [ { "u_has_flag": "GRAB_FILTER" }, { "npc_has_flag": "GRAB" }, { "test_eoc": "target_valid_drink" } ] },
+        "condition": {
+          "and": [
+            { "u_has_flag": "GRAB_FILTER" },
+            { "npc_has_flag": "GRAB" },
+            "npc_is_character",
+            { "test_eoc": "target_valid_drink" }
+          ]
+        },
         "eoc": [ "EOC_STAR_VAMPIRE_FANGED_DRINK_BLOOD" ],
         "self_effects_ondmg": [ { "id": "star_vampire_blood_drank", "duration": 10 } ],
         "cooldown": 1,
@@ -692,27 +787,7 @@
     "type": "effect_on_condition",
     "id": "EOC_STAR_VAMPIRE_FANGED_DRINK_BLOOD",
     "condition": { "math": [ "_damage > 0" ] },
-    "effect": [
-      { "math": [ "_star_vampire_amount_drained", "=", "rng(250,650)" ] },
-      {
-        "if": { "npc_has_flag": "BLEEDSLOW2" },
-        "then": [
-          { "math": [ "n_vitamin('blood') -= _star_vampire_amount_drained / 3" ] },
-          { "math": [ "n_vitamin('redcells') -= _star_vampire_amount_drained / 3" ] }
-        ],
-        "else": {
-          "if": { "npc_has_flag": "BLEEDSLOW" },
-          "then": [
-            { "math": [ "n_vitamin('blood') -= _star_vampire_amount_drained / 1.5" ] },
-            { "math": [ "n_vitamin('redcells') -= _star_vampire_amount_drained / 1.5" ] }
-          ],
-          "else": [
-            { "math": [ "n_vitamin('blood') -= _star_vampire_amount_drained" ] },
-            { "math": [ "n_vitamin('redcells') -= _star_vampire_amount_drained" ] }
-          ]
-        }
-      }
-    ]
+    "effect": [ { "math": [ "_star_vampire_amount_drained", "=", "rng(250,650)" ] } ]
   },
   {
     "id": "mon_star_vampire_coiling",
@@ -748,7 +823,14 @@
         "attack_type": "melee",
         "id": "star_vampire_blood_drinking",
         "damage_max_instance": [ { "damage_type": "stab", "amount": 3, "armor_penetration": 3, "armor_multiplier": 0.66 } ],
-        "condition": { "and": [ { "u_has_flag": "GRAB_FILTER" }, { "npc_has_flag": "GRAB" }, { "test_eoc": "target_valid_drink" } ] },
+        "condition": {
+          "and": [
+            { "u_has_flag": "GRAB_FILTER" },
+            { "npc_has_flag": "GRAB" },
+            "npc_is_character",
+            { "test_eoc": "target_valid_drink" }
+          ]
+        },
         "eoc": [ "EOC_STAR_VAMPIRE_COILING_DRINK_BLOOD" ],
         "self_effects_ondmg": [ { "id": "star_vampire_blood_drank", "duration": 5 } ],
         "cooldown": 1,
@@ -784,27 +866,7 @@
     "type": "effect_on_condition",
     "id": "EOC_STAR_VAMPIRE_COILING_DRINK_BLOOD",
     "condition": { "math": [ "_damage > 0" ] },
-    "effect": [
-      { "math": [ "_star_vampire_amount_drained", "=", "rng(125,325)" ] },
-      {
-        "if": { "npc_has_flag": "BLEEDSLOW2" },
-        "then": [
-          { "math": [ "n_vitamin('blood') -= _star_vampire_amount_drained / 3" ] },
-          { "math": [ "n_vitamin('redcells') -= _star_vampire_amount_drained / 3" ] }
-        ],
-        "else": {
-          "if": { "npc_has_flag": "BLEEDSLOW" },
-          "then": [
-            { "math": [ "n_vitamin('blood') -= _star_vampire_amount_drained / 1.5" ] },
-            { "math": [ "n_vitamin('redcells') -= _star_vampire_amount_drained / 1.5" ] }
-          ],
-          "else": [
-            { "math": [ "n_vitamin('blood') -= _star_vampire_amount_drained" ] },
-            { "math": [ "n_vitamin('redcells') -= _star_vampire_amount_drained" ] }
-          ]
-        }
-      }
-    ]
+    "effect": [ { "math": [ "_star_vampire_amount_drained", "=", "rng(125,325)" ] } ]
   },
   {
     "id": "mon_unseen_hunter",
@@ -814,6 +876,7 @@
     "symbol": " ",
     "color": "light_blue",
     "default_faction": "nether",
+    "species": [ "NETHER" ],
     "bodytype": "insect",
     "diff": 15,
     "volume": "50 L",
@@ -882,14 +945,52 @@
     "melee_dice": 2,
     "melee_dice_sides": 6,
     "melee_damage": [ { "damage_type": "cut", "amount": 0 } ],
+    "block": { "chance": 30, "effectiveness": 12, "count": 1, "ranged": false },
     "dodge": 4,
     "bleed_rate": 60,
     "vision_day": 30,
     "harvest": "gozu",
     "families": [ "prof_gross_anatomy", "prof_intro_biology", "prof_physiology", "prof_wp_demihuman" ],
-    "weakpoint_sets": [ "wps_humanoid_body" ],
-    "special_attacks": [ { "type": "spell", "spell_data": { "id": "fear_paralyze" }, "monster_message": "", "cooldown": 20 } ],
-    "flags": [ "SEES", "SMELLS", "HEARS", "HAS_MIND", "WARM", "BASHES", "GROUP_BASH", "ANIMAL", "NO_BREATHE", "PATH_AVOID_DANGER" ]
+    "weakpoint_sets": [ "wps_humanoid_body", "wps_vital_organs", "wps_eyes" ],
+    "grab_strength": 50,
+    "special_attacks": [
+      {
+        "id": "gozu_fear_paralyze_attack",
+        "type": "spell",
+        "spell_data": { "id": "fear_paralyze" },
+        "monster_message": "",
+        "cooldown": 20
+      },
+      { "id": "grab", "cooldown": 2, "condition": { "npc_has_effect": "fearparalyze" } },
+      {
+        "id": "gozu_drag_you_to_hell_attack",
+        "type": "spell",
+        "spell_data": { "id": "gozu_drag_to_hell" },
+        "condition": {
+          "and": [
+            { "not": { "current_dimension": "gozu_hell" } },
+            { "u_has_flag": "GRAB_FILTER" },
+            { "npc_has_flag": "GRAB" },
+            { "npc_has_effect": "fearparalyze" }
+          ]
+        },
+        "monster_message": "",
+        "cooldown": 2
+      }
+    ],
+    "flags": [
+      "SEES",
+      "SMELLS",
+      "HEARS",
+      "HAS_MIND",
+      "GRABS",
+      "WARM",
+      "BASHES",
+      "GROUP_BASH",
+      "ANIMAL",
+      "NO_BREATHE",
+      "PATH_AVOID_DANGER"
+    ]
   },
   {
     "id": "mon_gracke",
@@ -917,7 +1018,7 @@
     "path_settings": { "avoid_traps": true, "avoid_sharp": true },
     "harvest": "demihuman",
     "families": [ "prof_gross_anatomy", "prof_intro_biology", "prof_physiology", "prof_wp_demihuman" ],
-    "weakpoint_sets": [ "wps_humanoid_body" ],
+    "weakpoint_sets": [ "wps_humanoid_body", "wps_vital_organs", "wps_eyes" ],
     "flags": [ "SMELLS", "HEARS", "WARM", "HAS_MIND", "NO_BREATHE", "PRIORITIZE_TARGETS", "PATH_AVOID_DANGER" ],
     "armor": { "electric": 1 }
   },
@@ -953,6 +1054,69 @@
     "armor": { "electric": 1 }
   },
   {
+    "id": "mon_highlands_revenant",
+    "type": "MONSTER",
+    "name": { "str": "crypt revenant" },
+    "description": "A burial shroud contours a humanoid form which frequently breaks when the shadows of its all too many limbs press against the garment.  What limbs you can see are unnervingly life-like, and heavily adorned with bracelets and golden chains.",
+    "default_faction": "nether",
+    "bodytype": "human",
+    "species": [ "TINDALOS", "NETHER" ],
+    "volume": "30000 ml",
+    "weight": "40750 g",
+    "hp": 600,
+    "speed": 70,
+    "material": [ "flesh" ],
+    "symbol": "L",
+    "color": "red",
+    "aggression": 100,
+    "morale": 100,
+    "melee_skill": 9,
+    "melee_dice": 4,
+    "melee_dice_sides": 4,
+    "melee_damage": [ { "damage_type": "cut", "amount": 5 } ],
+    "dodge": 5,
+    "bleed_rate": 20,
+    "vision_day": 50,
+    "vision_night": 50,
+    "families": [ "prof_wp_netherium_abomination" ],
+    "weakpoint_sets": [ "wps_netherium_abomination" ],
+    "death_drops": "highland_tomb_revenant",
+    "harvest": "exempt",
+    "special_attacks": [
+      { "id": "longswipe", "cooldown": 1 },
+      { "id": "push_away", "cooldown": 3 },
+      {
+        "id": "lash_bash_attack",
+        "cooldown": 3,
+        "damage_max_instance": [ { "damage_type": "bash", "amount": 20, "armor_penetration": 20 } ],
+        "min_mul": 0.5,
+        "max_mul": 1.3
+      },
+      {
+        "id": "multi_scratch",
+        "cooldown": 2,
+        "damage_max_instance": [ { "damage_type": "cut", "amount": 15, "armor_penetration": 30 } ],
+        "min_mul": 0.3,
+        "max_mul": 1.1
+      }
+    ],
+    "path_settings": { "max_dist": 10 },
+    "flags": [
+      "SEES",
+      "SMELLS",
+      "HEARS",
+      "HAS_MIND",
+      "PRIORITIZE_TARGETS",
+      "KEENNOSE",
+      "WARM",
+      "BASHES",
+      "ARTHROPOD_BLOOD",
+      "NO_BREATHE",
+      "HARDTOSHOOT"
+    ],
+    "armor": { "cut": 15, "bullet": 35, "bash": 20 }
+  },
+  {
     "id": "mon_tindalos",
     "type": "MONSTER",
     "name": { "str_sp": "star-crowned hound" },
@@ -960,7 +1124,7 @@
     "default_faction": "nether",
     "looks_like": "mon_hound_tindalos",
     "bodytype": "dog",
-    "species": [ "NETHER" ],
+    "species": [ "TINDALOS", "NETHER" ],
     "volume": "30000 ml",
     "weight": "40750 g",
     "hp": 1200,
@@ -1011,7 +1175,7 @@
       "WARM",
       "BASHES",
       "ARTHROPOD_BLOOD",
-      "ALWAYS_SEES_YOU",
+      "LOCKS_ON",
       "NO_BREATHE",
       "HARDTOSHOOT"
     ],
@@ -1024,7 +1188,7 @@
     "description": "A grotesque dog-like beast, its frame is angular and emaciated and its head is like that of an abyssal fish.  When it moves, its twisted limbs duplicate, merge, disappear, and reform in dissonance, as if a hundred copies of itself were somehow forced to inhabit the same space.  Extraneous to our reality, it moves between the corners of the world, hunting those that would dare step beyond time and space.",
     "default_faction": "nether",
     "bodytype": "dog",
-    "species": [ "NETHER" ],
+    "species": [ "TINDALOS", "NETHER" ],
     "volume": "30000 ml",
     "weight": "40750 g",
     "hp": 300,
@@ -1087,7 +1251,7 @@
     "default_faction": "nether",
     "looks_like": "mon_hound_tindalos",
     "bodytype": "dog",
-    "species": [ "NETHER" ],
+    "species": [ "TINDALOS", "NETHER" ],
     "volume": "30000 ml",
     "weight": "40750 g",
     "hp": 100,
@@ -1259,7 +1423,7 @@
     "harvest": "exempt",
     "path_settings": { "max_dist": 10 },
     "death_function": { "corpse_type": "NO_CORPSE", "message": "The %s melts away." },
-    "flags": [ "SEES", "SMELLS", "HEARS", "WARM", "BASHES", "HIT_AND_RUN", "NO_BREATHE", "NOGIB" ],
+    "flags": [ "SEES", "INFRARED_VISION", "SMELLS", "HEARS", "WARM", "BASHES", "HIT_AND_RUN", "NO_BREATHE", "NOGIB" ],
     "armor": { "cut": 5, "bullet": 4 }
   },
   {
@@ -1388,8 +1552,34 @@
     "weakpoint_sets": [ "wps_netherium_abomination" ],
     "harvest": "exempt",
     "path_settings": { "max_dist": 5 },
-    "special_attacks": [ [ "PARROT", 400 ], [ "ABSORB_ITEMS", 0 ], [ "SPLIT", 5 ] ],
+    "special_attacks": [
+      [ "PARROT", 400 ],
+      [ "ABSORB_ITEMS", 0 ],
+      [ "SPLIT", 5 ],
+      { "id": "grab", "cooldown": 8, "grab_data": { "pull_weight_ratio": 2.0 } },
+      { "id": "grab_2", "cooldown": 8, "grab_data": { "pull_weight_ratio": 2.0 } },
+      {
+        "type": "monster_attack",
+        "attack_type": "melee",
+        "id": "shoggoth_acid_wave",
+        "damage_max_instance": [ { "damage_type": "acid", "amount": 60 } ],
+        "condition": { "and": [ { "u_has_flag": "GRAB_FILTER" }, { "npc_has_flag": "GRAB" } ] },
+        "cooldown": 1,
+        "move_cost": 90,
+        "dodgeable": false,
+        "blockable": false,
+        "uncanny_dodgeable": false,
+        "spread_damage": true,
+        "hit_dmg_u": "%1$s engulfs you!",
+        "hit_dmg_npc": "%1$s engulfs %2$s!",
+        "miss_msg_u": "",
+        "miss_msg_npc": "",
+        "no_dmg_msg_u": "%1$s engulfs you but you take no damage.",
+        "no_dmg_msg_npc": "%1$s engulfs <npcname> but they seem unharmed."
+      }
+    ],
     "death_function": { "corpse_type": "NO_CORPSE", "message": "The %s melts away." },
+    "grab_strength": 45,
     "regenerates": 50,
     "regen_morale": true,
     "absorb_ml_per_hp": 250,
@@ -1458,7 +1648,7 @@
     "dodge": 6,
     "harvest": "demihuman",
     "families": [ "prof_gross_anatomy", "prof_intro_biology", "prof_physiology", "prof_wp_demihuman" ],
-    "weakpoint_sets": [ "wps_humanoid_body" ],
+    "weakpoint_sets": [ "wps_humanoid_body", "wps_vital_organs", "wps_eyes" ],
     "flags": [ "SEES", "HEARS", "GOODHEARING", "POISON", "HUMAN" ]
   },
   {
@@ -1661,7 +1851,7 @@
     "id": "mon_flatlander",
     "type": "MONSTER",
     "name": { "str": "flatlander" },
-    "description": "An oblong figure floating parallel with the ground, some feet in the air like a piece of paper - Its far thinner than one as well, to the point it would be invisible if looked at with the right angle.",
+    "description": "An oblong figure floating perfectly parallel with the ground, some feet in the air like a piece of paper.  Viewing it head on makes it practically invisible - viewing it from the top reveals its churning red innards and fronding, whisker-like appendages.",
     "default_faction": "nether_player_hate",
     "species": [ "NETHER_EMANATION" ],
     "volume": "62500 ml",
@@ -1707,6 +1897,31 @@
     "special_attacks": [ { "id": "grab", "cooldown": 2 }, [ "PARROT", 4 ] ],
     "death_function": { "corpse_type": "NO_CORPSE", "message": "The %s begins to cry as it disappears." },
     "flags": [ "NO_BREATHE", "HAS_MIND", "GRABS", "BIOLOGICALPROOF", "PUSH_MON", "GROUP_BASH" ]
+  },
+  {
+    "id": "mon_vortex_ricochet",
+    "looks_like": "mon_memory",
+    "type": "MONSTER",
+    "name": { "str": "swirling vortex", "str_pl": "swirling vortices" },
+    "description": "A shimmering sphere floating just above the ground, it seems to \"breathe\", faint ripples of dust being pulled in and pushed back out.",
+    "default_faction": "nether_player_hate",
+    "species": [ "NETHER_EMANATION" ],
+    "volume": "62500 ml",
+    "weight": "0 g",
+    "hp": 500,
+    "armor": { "bullet": 12 },
+    "speed": 105,
+    "symbol": "O",
+    "color": "dark_gray",
+    "aggression": 100,
+    "morale": 100,
+    "melee_skill": 4,
+    "melee_dice": 1,
+    "melee_dice_sides": 1,
+    "melee_damage": [ { "damage_type": "pure", "amount": 3 } ],
+    "special_when_hit": [ "SHOT_RICOCHET", 100 ],
+    "death_function": { "corpse_type": "NO_CORPSE", "message": "With one last gasp, the vortex breathes no more." },
+    "flags": [ "NO_BREATHE", "HAS_MIND", "BIOLOGICALPROOF", "PUSH_MON", "GROUP_BASH" ]
   },
   {
     "id": "mon_swarm_structure",
@@ -1841,11 +2056,7 @@
     "melee_dice": 2,
     "melee_dice_sides": 2,
     "melee_damage": [ { "damage_type": "cut", "amount": 10 } ],
-    "death_function": {
-      "effect": { "id": "mon_reflection_revive", "hit_self": true },
-      "corpse_type": "NO_CORPSE",
-      "message": "The %s vanishes but you can still feel it."
-    },
+    "death_function": { "corpse_type": "NO_CORPSE", "message": "The %s vanishes but you can still feel it." },
     "special_attacks": [
       {
         "type": "spell",
@@ -1914,7 +2125,8 @@
     "armor": { "electric": 3, "bash": 30, "cut": 30, "bullet": 40 },
     "extend": {
       "weakpoint_sets": [ "wps_humanoid_body_armor", "wps_humanoid_open_helmet", "wps_humanoid_gasmask" ],
-      "families": [ "prof_wp_syn_armored" ]
+      "families": [ "prof_wp_syn_armored" ],
+      "flags": [ "NOT_HALLUCINATION" ]
     }
   },
   {
@@ -1923,6 +2135,7 @@
     "description": "A figure in combat gear, distorted and shattered like broken glass.  They thrash around as they move, an expression of shock and anguish frozen on their face.",
     "name": { "str": "mercenary ghost" },
     "copy-from": "mon_zombie_soldier_blackops_1",
+    "extend": { "flags": [ "NOT_HALLUCINATION" ] },
     "death_function": { "corpse_type": "NO_CORPSE", "message": "The soldier fades away to nothing." }
   },
   {
@@ -2175,7 +2388,7 @@
     "vision_day": 35,
     "vision_night": 35,
     "harvest": "nether_huntsman",
-    "weakpoint_sets": [ "wps_humanoid_body", "wps_nether_huntsman" ],
+    "weakpoint_sets": [ "wps_humanoid_body", "wps_vital_organs", "wps_eyes", "wps_nether_huntsman" ],
     "families": [ "prof_wp_netherium_abomination" ],
     "path_settings": { "max_dist": 35, "allow_open_doors": false, "avoid_traps": false, "avoid_sharp": true },
     "starting_ammo": { "nether_huntsman_javelin": 7 },
@@ -2425,7 +2638,7 @@
             "effect": "sectioned_filaments",
             "effect_on_conditions": [ "EOC_MORALE_SUBTRACT_100" ],
             "chance": 50,
-            "duration": [ 5, 25 ],
+            "duration": [ "5 seconds", "25 seconds" ],
             "message": "The %s's filaments are cut off!",
             "damage_required": [ 25, 100 ]
           }
@@ -2438,7 +2651,7 @@
   {
     "id": "mon_twisting_mass",
     "type": "MONSTER",
-    "name": { "str_sp": "glowing mass of strings" },
+    "name": { "str": "glowing mass of strings", "str_pl": "glowing masses of strings" },
     "description": "A multitude of thin, fluorescent purple strings violently writhe about the air.  Occasionally, individual strings lash out extremely far before retracting almost instantly.  The strings are so dense that they form a nearly solid, suffocating mass.",
     "default_faction": "nether",
     "bodytype": "spider",
@@ -2460,9 +2673,81 @@
     "vision_night": 5,
     "harvest": "exempt",
     "death_function": { "message": "The %s shatters into innumerable, impossibly small fragments!", "corpse_type": "NO_CORPSE" },
+    "emit_fields": [ { "emit_id": "emit_twisting_mass_dust", "delay": "1 s" } ],
     "grab_strength": 35,
     "special_attacks": [ { "id": "ranged_pull", "range": 5, "cooldown": 20, "grab_data": { "pull_weight_ratio": 3.0 } } ],
     "flags": [ "SEES", "NO_BREATHE", "RANGED_ATTACKER", "BASHES", "GROUP_BASH" ]
+  },
+  {
+    "id": "mon_nether_crowned",
+    "type": "MONSTER",
+    "name": { "str": "crowned one" },
+    "description": "A bipedal creature the size and build of an adult gorilla, walking on its knuckles and covered in a coat of silver fur.  Instead of a head, a massive trapezoidal obelisk of some sort of stone sits atop its shoulders, featureless apart from a circular indent on the front.  The air ripples slightly around the obelisk's edges.",
+    "species": "NETHER",
+    "diff": 4,
+    "hp": 250,
+    "speed": 30,
+    "material": [ "flesh" ],
+    "weight": "224 kg",
+    "volume": "160 L",
+    "symbol": "M",
+    "color": "blue",
+    "default_faction": "nether",
+    "bodytype": "human",
+    "melee_skill": 4,
+    "melee_dice": 3,
+    "melee_dice_sides": 8,
+    "dodge": 1,
+    "bleed_rate": 20,
+    "aggression": -15,
+    "harvest": "nether_crowned",
+    "death_drops": "nether_crowned_drops",
+    "anger_triggers": [ "HURT", "FRIEND_ATTACKED", "FRIEND_DIED" ],
+    "aggro_character": false,
+    "families": [ "prof_gross_anatomy", "prof_intro_biology", "prof_physiology", "prof_wp_demihuman" ],
+    "weakpoint_sets": [ "wps_humanoid_body_headless" ],
+    "flags": [ "SEES", "NOHEAD", "NO_BREATHE", "CAN_OPEN_DOORS", "CORNERED_FIGHTER", "WARM", "GRABS" ],
+    "morale": 50,
+    "armor": { "bash": 2, "cut": 6, "bullet": 6, "electric": 1 },
+    "vision_day": 20,
+    "vision_night": 20,
+    "emit_fields": [ { "emit_id": "emit_pain_field", "delay": "1 s" } ],
+    "melee_damage": [ { "damage_type": "bash", "amount": 3 } ],
+    "special_attacks": [ { "id": "smash", "throw_strength": 60, "cooldown": 30 }, { "id": "grab" } ],
+    "grab_strength": 30
+  },
+  {
+    "id": "mon_halo_tangle",
+    "type": "MONSTER",
+    "name": { "str": "halo tangle" },
+    "description": "A mass of uncountable, gleaming halos, each large enough to encompass ten humans, all impossibly intermingled and rapidly rotating.  At its core is a dark flame, with the shadow of a twitching humanoid.",
+    "default_faction": "nether",
+    "species": [ "NETHER" ],
+    "diff": 40,
+    "volume": "122500 ml",
+    "weight": "81500 g",
+    "hp": 300,
+    "speed": 90,
+    "luminance": 25,
+    "material": [ "flesh" ],
+    "symbol": "0",
+    "color": "yellow",
+    "scents_tracked": [ "sc_human" ],
+    "aggression": 100,
+    "morale": 100,
+    "melee_skill": 6,
+    "vision_day": 20,
+    "vision_night": 20,
+    "harvest": "exempt",
+    "death_function": { "message": "The %s implodes upon itself with a deafening crack!", "corpse_type": "NO_CORPSE" },
+    "grab_strength": 35,
+    "special_attacks": [
+      { "id": "ranged_pull", "range": 5, "cooldown": 20, "grab_data": { "pull_weight_ratio": 3.0 } },
+      { "type": "spell", "spell_data": { "id": "fear_paralyze" }, "monster_message": "", "cooldown": 12 },
+      { "id": "smash", "throw_strength": 72, "cooldown": 10 }
+    ],
+    "flags": [ "SEES", "NO_BREATHE", "RANGED_ATTACKER", "BASHES", "GROUP_BASH", "FLIES", "FIREY", "NOHEAD" ],
+    "armor": { "bash": 25, "cut": 25, "stab": 25, "bullet": 25 }
   },
   {
     "id": "mon_dish_head",

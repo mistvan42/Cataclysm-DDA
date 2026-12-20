@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -50,9 +51,6 @@ item_location mdeath::normal( map *here, monster &z )
         if( z.type->in_species( species_ZOMBIE ) && get_map().inbounds( z.pos_abs() ) ) {
             sfx::play_variant_sound( "mon_death", "zombie_death", sfx::get_heard_volume( z.pos_bub() ) );
         }
-
-        //Currently it is possible to get multiple messages that a monster died.
-        add_msg_if_player_sees( z, m_good, _( "The %s dies!" ), z.name() );
     }
 
     if( z.death_drops ) {
@@ -237,15 +235,26 @@ void mdeath::broken( map *here, monster &z )
                 for( const std::pair<const std::string, mtype_special_attack> &attack : z.type->special_attacks ) {
                     if( attack.second->id == "gun" ) {
                         item gun = item( dynamic_cast<const gun_actor *>( attack.second.get() )->gun_type );
-                        bool same_ammo = false;
-                        if( gun.typeId()->magazine_default.count( item( ammo_entry.first ).ammo_type() ) ) {
-                            same_ammo = true;
+                        const ammotype at = item( ammo_entry.first ).ammo_type();
+                        // TODO(multimag): picks the first well-default whose mag accepts this
+                        // ammo type. Sibling wells with the same ammotype but different default
+                        // magazines collapse to the first match.
+                        itype_id mag_id;
+                        for( const itype_id &well_default : gun.magazines_default() ) {
+                            if( well_default.is_null() ) {
+                                continue;
+                            }
+                            const std::set<ammotype> &mag_types = well_default->magazine->type;
+                            if( mag_types.find( at ) != mag_types.end() ) {
+                                mag_id = well_default;
+                                break;
+                            }
                         }
-                        if( same_ammo && gun.uses_magazine() ) {
+                        if( !mag_id.is_null() && gun.uses_magazine() ) {
                             std::vector<item> mags;
                             int ammo_count = ammo_entry.second;
                             while( ammo_count > 0 ) {
-                                item mag = item( gun.type->magazine_default.find( item( ammo_entry.first ).ammo_type() )->second );
+                                item mag = item( mag_id );
                                 mag.ammo_set( ammo_entry.first,
                                               std::min( ammo_count, mag.type->magazine->capacity ) );
                                 mags.insert( mags.end(), mag );

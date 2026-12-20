@@ -31,6 +31,7 @@
 
 static const json_character_flag json_flag_ATTUNEMENT( "ATTUNEMENT" );
 static const json_character_flag json_flag_HERITAGE( "HERITAGE" );
+static const json_character_flag json_flag_PERK( "PERK" );
 
 static const mutation_category_id mutation_category_ANY( "ANY" );
 
@@ -307,6 +308,7 @@ void mutation_branch::load( const JsonObject &jo, std::string_view src )
     optional( jo, was_loaded, "ugliness", ugliness, 0 );
     optional( jo, was_loaded, "starting_trait", startingtrait, false );
     optional( jo, was_loaded, "chargen_allow_npc", chargen_allow_npc, true );
+    optional( jo, was_loaded, "random_start_allowed", random_start_allowed, true );
     optional( jo, was_loaded, "mixed_effect", mixed_effect, false );
     optional( jo, was_loaded, "active", activated, false );
     optional( jo, was_loaded, "starts_active", starts_active, false );
@@ -801,6 +803,8 @@ nc_color mutation_branch::get_display_color() const
         return c_light_green;
     } else if( points < 0 ) {
         return c_light_red;
+    } else if( flags.count( json_flag_PERK ) ) {
+        return c_light_gray;
     } else {
         return c_yellow;
     }

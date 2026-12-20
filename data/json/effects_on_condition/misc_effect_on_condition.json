@@ -1,6 +1,15 @@
 [
   {
     "type": "effect_on_condition",
+    "id": "EOC_HUB_TELEPORT",
+    "condition": { "not": "u_driving" },
+    "effect": [
+      { "u_location_variable": { "u_val": "hub_loc" }, "target_params": { "om_terrain": "robofachq_surface_road1", "z": 0 } },
+      { "u_teleport": { "u_val": "hub_loc" } }
+    ]
+  },
+  {
+    "type": "effect_on_condition",
     "id": "EOC_SLEEP",
     "effect": [ { "u_message": "You feel very sleepy…" }, { "math": [ "u_val('sleepiness') += 40" ] } ]
   },
@@ -55,9 +64,23 @@
     "type": "effect_on_condition",
     "eoc_type": "AVATAR_DEATH",
     "condition": {
-      "and": [ { "npc_allies_global": 1 }, { "u_query": "You have died.  Continue as one of your followers?", "default": false } ]
+      "and": [
+        { "not": { "u_has_trait": "PSYCHOPATH" } },
+        { "npc_allies_global": 1 },
+        { "u_query": "You have died.  Continue as one of your followers?", "default": false }
+      ]
     },
-    "effect": [ "take_control_menu" ]
+    "effect": [ "take_control_menu" ],
+    "false_effect": [
+      {
+        "if": { "and": [ { "u_has_trait": "PSYCHOPATH" }, { "npc_allies_global": 1 } ] },
+        "then": {
+          "u_message": "You have died.  Just like you, nobody cares to have carried on your legacy.  You can not continue as a follower.",
+          "popup": true,
+          "type": "bad"
+        }
+      }
+    ]
   },
   {
     "type": "effect_on_condition",
@@ -119,7 +142,14 @@
   {
     "type": "effect_on_condition",
     "id": "EOC_discover_zomborg",
-    "condition": { "math": [ "u_monsters_nearby('mon_zomborg') >= 1" ] },
+    "recurrence": 8,
+    "deactivate_condition": { "math": [ "has_var(dialogue_exodii_seen_zomborg)" ] },
+    "condition": {
+      "and": [
+        { "math": [ "u_monsters_nearby('mon_zomborg', 'radius': 60, 'attitude': 'both') >= 1" ] },
+        { "not": { "math": [ "has_var(dialogue_exodii_seen_zomborg)" ] } }
+      ]
+    },
     "effect": [ { "u_add_var": "dialogue_exodii_seen_zomborg", "value": "yes" } ]
   },
   {
@@ -284,7 +314,7 @@
     "run_for_npcs": true,
     "condition": {
       "and": [
-        { "current_dimension": "" },
+        { "current_dimension": "default" },
         "u_is_outside",
         "u_can_see",
         { "test_eoc": "EOC_CONDITION_XE_SUNRISE_MORALE_OVERRIDES" }
@@ -359,7 +389,12 @@
     "global": true,
     "run_for_npcs": true,
     "condition": {
-      "and": [ { "current_dimension": "" }, "u_is_outside", "u_can_see", { "test_eoc": "EOC_CONDITION_XE_SUNSET_MORALE_OVERRIDES" } ]
+      "and": [
+        { "current_dimension": "default" },
+        "u_is_outside",
+        "u_can_see",
+        { "test_eoc": "EOC_CONDITION_XE_SUNSET_MORALE_OVERRIDES" }
+      ]
     },
     "effect": [
       {

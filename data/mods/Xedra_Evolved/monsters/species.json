@@ -31,6 +31,12 @@
   },
   {
     "type": "SPECIES",
+    "id": "MARCH_LORD",
+    "description": "one of the warlords from under the hill",
+    "fear_triggers": [ "HURT" ]
+  },
+  {
+    "type": "SPECIES",
     "id": "IERDE",
     "description": "an earth elemental spirit",
     "fear_triggers": [ "HURT" ]
@@ -69,6 +75,12 @@
     "type": "SPECIES",
     "id": "NATURE_SPIRIT",
     "description": "A spirit of nature"
+  },
+  {
+    "type": "SPECIES",
+    "id": "SHABRIRI",
+    "//": "This is currently needed until EOC conditions can refer to a specific monster.",
+    "description": "A blinding spirit"
   },
   {
     "type": "SPECIES",
