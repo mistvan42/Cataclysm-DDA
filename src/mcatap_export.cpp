@@ -189,7 +189,7 @@ static std::string build_grid_json()
 }
 
 // Build player status JSON
-static std::string build_player_json()
+std::string mcatap_export::build_player_json()
 {
     const avatar &u = get_avatar();
     const tripoint_abs_ms abs_pos = u.pos_abs();
@@ -363,7 +363,7 @@ std::string get_state()
     os << "{";
     os << "\"turn\":" << to_turns<int>( calendar::turn - calendar::turn_zero );
     os << ",\"grid\":" << build_grid_json();
-    os << ",\"player\":" << build_player_json();
+    os << ",\"player\":" << mcatap_export::build_player_json();
     os << ",\"messages\":" << build_messages_json( 10 );
     os << ",\"screen\":" << build_screen_json();
     os << ",\"creatures\":" << build_creatures_json();
