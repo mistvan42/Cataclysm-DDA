@@ -148,6 +148,8 @@ static void process_input_request( input_context &ctxt )
                 response = mcatap_export::get_ground_items();
             } else if( type == "get_context" ) {
                 response = mcatap_context::to_json();
+            } else if( type == "get_screen_text" ) {
+                response = mcatap_export::get_screen_text();
             } else if( type == "get_screen" ) {
                 response = build_screen_state( ctxt );
             } else {

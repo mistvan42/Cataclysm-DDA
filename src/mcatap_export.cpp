@@ -17,6 +17,7 @@
 #include "item_location.h"
 #include "map.h"
 #include "mapdata.h"
+#include "mcatap_screen.h"
 #include "messages.h"
 #include "monster.h"
 #include "mtype.h"
@@ -525,6 +526,53 @@ std::string get_ground_items()
 
     os << "]}";
     return os.str();
+}
+
+static std::string trim_trailing_spaces( const std::string &text )
+{
+    return text.substr( 0, text.find_last_not_of( ' ' ) + 1 );
+}
+
+std::string get_screen_text()
+{
+    const auto rows = mcatap_screen::read_terminal_rows();
+    if( !rows ) {
+        return "{\"error\":\"screen text needs the terminal build\"}";
+    }
+
+    std::ostringstream lines;
+    std::ostringstream highlights;
+    bool any_highlight = false;
+    for( size_t row = 0; row < rows->size(); row++ ) {
+        std::string line;
+        std::string run;
+        int run_column = 0;
+        const auto end_run = [&]() {
+            const std::string text = trim_trailing_spaces( run );
+            if( !text.empty() ) {
+                highlights << ( any_highlight ? "," : "" ) << "{\"row\":" << row
+                           << ",\"col\":" << run_column
+                           << ",\"text\":\"" << json_escape( text ) << "\"}";
+                any_highlight = true;
+            }
+            run.clear();
+        };
+        for( const mcatap_screen::screen_cell &cell : ( *rows )[row] ) {
+            line += cell.glyph;
+            if( !cell.highlighted ) {
+                end_run();
+                continue;
+            }
+            if( run.empty() ) {
+                run_column = cell.column;
+            }
+            run += cell.glyph;
+        }
+        end_run();
+        lines << ( row > 0 ? "," : "" ) << "\"" << json_escape( trim_trailing_spaces( line ) ) << "\"";
+    }
+
+    return "{\"lines\":[" + lines.str() + "],\"highlights\":[" + highlights.str() + "]}";
 }
 
 } // namespace mcatap_export
