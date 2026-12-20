@@ -172,6 +172,13 @@ input_event next_input_event( input_context &ctxt, keyboard_mode preferred_keybo
         return idle_poll;
     }
     if( !mcatap_input::has_queued_input() ) {
+        // A zero timeout only asks whether a key is already waiting, as a running
+        // activity does every turn. Answering "no" lets the activity finish.
+        if( inp_mngr.get_timeout() == 0 ) {
+            input_event no_key;
+            no_key.type = input_event_t::timeout;
+            return no_key;
+        }
         process_input_request( ctxt );
     }
     if( mcatap_input::has_queued_input() ) {
